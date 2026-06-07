@@ -10,8 +10,7 @@ CREATE INDEX idx_order_user_id ON mp_order (user_id);
 CREATE INDEX idx_finance_tx_type_date ON mp_finance_transaction (type, transaction_date);
 CREATE INDEX idx_finance_tx_status ON mp_finance_transaction (approval_status);
 
-CREATE INDEX idx_page_access_created ON mp_page_access_log (create_time);
-CREATE INDEX idx_page_access_path ON mp_page_access_log (page_path);
+-- mp_page_access_log 已在 V9 含 idx_created_at / idx_page_path，无需重复
 
 CREATE INDEX idx_user_create_time ON mp_user (create_time);
 
