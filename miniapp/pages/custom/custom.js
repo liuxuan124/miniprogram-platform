@@ -1,6 +1,7 @@
 const { PageService } = require('../../services/page')
 const { parseDSL, loadAllComponentData } = require('../../utils/render')
 const { getNavLayout } = require('../../utils/nav-layout')
+const { collectHeroImageUrls, preloadImages, annotateHeroImageSize } = require('../../utils/image-preload')
 
 Page({
   data: {
@@ -51,17 +52,26 @@ Page({
         if (item && item.type === 'float_button') floatComponents.push(item)
         else flowComponents.push(item)
       })
-      const hasBrandHeader = flowComponents.some((item) => item && item.type === 'brand_header')
-      const layout = getNavLayout()
-      if (!hasBrandHeader) {
-        wx.setNavigationBarTitle({ title: (parsed.page && parsed.page.name) || '页面' })
+      const heroUrls = collectHeroImageUrls(flowComponents)
+      const loaded = await preloadImages(heroUrls, 550)
+      const annotated = annotateHeroImageSize(flowComponents, loaded)
+      const hasBrandHeader = annotated.some((item) => item && item.type === 'brand_header')
+      // brand_header 需自定义顶栏：跳到 custom-nav（navigationStyle:custom）
+      if (hasBrandHeader) {
+        wx.redirectTo({
+          url: '/pages/custom-nav/custom-nav?path=' + encodeURIComponent(path),
+          fail() {},
+        })
+        return
       }
+      const layout = getNavLayout()
+      wx.setNavigationBarTitle({ title: (parsed.page && parsed.page.name) || '页面' })
       this.setData({
         loading: false,
         error: '',
-        flowComponents,
+        flowComponents: annotated,
         floatComponents,
-        hasBrandHeader,
+        hasBrandHeader: false,
         statusBarHeight: layout.statusBarHeight,
       })
     } catch (e) {
