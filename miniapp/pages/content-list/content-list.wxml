@@ -1,11 +1,11 @@
 <!-- pages/content-list/content-list.wxml — list.html layouts + DSL -->
-<page-meta page-style="{{themePageStyle}}" />
+<page-meta page-style="{{themePageStyle}}{{pageBackgroundColor ? ';background-color:' + pageBackgroundColor : ''}}" />
 <!-- dslPending 期间先画 DEMO 原生壳，避免空白「加载中」 -->
 <block wx:if="{{dslMode && !dslPending}}">
   <view wx:if="{{loading && !flowComponents.length}}" class="dsl-tab-page__state">加载中...</view>
   <view wx:elif="{{error}}" class="dsl-tab-page__state">{{error}}</view>
   <block wx:else>
-    <view class="dsl-tab-page__body" style="{{statusPadPx ? 'padding-top:' + statusPadPx + 'px;' : ''}}">
+    <view class="dsl-tab-page__body" style="background-color:{{pageBackgroundColor}};{{statusPadPx ? 'padding-top:' + statusPadPx + 'px;' : ''}}">
       <view wx:for="{{flowComponents}}" wx:key="id" class="dsl-flow {{item._stackClass}}" style="{{item.hostStyle}}">
         <dsl-renderer component="{{item}}" />
       </view>

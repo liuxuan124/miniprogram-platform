@@ -1,5 +1,5 @@
 <!-- pages/tab-hub/tab-hub.wxml -->
-<page-meta page-style="{{themePageStyle}}" />
+<page-meta page-style="{{themePageStyle}}{{pageBackgroundColor ? ';background-color:' + pageBackgroundColor : ''}}" />
 <block wx:if="{{dslPending}}">
   <view class="dsl-tab-page__state">加载中...</view>
 </block>
@@ -9,7 +9,7 @@
   <block wx:else>
     <view
       class="dsl-tab-page__body"
-      style="{{statusPadPx ? 'padding-top:' + statusPadPx + 'px;' : ''}}"
+      style="background-color:{{pageBackgroundColor}};{{statusPadPx ? 'padding-top:' + statusPadPx + 'px;' : ''}}"
     >
       <view
         wx:for="{{flowComponents}}"
