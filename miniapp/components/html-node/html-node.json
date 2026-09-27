@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "html-node": "/components/html-node/html-node"
+  }
+}
