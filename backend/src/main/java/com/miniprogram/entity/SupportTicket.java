@@ -20,6 +20,11 @@ public class SupportTicket implements Serializable {
     private String whoName;
     private String lastText;
     private String status;
+    /** chat=端上在线咨询 / feedback=反馈同步 / order=订单咨询 / manual=后台手工建单 */
+    private String source;
+    private Long orderId;
+    /** 1=用户侧还有未读消息（后台回复后置 0） */
+    private Integer unread;
     private String lastReply;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField("create_time")
