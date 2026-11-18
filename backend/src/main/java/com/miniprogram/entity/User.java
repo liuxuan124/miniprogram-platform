@@ -3,6 +3,7 @@ package com.miniprogram.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.miniprogram.common.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -22,9 +23,11 @@ public class User extends BaseEntity {
     @Schema(description = "租户ID")
     private Long tenantId;
 
+    @JsonIgnore
     @Schema(description = "微信OpenID")
     private String openid;
 
+    @JsonIgnore
     @Schema(description = "微信UnionID")
     private String unionId;
 

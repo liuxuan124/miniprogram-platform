@@ -35,8 +35,8 @@ LOGIN_WXSS = os.path.join(ROOT, 'pages', 'login', 'login.wxss')
 SEARCH_JS = os.path.join(ROOT, 'pages', 'search', 'search.js')
 SEARCH_WXML = os.path.join(ROOT, 'pages', 'search', 'search.wxml')
 SEARCH_WXSS = os.path.join(ROOT, 'pages', 'search', 'search.wxss')
-DETAIL_WXML = os.path.join(ROOT, 'pages', 'content-detail', 'content-detail.wxml')
-DETAIL_JS = os.path.join(ROOT, 'pages', 'content-detail', 'content-detail.js')
+DETAIL_WXML = os.path.join(ROOT, 'pkg-content', 'content-detail', 'content-detail.wxml')
+DETAIL_JS = os.path.join(ROOT, 'pkg-content', 'content-detail', 'content-detail.js')
 SYSTEM_JS = os.path.join(ROOT, 'services', 'system.js')
 
 errors = []
@@ -110,7 +110,7 @@ def main():
     check("mineTemplate === 'simple'" in mine_wxml, 'mine.wxml 有 simple 模板分支')
     check("mineTemplate === 'creator'" in mine_wxml, 'mine.wxml 有 creator 模板分支')
     check('wx:else' in mine_wxml, 'mine.wxml classic 走 wx:else（保持原结构）')
-    check("modules.stats && mineTemplate === 'classic'" in mine_wxml,
+    check(re.search(r"modules\.stats\b[^>]*mineTemplate === 'classic'", mine_wxml) is not None,
           '统计条仅 classic 独立渲染（simple/creator 内嵌头部 → 真实结构差异）')
 
     check('.mn-hero--simple' in mine_wxss, 'mine.wxss 有 .mn-hero--simple 样式')

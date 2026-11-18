@@ -23,7 +23,7 @@
           wx:for="{{categoryTabs}}"
           wx:key="name"
           id="{{item.anchorId}}"
-          class="dsl-article-feed__tab"
+          class="dsl-article-feed__tab {{activeTabId === item.id ? 'is-active' : ''}}"
           style="{{tabsItemStyle}}{{activeTabId === item.id ? ';' + activeTabStyle : ''}}"
           data-id="{{item.id}}"
           catchtap="onTapTab"
@@ -42,8 +42,9 @@
       bindtap="onTapArticle"
     >
       <image
-        wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+        wx:if="{{!hideCover && (item.cover_url || item.image)}}"
         class="dsl-article-feed__cover dsl-article-feed__cover--compact"
+        style="{{coverStyle}}"
         src="{{item.cover_url || item.image}}"
         mode="aspectFill"
         lazy-load
@@ -72,22 +73,23 @@
       bindtap="onTapArticle"
     >
       <image
-        wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+        wx:if="{{!hideCover && (item.cover_url || item.image)}}"
         class="dsl-article-feed__overlay-cover"
+        style="{{coverStyle}}"
         src="{{item.cover_url || item.image}}"
         mode="aspectFill"
         lazy-load
       />
-      <view wx:elif="{{config.show_cover !== false}}" class="dsl-article-feed__overlay-cover"></view>
+      <view wx:elif="{{!hideCover}}" class="dsl-article-feed__overlay-cover" style="{{coverStyle}}"></view>
       <view class="dsl-article-feed__overlay-mask">
         <text class="dsl-article-feed__overlay-kicker" wx:if="{{item.sourceTagText}}">{{item.sourceTagText}}</text>
-        <text class="dsl-article-feed__overlay-title">{{item.title || item.name}}</text>
-        <text class="dsl-article-feed__overlay-meta" wx:if="{{config.show_date !== false && (item.created_at || item.publish_time)}}">{{item.created_at || item.publish_time}}</text>
+        <text class="dsl-article-feed__overlay-title" style="{{titleStyle}}">{{item.title || item.name}}</text>
+        <text class="dsl-article-feed__overlay-meta" style="{{metaStyle}}" wx:if="{{config.show_date !== false && (item.created_at || item.publish_time)}}">{{item.created_at || item.publish_time}}</text>
       </view>
     </view>
   </view>
 
-  <view wx:elif="{{layout === 'magazine'}}" class="dsl-article-feed__magazine">
+  <view wx:elif="{{layout === 'magazine'}}" class="dsl-article-feed__magazine" style="{{listStyle}}">
     <block wx:for="{{displayData}}" wx:key="id">
       <view
         wx:if="{{index === 0}}"
@@ -97,45 +99,48 @@
         bindtap="onTapArticle"
       >
         <image
-          wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+          wx:if="{{!hideCover && (item.cover_url || item.image)}}"
           class="dsl-article-feed__overlay-cover dsl-article-feed__overlay-cover--hero"
+          style="{{coverStyle}}"
           src="{{item.cover_url || item.image}}"
           mode="aspectFill"
           lazy-load
         />
-        <view wx:elif="{{config.show_cover !== false}}" class="dsl-article-feed__overlay-cover dsl-article-feed__overlay-cover--hero"></view>
+        <view wx:elif="{{!hideCover}}" class="dsl-article-feed__overlay-cover dsl-article-feed__overlay-cover--hero" style="{{coverStyle}}"></view>
         <view class="dsl-article-feed__overlay-mask">
           <text class="dsl-article-feed__overlay-kicker" wx:if="{{item.sourceTagText}}">{{item.sourceTagText}}</text>
-          <text class="dsl-article-feed__overlay-title">{{item.title || item.name}}</text>
-          <text class="dsl-article-feed__overlay-meta" wx:if="{{config.show_date !== false && (item.created_at || item.publish_time)}}">{{item.created_at || item.publish_time}}</text>
+          <text class="dsl-article-feed__overlay-title" style="{{titleStyle}}">{{item.title || item.name}}</text>
+          <text class="dsl-article-feed__overlay-meta" style="{{metaStyle}}" wx:if="{{config.show_date !== false && (item.created_at || item.publish_time)}}">{{item.created_at || item.publish_time}}</text>
         </view>
       </view>
       <view
         wx:else
         class="dsl-article-feed__item dsl-article-feed__item--editorial"
+        style="{{itemCardStyle}}"
         data-id="{{item.id}}"
         bindtap="onTapArticle"
       >
         <image
-          wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+          wx:if="{{!hideCover && (item.cover_url || item.image)}}"
           class="dsl-article-feed__editorial-cover"
+          style="{{coverStyle}}"
           src="{{item.cover_url || item.image}}"
           mode="aspectFill"
           lazy-load
         />
         <view class="dsl-article-feed__editorial-body">
-          <text class="dsl-article-feed__editorial-title">{{item.title || item.name}}</text>
+          <text class="dsl-article-feed__editorial-title" style="{{titleStyle}}">{{item.title || item.name}}</text>
           <text class="dsl-article-feed__editorial-excerpt" wx:if="{{item.summary}}">{{item.summary}}</text>
           <view class="dsl-article-feed__meta" wx:if="{{config.show_date !== false}}">
-            <text class="dsl-article-feed__editorial-meta" wx:if="{{item.created_at || item.publish_time}}">{{item.created_at || item.publish_time}}</text>
-            <text class="dsl-article-feed__editorial-meta" wx:if="{{item.sourceTagText}}">{{item.sourceTagText}}</text>
+            <text class="dsl-article-feed__editorial-meta" style="{{metaStyle}}" wx:if="{{item.created_at || item.publish_time}}">{{item.created_at || item.publish_time}}</text>
+            <text class="dsl-article-feed__editorial-meta" style="{{metaStyle}}" wx:if="{{item.sourceTagText}}">{{item.sourceTagText}}</text>
           </view>
         </view>
       </view>
     </block>
   </view>
 
-  <view wx:elif="{{layout === 'grid'}}" class="dsl-article-feed__grid">
+  <view wx:elif="{{layout === 'grid'}}" class="dsl-article-feed__grid" style="{{listStyle}}">
     <view
       class="dsl-article-feed__item dsl-article-feed__item--grid"
       style="{{itemCardStyle}}"
@@ -145,41 +150,44 @@
       bindtap="onTapArticle"
     >
       <image
-        wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+        wx:if="{{!hideCover && (item.cover_url || item.image)}}"
         class="dsl-article-feed__grid-cover"
+        style="{{coverStyle}}"
         src="{{item.cover_url || item.image}}"
         mode="aspectFill"
         lazy-load
       />
-      <view wx:elif="{{config.show_cover !== false}}" class="dsl-article-feed__grid-cover"></view>
+      <view wx:elif="{{!hideCover}}" class="dsl-article-feed__grid-cover" style="{{coverStyle}}"></view>
       <view class="dsl-article-feed__grid-body">
-        <text class="dsl-article-feed__grid-title">{{item.title || item.name}}</text>
-        <text class="dsl-article-feed__grid-meta" wx:if="{{config.show_date !== false && (item.created_at || item.publish_time)}}">{{item.created_at || item.publish_time}}</text>
+        <text class="dsl-article-feed__grid-title" style="{{titleStyle}}">{{item.title || item.name}}</text>
+        <text class="dsl-article-feed__grid-meta" style="{{metaStyle}}" wx:if="{{config.show_date !== false && (item.created_at || item.publish_time)}}">{{item.created_at || item.publish_time}}</text>
       </view>
     </view>
   </view>
 
-  <view wx:elif="{{layout === 'editorial'}}" class="dsl-article-feed__editorial">
+  <view wx:elif="{{layout === 'editorial'}}" class="dsl-article-feed__editorial" style="{{listStyle}}">
     <view
       class="dsl-article-feed__item dsl-article-feed__item--editorial"
+      style="{{itemCardStyle}}"
       wx:for="{{displayData}}"
       wx:key="id"
       data-id="{{item.id}}"
       bindtap="onTapArticle"
     >
       <image
-        wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+        wx:if="{{!hideCover && (item.cover_url || item.image)}}"
         class="dsl-article-feed__editorial-cover"
+        style="{{coverStyle}}"
         src="{{item.cover_url || item.image}}"
         mode="aspectFill"
         lazy-load
       />
       <view class="dsl-article-feed__editorial-body">
-        <text class="dsl-article-feed__editorial-title">{{item.title || item.name}}</text>
+        <text class="dsl-article-feed__editorial-title" style="{{titleStyle}}">{{item.title || item.name}}</text>
         <text class="dsl-article-feed__editorial-excerpt" wx:if="{{item.summary}}">{{item.summary}}</text>
         <view class="dsl-article-feed__meta" wx:if="{{config.show_date !== false}}">
-          <text class="dsl-article-feed__editorial-meta" wx:if="{{item.created_at || item.publish_time}}">{{item.created_at || item.publish_time}}</text>
-          <text class="dsl-article-feed__editorial-meta" wx:if="{{item.sourceTagText}}">{{item.sourceTagText}}</text>
+          <text class="dsl-article-feed__editorial-meta" style="{{metaStyle}}" wx:if="{{item.created_at || item.publish_time}}">{{item.created_at || item.publish_time}}</text>
+          <text class="dsl-article-feed__editorial-meta" style="{{metaStyle}}" wx:if="{{item.sourceTagText}}">{{item.sourceTagText}}</text>
         </view>
       </view>
     </view>
@@ -195,13 +203,14 @@
       bindtap="onTapArticle"
     >
       <image
-        wx:if="{{config.show_cover !== false && (item.cover_url || item.image)}}"
+        wx:if="{{!hideCover && (item.cover_url || item.image)}}"
         class="dsl-article-feed__cover-card"
+        style="{{coverStyle}}"
         src="{{item.cover_url || item.image}}"
         mode="aspectFill"
         lazy-load
       />
-      <view wx:elif="{{config.show_cover !== false}}" class="dsl-article-feed__placeholder dsl-article-feed__placeholder--card">
+      <view wx:elif="{{!hideCover}}" class="dsl-article-feed__placeholder dsl-article-feed__placeholder--card" style="{{coverStyle}}">
         <text>📖</text>
       </view>
       <view class="dsl-article-feed__content">
@@ -243,13 +252,14 @@
       bindtap="onTapArticle"
     >
       <image
-        wx:if="{{!hideCover && config.show_cover !== false && (item.cover_url || item.image)}}"
+        wx:if="{{!hideCover && (item.cover_url || item.image)}}"
         class="dsl-article-feed__cover"
+        style="{{coverStyle}}"
         src="{{item.cover_url || item.image}}"
         mode="aspectFill"
         lazy-load
       />
-      <view wx:elif="{{!hideCover && config.show_cover !== false}}" class="dsl-article-feed__placeholder">
+      <view wx:elif="{{!hideCover}}" class="dsl-article-feed__placeholder" style="{{coverStyle}}">
         <text>📖</text>
       </view>
       <view class="dsl-article-feed__content">

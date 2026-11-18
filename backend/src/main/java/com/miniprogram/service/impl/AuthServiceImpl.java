@@ -113,6 +113,9 @@ public class AuthServiceImpl implements AuthService {
         // 2. 从Token中获取用户信息
         Long userId = jwtTokenProvider.getUserIdFromToken(dto.getRefreshToken());
         String username = jwtTokenProvider.getUsernameFromToken(dto.getRefreshToken());
+        if (username != null && username.startsWith("wx_")) {
+            throw new BusinessException(200301, "无操作权限");
+        }
 
         // 3. 验证用户是否存在且启用
         AdminUser adminUser = adminUserService.getById(userId);

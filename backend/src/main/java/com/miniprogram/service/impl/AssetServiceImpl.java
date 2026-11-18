@@ -4,12 +4,14 @@ import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.miniprogram.common.BusinessException;
 import com.miniprogram.common.PageResult;
 import com.miniprogram.dto.*;
 import com.miniprogram.dto.system.UploadResultVO;
 import com.miniprogram.entity.Asset;
+import com.miniprogram.entity.AssetGroup;
 import com.miniprogram.mapper.AssetMapper;
 import com.miniprogram.service.AssetGroupService;
 import com.miniprogram.service.AssetService;
@@ -25,6 +27,7 @@ import org.springframework.util.StringUtils;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 素材库 Service 实现
@@ -117,17 +120,47 @@ public class AssetServiceImpl extends BaseServiceImpl<AssetMapper, Asset> implem
 
     @Override
     public PageResult<AssetGroupVO> listGroups(Long current, Long size) {
-        List<AssetGroupVO> allGroups = assetGroupService.listGroups();
-        for (AssetGroupVO vo : allGroups) {
-            long count = this.count(new LambdaQueryWrapper<Asset>().eq(Asset::getGroupId, vo.getId()));
-            vo.setCount(count);
+        long safeCurrent = current != null && current >= 1 ? current : 1L;
+        long safeSize = size != null && size >= 1 ? size : 20L;
+
+        Page<AssetGroup> groupPage = assetGroupService.page(
+                new Page<>(safeCurrent, safeSize),
+                new LambdaQueryWrapper<AssetGroup>()
+                        .orderByAsc(AssetGroup::getSortOrder)
+                        .orderByDesc(AssetGroup::getId));
+
+        List<AssetGroup> records = groupPage.getRecords();
+        List<Long> groupIds = records.stream()
+                .map(AssetGroup::getId)
+                .filter(Objects::nonNull)
+                .toList();
+
+        Map<Long, Long> countMap = new HashMap<>();
+        if (!groupIds.isEmpty()) {
+            QueryWrapper<Asset> countWrapper = new QueryWrapper<>();
+            countWrapper.select("group_id AS groupId", "COUNT(*) AS cnt")
+                    .in("group_id", groupIds)
+                    .groupBy("group_id");
+            for (Map<String, Object> row : this.listMaps(countWrapper)) {
+                Object gid = row.get("groupId");
+                if (gid == null) gid = row.get("GROUPID");
+                if (gid == null) gid = row.get("group_id");
+                Object cnt = row.get("cnt");
+                if (cnt == null) cnt = row.get("CNT");
+                if (gid instanceof Number g && cnt instanceof Number c) {
+                    countMap.put(g.longValue(), c.longValue());
+                }
+            }
         }
-        // 简单分页
-        int total = allGroups.size();
-        int fromIndex = (int) Math.min((current - 1) * size, total);
-        int toIndex = (int) Math.min(current * size, total);
-        List<AssetGroupVO> pageRecords = allGroups.subList(fromIndex, toIndex);
-        return new PageResult<>(pageRecords, (long) total, current, size);
+
+        List<AssetGroupVO> pageRecords = records.stream().map(group -> {
+            AssetGroupVO vo = new AssetGroupVO();
+            BeanUtils.copyProperties(group, vo);
+            vo.setCount(countMap.getOrDefault(group.getId(), 0L));
+            return vo;
+        }).toList();
+
+        return new PageResult<>(pageRecords, groupPage.getTotal(), groupPage.getCurrent(), groupPage.getSize());
     }
 
     @Override

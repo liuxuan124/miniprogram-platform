@@ -76,14 +76,14 @@ public class AdminModerationController {
 
     @Operation(summary = "封禁 C 端用户")
     @PostMapping("/users/{id}/ban")
-    public R<User> ban(@PathVariable Long id, @RequestParam(required = false) String reason) {
-        return R.ok(moderationService.banUser(id, reason));
+    public R<UserBanVO> ban(@PathVariable Long id, @RequestParam(required = false) String reason) {
+        return R.ok(toUserBanVO(moderationService.banUser(id, reason)));
     }
 
     @Operation(summary = "解封")
     @PostMapping("/users/{id}/unban")
-    public R<User> unban(@PathVariable Long id) {
-        return R.ok(moderationService.unbanUser(id));
+    public R<UserBanVO> unban(@PathVariable Long id) {
+        return R.ok(toUserBanVO(moderationService.unbanUser(id)));
     }
 
     @Operation(summary = "查用户封禁状态")
@@ -112,6 +112,58 @@ public class AdminModerationController {
         vo.setEvidenceUrls(moderationService.parseEvidence(row.getEvidenceUrls()));
         vo.setCreatedAt(row.getCreatedAt());
         return vo;
+    }
+
+    private UserBanVO toUserBanVO(User user) {
+        if (user == null) {
+            return null;
+        }
+        UserBanVO vo = new UserBanVO();
+        vo.setId(user.getId());
+        vo.setNickname(user.getNickname());
+        vo.setPhone(maskPhone(user.getPhone()));
+        vo.setStatus(user.getStatus());
+        vo.setBannedAt(user.getBannedAt());
+        vo.setBannedReason(user.getBannedReason());
+        return vo;
+    }
+
+    private static String maskPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        String trimmed = phone.trim();
+        if (trimmed.length() >= 7) {
+            return trimmed.substring(0, 3) + "****" + trimmed.substring(trimmed.length() - 4);
+        }
+        if (trimmed.length() <= 2) {
+            return "**";
+        }
+        return trimmed.charAt(0) + "***" + trimmed.charAt(trimmed.length() - 1);
+    }
+
+    /** 封禁/解封用户脱敏 VO（严禁暴露 openid / unionId / 明文手机号） */
+    public static class UserBanVO {
+        private Long id;
+        private String nickname;
+        private String phone;
+        private String status;
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+        private LocalDateTime bannedAt;
+        private String bannedReason;
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getNickname() { return nickname; }
+        public void setNickname(String nickname) { this.nickname = nickname; }
+        public String getPhone() { return phone; }
+        public void setPhone(String phone) { this.phone = phone; }
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+        public LocalDateTime getBannedAt() { return bannedAt; }
+        public void setBannedAt(LocalDateTime bannedAt) { this.bannedAt = bannedAt; }
+        public String getBannedReason() { return bannedReason; }
+        public void setBannedReason(String bannedReason) { this.bannedReason = bannedReason; }
     }
 
     /** 举报 VO：把 evidenceUrls 的 JSON 字符串还原成数组，避免前端自己 parse */

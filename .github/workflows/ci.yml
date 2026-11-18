@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend test
+    name: Backend test & package
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,7 +26,7 @@ jobs:
         run: mvn -B -DskipTests package
 
   admin:
-    name: Admin typecheck & build
+    name: Admin typecheck, unit tests & build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,30 +39,54 @@ jobs:
           cache: npm
           cache-dependency-path: admin/package-lock.json
       - run: npm ci
-      - run: npx vue-tsc --noEmit
-      - run: npm run build
+      - name: TypeScript check (zero errors)
+        run: npx vue-tsc --noEmit
+      - name: Unit & contract tests
+        run: npm run test:unit
+      - name: Style capability gate
+        run: node scripts/qa/check-style-capability.mjs
+      - name: Production bundle build
+        run: npm run build
+
+  miniapp:
+    name: Miniapp static lint & unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: miniapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Miniapp lint & unit tests
+        run: npm run test:unit
 
   migrate-order:
-    name: Migration sort check
+    name: Migration strict uniqueness & sort check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify V*.sql sort -V order
+      - name: Verify db/migration contains only strictly increasing V*.sql
         run: |
           set -euo pipefail
           DIR=backend/src/main/resources/db/migration
+          shopt -s nullglob
+          for any_file in "$DIR"/*.sql; do
+            base=$(basename "$any_file")
+            if ! [[ "$base" =~ ^V[0-9]+__.+\.sql$ ]] || [[ "${base,,}" == *rollback* ]]; then
+              echo "INVALID MIGRATION FILE IN db/migration: $base"
+              exit 1
+            fi
+          done
           mapfile -t files < <(ls "$DIR"/V*.sql | sort -V)
           prev=0
           for f in "${files[@]}"; do
             base=$(basename "$f")
             ver=${base%%__*}
             num=${ver#V}
-            if ! [[ "$num" =~ ^[0-9]+$ ]]; then
-              echo "skip non-numeric $base"
-              continue
-            fi
-            if (( num < prev )); then
-              echo "ORDER FAIL: $base after V$prev"
+            if (( num <= prev )); then
+              echo "DUPLICATE OR OUT-OF-ORDER VERSION: $base after V$prev"
               exit 1
             fi
             prev=$num
@@ -70,9 +94,9 @@ jobs:
           done
 
   component-whitelist:
-    name: Component whitelist sync
+    name: Five-way component whitelist sync
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compare admin / miniapp / backend types
+      - name: Compare ComponentType / admin / miniapp / backend
         run: python3 scripts/check-component-whitelist.py

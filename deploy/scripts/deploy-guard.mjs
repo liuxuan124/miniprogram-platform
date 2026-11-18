@@ -91,14 +91,13 @@ log('')
 
 // ══════════════ ③ TS 编译门禁 ══════════════
 log(`${c.b}③ 编译门禁${c.x}`)
-const KNOWN_LEGACY = ['layout-overlap-wrapper', 'layout-sticky-wrapper', 'planet-qa-card']
-const tsOut = sh(`cd ${REPO}/admin && npx vue-tsc --noEmit -p tsconfig.json 2>&1 | grep -E "^src/" | grep -vE "${KNOWN_LEGACY.join('|')}" | head -8`)
+const tsOut = sh(`cd ${REPO}/admin && npx vue-tsc --noEmit -p tsconfig.json 2>&1 | grep -E "^src/" | head -12`)
 const tsErrors = tsOut ? tsOut.split('\n').filter(Boolean) : []
 if (tsErrors.length) {
   log(`   ${c.r}✗ 有 ${tsErrors.length} 个 TS 错误（可能是并发会话的半成品）:${c.x}`)
   for (const e of tsErrors) log(`     ${c.d}${e.replace(REPO + '/', '')}${c.x}`)
 } else {
-  log(`   ${c.g}✓ 无新增 TS 错误（已排除 ${KNOWN_LEGACY.length} 个历史遗留文件）${c.x}`)
+  log(`   ${c.g}✓ vue-tsc 全量 0 错误${c.x}`)
 }
 log('')
 

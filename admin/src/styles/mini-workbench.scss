@@ -1,5 +1,4 @@
 /* 暖阁小程序搭建 · 原型 token / primitive（真源：docs/prototypes/暖阁小程序搭建原型.html） */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap');
 @import './workbench-tokens.scss';
 
 .mini-wb {
@@ -280,7 +279,8 @@
   }
 }
 
-.mini-wb .phone {
+/* 仅限 AI 生成方案卡片内的缩略线框壳，避免泛化 .phone 误伤手机号文本 */
+.mini-wb .opt > .phone {
   width: 250px;
   height: 540px;
   border: 9px solid #1e1611;
@@ -293,31 +293,6 @@
   max-width: 100%;
   &.lg { width: 320px; height: 650px; }
   &.sm { width: 210px; height: 430px; }
-}
-
-.mini-wb .ph-tabs {
-  height: 48px;
-  border-top: 1px solid #efe6da;
-  display: flex;
-  background: #fff;
-  flex-shrink: 0;
-  div {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    font-size: 10px;
-    color: #8a7a6c;
-  }
-  i {
-    width: 16px;
-    height: 16px;
-    border-radius: 5px;
-    background: #d9cfc3;
-    display: block;
-  }
 }
 
 /* 概览三入口 — 对照原型 .ways / .way */

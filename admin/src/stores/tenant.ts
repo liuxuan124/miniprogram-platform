@@ -68,8 +68,14 @@ export const useTenantStore = defineStore('tenant', () => {
       loaded.value = true
     } catch (e) {
       console.warn('[tenant] load failed', e)
-      loaded.value = true
     }
+  }
+
+  function reset() {
+    current.value = null
+    tenants.value = []
+    loaded.value = false
+    persistActiveId(null)
   }
 
   async function switchTenant(id: number) {
@@ -95,6 +101,7 @@ export const useTenantStore = defineStore('tenant', () => {
     displayName,
     isSuperAdmin,
     load,
+    reset,
     switchTenant,
     create,
     persistActiveId,

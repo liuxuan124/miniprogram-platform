@@ -2,6 +2,7 @@ package com.miniprogram.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.miniprogram.common.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -24,6 +25,7 @@ public class AdminUser extends BaseEntity {
     @Schema(description = "登录账号")
     private String username;
 
+    @JsonIgnore
     @Schema(description = "密码哈希")
     private String passwordHash;
 

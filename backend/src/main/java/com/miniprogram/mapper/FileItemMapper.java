@@ -31,4 +31,24 @@ public interface FileItemMapper extends com.miniprogram.mapper.BaseMapper<FileIt
             + " ORDER BY update_time DESC"
             + "</script>")
     List<FileItem> selectDeleted(@Param("keyword") String keyword);
+
+    @Select("<script>"
+            + "SELECT COUNT(*) FROM mp_file_item WHERE deleted = 1"
+            + "<if test='keyword != null and keyword != \"\"'>"
+            + " AND name LIKE CONCAT('%', #{keyword}, '%')"
+            + "</if>"
+            + "</script>")
+    long countDeleted(@Param("keyword") String keyword);
+
+    @Select("<script>"
+            + "SELECT * FROM mp_file_item WHERE deleted = 1"
+            + "<if test='keyword != null and keyword != \"\"'>"
+            + " AND name LIKE CONCAT('%', #{keyword}, '%')"
+            + "</if>"
+            + " ORDER BY update_time DESC"
+            + " LIMIT #{limit} OFFSET #{offset}"
+            + "</script>")
+    List<FileItem> selectDeletedPage(@Param("keyword") String keyword,
+                                     @Param("offset") long offset,
+                                     @Param("limit") long limit);
 }

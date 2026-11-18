@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -436,18 +437,21 @@ public class AuthorServiceImpl extends BaseServiceImpl<AuthorMapper, Author>
         LambdaQueryWrapper<Author> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Author::getStatus, 1);
         if (tags != null && !tags.isEmpty()) {
-            // OR 语义：任一标签命中即可。tags 逐个 AND FIND_IN_SET。
-            StringBuilder sql = new StringBuilder();
-            for (int i = 0; i < tags.size(); i++) {
-                String t = tags.get(i) == null ? "" : tags.get(i).trim();
-                if (t.isEmpty()) {
-                    continue;
-                }
-                sql.append(i == 0 ? "" : " OR ").append("FIND_IN_SET('")
-                        .append(t.replace("'", "''")).append("', tags) > 0");
-            }
-            if (sql.length() > 0) {
-                wrapper.apply(sql.toString());
+            List<String> validTags = tags.stream()
+                    .filter(Objects::nonNull)
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+            if (!validTags.isEmpty()) {
+                // OR 语义：任一标签命中即可，外层括号隔离避免破坏 status=1 等 AND 条件，{0} 走预编译占位符防注入
+                wrapper.and(w -> {
+                    for (int i = 0; i < validTags.size(); i++) {
+                        if (i > 0) {
+                            w.or();
+                        }
+                        w.apply("FIND_IN_SET({0}, tags) > 0", validTags.get(i));
+                    }
+                });
             }
         }
         String sort = sortBy == null ? "weight" : sortBy.trim();

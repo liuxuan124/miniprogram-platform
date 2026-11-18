@@ -68,6 +68,7 @@
 
     <template v-if="viewMode === 'list'">
       <div class="group">
+        <div class="group-scroll">
         <div class="chead">
           <span style="width:16px" />
           <span style="flex:1">标题</span>
@@ -136,6 +137,7 @@
           </div>
         </div>
         <div v-if="!filtered.length" class="empty-hint">没有符合条件的内容</div>
+        </div>
       </div>
     </template>
     <div v-else class="cgrid">

@@ -825,7 +825,7 @@ function onSimplePreviewClick(what: string) {
 }
 </script>
 
-<style src="@/styles/warm-home-blocks.css"></style>
+<style src="@/styles/warm-home-blocks.css" scoped></style>
 <style scoped>
 .dsl-warm-block {
   background: var(--bg, #fdf6ec);

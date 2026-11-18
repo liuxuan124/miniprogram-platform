@@ -160,9 +160,9 @@ describe('笔记流封面失败回退（同一轮修）', () => {
   it('失败时清掉 cover_url（从而走 __art--empty 占位）', () => {
     const code = stripComments(NF_JS)
     expect(code).toMatch(/onCoverError\(e\)/)
-    expect(code).toMatch(/cover_url: ''/)
-    // 必须写回 displayData（只改这一条的显示数据）
-    expect(code).toMatch(/setData\(\{ displayData: list \}\)/)
+    // 按索引路径增量写回 displayData[${idx}]，只改当前卡片不重传整表
+    expect(code).toMatch(/\[`displayData\[\$\{idx\}\]\.cover_url`\]:\s*''/)
+    expect(code).toMatch(/this\.setData\(\{[\s\S]*?displayData\[\$\{idx\}\]\.cover_url/)
   })
 
   it('__art--empty 确实会塌陷（padding-top 归零 + 固定高），不是又一个 125% 盒子', () => {

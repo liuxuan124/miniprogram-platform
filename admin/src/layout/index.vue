@@ -170,7 +170,7 @@ const isMiniRoute = isWarmShell
     background: var(--wb-bg);
     min-height: 0;
     flex: 1 0 auto;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     overflow-y: visible !important;
   }
   &.is-content-editor {

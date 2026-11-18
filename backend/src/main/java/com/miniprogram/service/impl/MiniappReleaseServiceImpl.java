@@ -41,18 +41,29 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MiniappReleaseServiceImpl extends BaseServiceImpl<MiniappReleaseMapper, MiniappRelease> implements MiniappReleaseService {
 
-    private static final Set<String> SUPPORTED_COMPONENT_TYPES = Set.of(
+    static final Set<String> SUPPORTED_COMPONENT_TYPES = Set.of(
             "search", "notice_bar", "category_nav", "banner", "image", "nav", "product_list",
             "flash_sale", "article_list", "article_feed", "note_feed", "moments_feed", "hot_news",
             "activity_entry", "activity_list",
-            "appointment_service", "member_card", "promo_banner", "coupon", "ai_entry", "video",
+            "appointment_service", "member_card", "promo_banner", "coupon", "ai_entry", "video", "audio",
+            "wechat_channel",
             "brand_intro", "brand_header", "image_text", "contact_info", "certificate", "countdown",
             "float_button", "rich_text", "section_title", "divider", "spacer", "form_entry", "join_group",
             "container", "image_hotspot", "section_bg", "feature_cards", "image_cube", "content_tabs",
+            "content_paywall", "material_list", "member_plan", "qa_list",
             "planet_hero", "planet_topics", "planet_feed",
+            "planet_qa_card", "planet_ask_banner", "planet_members_strip", "planet_challenge_card", "planet_benefit_card",
+            "op_creator_banner", "op_quote_card", "op_smart_group_card", "op_referral_banner", "op_gated_download_card",
+            "h_peek_carousel", "h_comparison_card", "h_metric_strip", "h_filter_chips", "h_split_banner",
+            "content_faq_accordion", "content_mini_audio", "content_milestone_tracker",
+            "layout_overlap_wrapper", "layout_paper_sheet", "layout_sticky_wrapper", "layout_flexible_grid",
             "warm_greet", "warm_authors", "warm_feature", "warm_columns", "warm_planet_rec", "warm_feed",
             "warm_home", "warm_discover", "warm_planet", "warm_shop", "warm_mine"
     );
+
+    public static Set<String> supportedComponentTypes() {
+        return SUPPORTED_COMPONENT_TYPES;
+    }
 
     private final PageMapper pageMapper;
     private final PageVersionMapper pageVersionMapper;
@@ -64,9 +75,11 @@ public class MiniappReleaseServiceImpl extends BaseServiceImpl<MiniappReleaseMap
     @Override
     public PageResult<MiniappRelease> listReleases(ReleaseQueryDTO query) {
         LambdaQueryWrapper<MiniappRelease> wrapper = new LambdaQueryWrapper<>();
-        wrapper.like(StringUtils.hasText(query.getKeyword()), MiniappRelease::getSemver, query.getKeyword())
-                .or()
-                .like(StringUtils.hasText(query.getKeyword()), MiniappRelease::getReleaseNotes, query.getKeyword());
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.and(w -> w.like(MiniappRelease::getSemver, query.getKeyword())
+                    .or()
+                    .like(MiniappRelease::getReleaseNotes, query.getKeyword()));
+        }
         wrapper.eq(query.getStatus() != null, MiniappRelease::getStatus, query.getStatus());
         wrapper.eq(StringUtils.hasText(query.getChangeType()), MiniappRelease::getChangeType, query.getChangeType());
         wrapper.orderByDesc(MiniappRelease::getMajor)

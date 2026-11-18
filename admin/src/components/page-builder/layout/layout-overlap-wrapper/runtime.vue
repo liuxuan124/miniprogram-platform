@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type CSSProperties } from 'vue'
 import { useWarmKit } from '../../shared/useWarmKit'
 import { layoutOverlapWrapperDefaultProps, normalizeOverlap } from './schema'
 import type { ComponentInstance } from '@/types/page'
@@ -31,7 +31,7 @@ const { safe: p, guard, editing, bg } = useWarmKit({
 /** 重叠档位（px），非法值收敛为 0 */
 const overlapPx = computed(() => normalizeOverlap(p.value.overlap))
 
-const rootStyle = computed(() => ({
+const rootStyle = computed<CSSProperties>(() => ({
   /** 负外边距把本层往上提；必须配 position:relative + z-index，否则会被上层背景盖住 */
   marginTop: `${-overlapPx.value}px`,
   position: 'relative',
@@ -42,7 +42,7 @@ const rootStyle = computed(() => ({
   boxShadow: '0 4px 16px rgba(180, 83, 9, 0.06)',
 }))
 
-const bodyStyle = computed(() => ({
+const bodyStyle = computed<CSSProperties>(() => ({
   padding: `${Number(p.value.padding) || 0}px`,
 }))
 </script>

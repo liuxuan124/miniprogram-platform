@@ -41,6 +41,7 @@
         暂无渠道。点右上「新建渠道」，系统自动生成 6 位渠道码
       </div>
       <div v-else class="group">
+        <div class="group-scroll">
         <div class="chead">
           <span style="flex:1.6;padding:0">渠道</span>
           <span style="width:120px">渠道码</span>
@@ -74,6 +75,7 @@
             </button>
             <button type="button" class="link" style="font-size:12.5px;color:var(--r)" @click="removeChannel(c)">删除</button>
           </span>
+        </div>
         </div>
       </div>
 
@@ -115,6 +117,7 @@
             <span><b>¥{{ money(sum('commission')) }}</b>估算佣金</span>
           </div>
           <div class="group" style="margin-top:12px">
+            <div class="group-scroll">
             <div class="chead">
               <span style="flex:1.6;padding:0">渠道</span>
               <span style="width:110px">渠道码</span>
@@ -130,6 +133,7 @@
               <span style="width:100px">¥{{ money(r.gmv) }}</span>
               <span style="width:100px">¥{{ money(r.paidGmv) }}</span>
               <span style="width:100px">¥{{ money(r.commission) }}</span>
+            </div>
             </div>
           </div>
         </template>

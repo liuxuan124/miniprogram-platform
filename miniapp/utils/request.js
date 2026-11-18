@@ -35,9 +35,28 @@ const TIMEOUT = 15000 // 请求超时时间（ms）
 const iosVirtualPay = require('./iosVirtualPay')
 const contentView = require('./content-view')
 
-// ========== 请求队列（Token 刷新时排队） ==========
+// ========== 请求队列（Token 刷新时排队）与全局 Loading 引用计数 ==========
 let isRefreshing = false
 let pendingRequests = []
+let loadingCount = 0
+
+function showRequestLoading(title) {
+  if (loadingCount === 0) {
+    wx.showLoading({ title, mask: true })
+  }
+  loadingCount += 1
+}
+
+function hideRequestLoading() {
+  if (loadingCount <= 0) {
+    loadingCount = 0
+    return
+  }
+  loadingCount -= 1
+  if (loadingCount === 0) {
+    wx.hideLoading()
+  }
+}
 
 function addPendingRequest(resolve) {
   pendingRequests.push(resolve)
@@ -89,9 +108,15 @@ function request(options) {
     showError = true,
   } = options
 
-  // 显示 Loading
+  // 显示 Loading（引用计数：仅首个开启、末个归零关闭，避免并发请求互相提前关掉）
+  let loadingClosed = false
+  const closeLoadingOnce = () => {
+    if (!loading || loadingClosed) return
+    loadingClosed = true
+    hideRequestLoading()
+  }
   if (loading) {
-    wx.showLoading({ title: loadingText, mask: true })
+    showRequestLoading(loadingText)
   }
 
   return new Promise((resolve, reject) => {
@@ -118,7 +143,7 @@ function request(options) {
       header: requestHeader,
       timeout: TIMEOUT,
       success(res) {
-        if (loading) wx.hideLoading()
+        closeLoadingOnce()
 
         const statusCode = res.statusCode
         const responseData = res.data
@@ -163,7 +188,7 @@ function request(options) {
         }
       },
       fail(err) {
-        if (loading) wx.hideLoading()
+        closeLoadingOnce()
 
         // 网络错误（尊重 showError，避免上传 Base64 回退双 toast）
         if (showError) {
@@ -281,12 +306,12 @@ function classifyUploadError(err) {
 function uploadErrorMessage(kind, err) {
   if (kind === 'auth') return '登录已失效，请重新登录'
   if (kind === 'domain') return '上传域名未配置，请联系管理员'
-  if (kind === 'file') return '头像文件已失效，请重新选择'
-  if (kind === 'network') return '网络异常，头像上传失败'
-  if (kind === 'client') return '头像上传未发出，请重试'
+  if (kind === 'file') return '文件已失效，请重新选择'
+  if (kind === 'network') return '网络异常，文件上传失败'
+  if (kind === 'client') return '文件上传未发出，请重试'
   const raw = String((err && (err.message || err.msg)) || '').trim()
   if (raw && !/uploadFile:fail|网络异常/i.test(raw)) return raw.slice(0, 40)
-  return '头像上传失败，请重试'
+  return '文件上传失败，请重试'
 }
 
 function readFileAsBase64(filePath) {

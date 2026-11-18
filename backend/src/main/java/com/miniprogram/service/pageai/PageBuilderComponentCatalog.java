@@ -299,6 +299,10 @@ public final class PageBuilderComponentCatalog {
         add("audio", "音频播放器", "content", "none", null,
                 "音频播放器",
                 "src,url,audio_url,title,artist,subtitle,cover", "margin_left,margin_right", "tap", "");
+        add("wechat_channel", "视频号", "content", "none", null,
+                "视频号,视频号卡片,视频号主页,channel",
+                "mode,finder_user_name,feed_id,feed_token,cover_url,cover_fit,title,autoplay,loop,muted,nickname,avatar_url,signature,cta_text,card_radius",
+                "margin_left,margin_right,border_radius", "tap,play", "");
     }
 
     private PageBuilderComponentCatalog() {

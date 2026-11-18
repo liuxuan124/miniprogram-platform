@@ -741,6 +741,7 @@ import {
   type FreightTemplate,
 } from '@/types/freight'
 import AssetPickerDialog from '@/components/AssetPickerDialog.vue'
+import FreightTemplateEditorDialog from './components/FreightTemplateEditorDialog.vue'
 
 const router = useRouter()
 const loading = ref(false)

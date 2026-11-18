@@ -110,6 +110,11 @@ export const useAppStore = defineStore('app', () => {
     visitedViews.value = visitedViews.value.filter((v) => v.affix)
   }
 
+  /** 登出/切换账号时彻底清空所有已访问标签（含 affix 快照） */
+  function resetVisitedViews() {
+    visitedViews.value = []
+  }
+
   /** 关闭右侧标签（A6：TagsView 右键菜单） */
   function closeRightVisitedViews(path: string) {
     const idx = visitedViews.value.findIndex((v) => v.path === path)
@@ -132,6 +137,7 @@ export const useAppStore = defineStore('app', () => {
     removeVisitedView,
     closeOtherVisitedViews,
     closeAllVisitedViews,
+    resetVisitedViews,
     closeRightVisitedViews,
     triggerReload,
   }

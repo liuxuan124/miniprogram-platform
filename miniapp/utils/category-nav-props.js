@@ -119,9 +119,9 @@ function normalizeCategoryNavProps(raw) {
   // 旧 pill 布局靠「隐藏图标」表达，不是形状 —— 这里显式带回
   if (lay.hideIcon) shape = 'none'
 
-  var titleSize = Number(p.subtitle_size)
-  if (!isFinite(titleSize)) titleSize = DEFAULT_PROPS.subtitle_size
-  titleSize = Math.min(13, Math.max(9, Math.round(titleSize)))
+  var subSizePx = Number(p.subtitle_size)
+  if (!isFinite(subSizePx)) subSizePx = DEFAULT_PROPS.subtitle_size
+  subSizePx = Math.min(13, Math.max(9, Math.round(subSizePx)))
 
   return {
     title: toStr(p.title, DEFAULT_PROPS.title),
@@ -141,7 +141,9 @@ function normalizeCategoryNavProps(raw) {
     iconRadius: ICON_RADIUS[shape] !== undefined ? ICON_RADIUS[shape] : 999,
     titleColor: toStr(p.title_color, DEFAULT_PROPS.title_color),
     subtitleColor: toStr(p.subtitle_color, DEFAULT_PROPS.subtitle_color),
-    subtitleSize: titleSize,
+    // WXML 直接绑 font-size:{{_subtitleSize}}rpx，统一在此完成 px × 2 → rpx 换算（默认 10px → 20rpx）
+    subtitleSize: subSizePx * 2,
+    subtitleSizePx: subSizePx,
     surface: pick(p.surface, ['transparent', 'card'], 'transparent'),
   }
 }

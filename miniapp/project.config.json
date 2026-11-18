@@ -11,15 +11,7 @@
         "type": "folder"
       },
       {
-        "value": "pages/ai-chat",
-        "type": "folder"
-      },
-      {
-        "value": "pages/library",
-        "type": "folder"
-      },
-      {
-        "value": "pages/reader",
+        "value": "scripts",
         "type": "folder"
       },
       {
@@ -31,124 +23,16 @@
         "type": "suffix"
       },
       {
-        "value": "package-lock.json",
-        "type": "file"
-      },
-      {
-        "value": "pages/activity-detail",
-        "type": "folder"
-      },
-      {
-        "value": "pages/activity-list",
-        "type": "folder"
-      },
-      {
-        "value": "pages/address-list",
-        "type": "folder"
-      },
-      {
-        "value": "pages/agreement",
-        "type": "folder"
-      },
-      {
-        "value": "pages/appointment-book",
-        "type": "folder"
-      },
-      {
-        "value": "pages/appointment-calendar",
-        "type": "folder"
-      },
-      {
-        "value": "pages/appointment-list",
-        "type": "folder"
-      },
-      {
-        "value": "pages/appointment-success",
-        "type": "folder"
-      },
-      {
-        "value": "pages/category",
-        "type": "folder"
-      },
-      {
-        "value": "pages/coupon-list",
-        "type": "folder"
-      },
-      {
-        "value": "pages/detail",
-        "type": "folder"
-      },
-      {
-        "value": "pages/favorites",
-        "type": "folder"
-      },
-      {
-        "value": "pages/feedback",
-        "type": "folder"
-      },
-      {
-        "value": "pages/form",
-        "type": "folder"
-      },
-      {
-        "value": "pages/member-center",
-        "type": "folder"
-      },
-      {
-        "value": "pages/my-appointments",
-        "type": "folder"
-      },
-      {
-        "value": "pages/order-detail",
-        "type": "folder"
-      },
-      {
-        "value": "pages/order-list",
-        "type": "folder"
-      },
-      {
-        "value": "pages/order-paid",
-        "type": "folder"
-      },
-      {
-        "value": "pages/points-log",
-        "type": "folder"
-      },
-      {
-        "value": "pages/reviews",
-        "type": "folder"
-      },
-      {
-        "value": "pages/service-chat",
-        "type": "folder"
-      },
-      {
-        "value": "pages/settings",
-        "type": "folder"
-      },
-      {
-        "value": "pages/sign-in",
-        "type": "folder"
-      },
-      {
-        "value": "pages/webview",
-        "type": "folder"
-      },
-      {
-        "value": "pages/write-review",
-        "type": "folder"
-      },
-      {
-        "value": "scripts",
-        "type": "folder"
-      },
-      {
-        "value": "*.md",
+        "value": ".test.js",
         "type": "suffix"
       },
       {
-        "value": "pages/render-parity",
-        "type": "folder"
+        "value": "package.json",
+        "type": "file"
+      },
+      {
+        "value": "package-lock.json",
+        "type": "file"
       },
       {
         "value": "data/golden-batches",
@@ -163,104 +47,12 @@
         "type": "file"
       },
       {
-        "value": "utils/dsl-page.js",
-        "type": "file"
-      },
-      {
-        "value": "utils/product-sku.js",
+        "value": "data/warm-home-blocks.json",
         "type": "file"
       },
       {
         "value": "utils/dev-config.example.js",
         "type": "file"
-      },
-      {
-        "value": "pages/file-preview",
-        "type": "folder"
-      },
-      {
-        "value": "pages/moment-detail",
-        "type": "folder"
-      },
-      {
-        "type": "folder",
-        "value": "pages/author-feed"
-      },
-      {
-        "type": "folder",
-        "value": "pages/author-list"
-      },
-      {
-        "type": "folder",
-        "value": "pages/contribute"
-      },
-      {
-        "type": "folder",
-        "value": "pages/join"
-      },
-      {
-        "type": "folder",
-        "value": "pages/knowledge-mall"
-      },
-      {
-        "type": "folder",
-        "value": "pages/order-create"
-      },
-      {
-        "type": "folder",
-        "value": "pages/planet-feed"
-      },
-      {
-        "type": "folder",
-        "value": "pages/planet-intro"
-      },
-      {
-        "type": "folder",
-        "value": "pages/product-list"
-      },
-      {
-        "type": "folder",
-        "value": "pages/question-detail"
-      },
-      {
-        "type": "folder",
-        "value": "pages/resources"
-      },
-      {
-        "type": "folder",
-        "value": "pages/share"
-      },
-      {
-        "type": "folder",
-        "value": "pages/states"
-      },
-      {
-        "type": "folder",
-        "value": "pages/tab-hub"
-      },
-      {
-        "type": "folder",
-        "value": "pages/cart"
-      },
-      {
-        "type": "folder",
-        "value": "pages/content-detail"
-      },
-      {
-        "type": "folder",
-        "value": "pages/content-list"
-      },
-      {
-        "type": "folder",
-        "value": "pages/planet-list"
-      },
-      {
-        "type": "folder",
-        "value": "pages/product-detail"
-      },
-      {
-        "type": "folder",
-        "value": "pages/question-ask"
       }
     ],
     "include": []

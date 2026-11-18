@@ -325,28 +325,49 @@ Component({
       })
     },
 
-    /* ── 滚动出现（可选）：挂到页面实例的 onPageScroll 上 ── */
+    /* ── 滚动出现（可选）：挂到页面实例的 onPageScroll 上，安全保存并可解绑 ── */
     _bindScrollIfNeeded() {
+      this._unbindScroll()
       const cfg = this._cfg()
       if (!cfg.showAfterScroll) return
       const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
       const page = pages && pages.length ? pages[pages.length - 1] : null
-      if (!page || page.__fbHooked) return
+      if (!page) return
       this._page = page
-      const THRESHOLD = cfg.scrollThreshold
-      const origin = page.onPageScroll
-      page.onPageScroll = (e) => {
-        if (typeof origin === 'function') origin.call(page, e)
-        const shouldHide = !(e && e.scrollTop >= THRESHOLD)
+      const listener = (e) => {
+        const threshold = this._cfg().scrollThreshold
+        const shouldHide = !(e && e.scrollTop >= threshold)
         if (shouldHide !== this.data.hidden) this.setData({ hidden: shouldHide })
       }
-      page.__fbHooked = true
+      this._scrollListener = listener
+      if (!page.__fbScrollHub) {
+        const prevOnPageScroll = page.onPageScroll
+        const listeners = new Set()
+        const wrapper = function (e) {
+          if (typeof prevOnPageScroll === 'function') prevOnPageScroll.call(this, e)
+          listeners.forEach((fn) => {
+            try { fn(e) } catch (err) { /* ignore */ }
+          })
+        }
+        page.__fbScrollHub = { prevOnPageScroll, listeners, wrapper }
+        page.onPageScroll = wrapper
+      }
+      page.__fbScrollHub.listeners.add(listener)
       // 初始按「未达阈值」处理
       this.setData({ hidden: true })
     },
 
     _unbindScroll() {
-      // 不还原页面 onPageScroll（可能是别的组件/页面自己定义的），只解引用
+      const page = this._page
+      const listener = this._scrollListener
+      if (page && page.__fbScrollHub && listener) {
+        page.__fbScrollHub.listeners.delete(listener)
+        if (page.__fbScrollHub.listeners.size === 0 && page.onPageScroll === page.__fbScrollHub.wrapper) {
+          page.onPageScroll = page.__fbScrollHub.prevOnPageScroll
+          delete page.__fbScrollHub
+        }
+      }
+      this._scrollListener = null
       this._page = null
     },
 

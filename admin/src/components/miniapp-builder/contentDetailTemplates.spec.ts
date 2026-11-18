@@ -32,7 +32,7 @@ const require = createRequire(import.meta.url)
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const core = require(join(__dirname, '../../../../miniapp/services/system.js'))
 const WXML = readFileSync(
-  join(__dirname, '../../../../miniapp/pages/content-detail/content-detail.wxml'),
+  join(__dirname, '../../../../miniapp/pkg-content/content-detail/content-detail.wxml'),
   'utf-8',
 )
 

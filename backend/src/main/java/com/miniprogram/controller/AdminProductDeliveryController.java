@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,7 @@ public class AdminProductDeliveryController {
     @PutMapping("/files")
     @PreAuthorize("hasAuthority('product:update')")
     @Operation(summary = "覆盖保存商品资料关联")
+    @Transactional(rollbackFor = Exception.class)
     public R<Void> saveFiles(@PathVariable Long productId, @RequestBody List<Long> fileIds) {
         productFileRelMapper.delete(new LambdaQueryWrapper<ProductFileRel>()
                 .eq(ProductFileRel::getProductId, productId));
@@ -62,6 +64,7 @@ public class AdminProductDeliveryController {
     @PostMapping("/card-codes")
     @PreAuthorize("hasAuthority('product:update')")
     @Operation(summary = "批量导入卡密（服务端 AES-GCM 加密后入库）")
+    @Transactional(rollbackFor = Exception.class)
     public R<Integer> importCodes(@PathVariable Long productId, @RequestBody ImportCodesBody body) {
         int n = 0;
         if (body != null && body.getCodes() != null) {

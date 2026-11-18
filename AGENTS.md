@@ -26,7 +26,7 @@ deploy/scripts/deploy-admin-static.sh     # 唯一允许的部署方式
 
 | 主题 | 真相源 | 注意 |
 |------|--------|------|
-| 库表 / 迁移 | `backend/src/main/resources/db/migration/` | 当前最高 **V101**（含 `V101__channel_attribution.sql` 渠道归因）。`docs/handover/database-schema.md` 只写到 V10，已过期 |
+| 库表 / 迁移 | `backend/src/main/resources/db/migration/` | 当前最高 **V129**（正向脚本严禁重号，回滚脚本统一归档在 `db/rollback/`）。`docs/handover/database-schema.md` 只写到 V10，已过期 |
 | 跨端契约 | `agent-team/contracts/` | 改接口/表结构/DSL/订单状态前先读冻结日志 |
 | 测试续跑 | `agent-team/testing/status-ledger.md` | 禁止凭记忆重头测 |
 | 上线人工项 | `docs/handover/pending-items.md` | 资质 / 备案 / 支付商户 |
@@ -63,7 +63,7 @@ deploy/scripts/deploy-admin-static.sh --check-only   # 只跑守卫，不部署
 |---|---|
 | 线上内容指纹 vs 本地 | 被别的会话顶掉 / 会顶掉别人 |
 | 5 分钟内源文件改动 | 另一个会话正在写 → 构建产物可能交叉 |
-| TS 编译（排除 3 个历史遗留文件） | 别人半成品带编译错误上线 |
+| TS 编译（`vue-tsc` 全量 0 错误） | 别人半成品带编译错误上线 |
 
 **有 TS 错误时守卫会 `exit 1` 中止**。若确认无风险要强推：
 `FORCE_DEPLOY=1 deploy/scripts/deploy-admin-static.sh`
@@ -87,7 +87,7 @@ deploy/scripts/deploy-admin-static.sh --check-only   # 只跑守卫，不部署
 ## 写代码前
 
 1. 读 `docs/CHANGELOG.md` 顶部（本季 + 未入库工作）。
-2. 动库表只新增 Flyway（编号续 V101 之后），不要改已执行过的脚本语义。
+2. 动库表只新增迁移脚本（编号续最高版本 V129 之后），不要改已执行过的脚本语义；回滚脚本放 `db/rollback/`。
 3. 跨模块改动对照 `agent-team/contracts/`；冲突先停，不要猜哪份为准。
 4. QA / 上线任务走 `agent-team/agents/qa-release-agent.md`，先标明 QA 或 RELEASE。
 

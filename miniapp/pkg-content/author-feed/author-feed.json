@@ -3,6 +3,6 @@
   "navigationBarBackgroundColor": "#FDF6EC",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "author-card": "/components/author-card/author-card"
+    "author-card": "../components/author-card/author-card"
   }
 }

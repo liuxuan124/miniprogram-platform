@@ -4,6 +4,6 @@
   "navigationBarTextStyle": "black",
   "backgroundColor": "#FDF6EC",
   "usingComponents": {
-    "pay-sheet": "../../components/pay-sheet/pay-sheet"
+    "pay-sheet": "../components/pay-sheet/pay-sheet"
   }
 }

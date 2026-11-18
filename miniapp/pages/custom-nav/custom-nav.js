@@ -37,10 +37,14 @@ Page({
     }
   },
 
+  onPageScroll(e) {
+    // 保留页面级滚动生命周期声明，使原生滚动事件可被悬浮按钮等子组件监听
+  },
+
   onReachBottom() {
     const renderers = this.selectAllComponents('dsl-renderer') || []
     renderers.forEach((renderer) => {
-      ;['dsl-article-list', 'dsl-article-feed', 'dsl-product-list'].forEach((selector) => {
+      ;['dsl-article-list', 'dsl-article-feed', 'dsl-note-feed', 'dsl-moments-feed', 'dsl-product-list'].forEach((selector) => {
         const lists = (renderer.selectAllComponents && renderer.selectAllComponents(selector)) || []
         lists.forEach((list) => {
           if (list && typeof list.loadMore === 'function') list.loadMore()

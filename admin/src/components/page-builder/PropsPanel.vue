@@ -1621,6 +1621,7 @@ async function onCopyPath() {
 }
 </script>
 
+<style scoped>
 /* ================= 页面属性：折叠分组内的扁平排版 ================= */
 
 /* 页面属性是「多个并列折叠组」，不套 panel-section 外壳，
@@ -1831,7 +1832,6 @@ async function onCopyPath() {
 .opt__name { font-size: 12px; }
 .opt__desc { float: right; margin-left: 12px; color: #94a3b8; font-size: 11px; }
 
-<style scoped>
 .props-panel {
   /* 🔴 单滚动链（2026-10-06 修双滚动条）
      原来这里是 `overflow-y:auto; height:100%`，
@@ -2413,40 +2413,6 @@ async function onCopyPath() {
 .bg-editor__hint {
   color: #9aa5b5;
   font-size: 11px;
-}
-.bg-editor__presets {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  padding-top: 2px;
-}
-.bg-preset {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 4px 5px;
-  font-family: inherit;
-  background: #fff;
-  border: 1px solid #e3e8f0;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
-}
-.bg-preset:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 2px 8px rgba(23, 105, 255, 0.12);
-}
-.bg-preset__swatch {
-  width: 100%;
-  height: 22px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 5px;
-}
-.bg-preset__label {
-  color: #475569;
-  font-size: 10.5px;
-  line-height: 1.2;
 }
 
 /* ================= 暖调环境阴影 ================= */

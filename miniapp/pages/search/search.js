@@ -1,5 +1,6 @@
 const { get } = require('../../utils/request')
 const { createSharePageConfig } = require('../../utils/share')
+const { openContentDetail } = require('../../utils/content-id')
 const { USE_LOCAL_SOURCE, SEARCH_HOT } = require('../../data/warm-source')
 const { DEMO_LIST, DEMO_ARTICLE, DEMO_NOTE } = require('../../data/warm-demo')
 
@@ -160,7 +161,6 @@ Page({
     if (!path) return
     const base = path.split('?')[0]
     const { getProductEnabledSync } = require('../../utils/product-module-gate')
-const { openContentDetail } = require('../../utils/content-id')
     const productOn = getProductEnabledSync()
     if (!productOn && (base === '/pkg-content/knowledge-mall/knowledge-mall' || base === '/pkg-content/product-list/product-list' || base === '/pages/shop/shop')) {
       wx.switchTab({ url: '/pages/discover/discover' })

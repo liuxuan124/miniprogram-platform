@@ -450,6 +450,10 @@ Page({
       .finally(() => wx.stopPullDownRefresh())
   },
 
+  onPageScroll(e) {
+    // 保留页面级滚动生命周期声明，使原生滚动事件可被悬浮按钮等子组件监听
+  },
+
   onReachBottom() {
     if (this.data.dslMode) handleDslReachBottom(this)
   },

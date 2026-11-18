@@ -167,16 +167,22 @@ function hexToRgba(hex, alpha) {
 function buildActiveTabStyle(primary, cfg) {
   const c = cfg || {}
   const brand = primary || getPrimaryColor()
-  /*
-   * 🔴 2026-10-07 接入可配选中态（与编辑器同一套字段语义）：
-   *   · 跟随品牌色（tab_inherit_brand 不为 false）→ 保持原行为，走主题色 + 12% 浅底
-   *   · 关闭继承 → 用面板单独指定的 tab_active_color / tab_active_bg
-   * ⚠️ 未配时**逐字沿用原值**，旧页面真机外观不变。
-   */
+  const tabStyle = c.tab_style || 'pill'
+  const color = c.tab_inherit_brand === false
+    ? ((c.tab_active_color || '').trim() || brand)
+    : brand
+  if (tabStyle === 'underline') {
+    const indColor = (c.tab_indicator_color || '').trim() || color
+    const rawIndSize = Number(c.tab_indicator_size)
+    const indSizePx = Number.isFinite(rawIndSize) && rawIndSize > 0 ? rawIndSize : 2
+    return `color:${color};box-shadow:inset 0 -${indSizePx * 2}rpx 0 0 ${indColor};font-weight:700;`
+  }
   if (c.tab_inherit_brand === false) {
-    const color = (c.tab_active_color || '').trim() || brand
     const bg = (c.tab_active_bg || '').trim()
     return `color:${color};${bg ? `background:${bg};` : ''}font-weight:700;`
+  }
+  if (tabStyle === 'segmented') {
+    return `color:${brand};background:#fff;font-weight:700;`
   }
   return `color:${brand};background:${hexToRgba(brand, 0.12)};font-weight:700;`
 }
@@ -195,6 +201,8 @@ function buildTabsStyle(c) {
   if (typeof cfg.tab_radius === 'number' && cfg.tab_radius > 0) bar.push(`border-radius:${cfg.tab_radius * 2}rpx;`)
   const px = typeof cfg.tab_padding_x === 'number' ? cfg.tab_padding_x : null
   if (px !== null) bar.push(`padding-left:${px * 2}rpx;`, `padding-right:${px * 2}rpx;`)
+  const py = typeof cfg.tab_padding_y === 'number' ? cfg.tab_padding_y : null
+  if (py !== null) bar.push(`padding-top:${py * 2}rpx;`, `padding-bottom:${py * 2}rpx;`)
   const mb = typeof cfg.tab_margin_bottom === 'number' ? cfg.tab_margin_bottom : null
   if (mb !== null) bar.push(`margin-bottom:${mb * 2}rpx;`)
   // ── 分类项 ──
@@ -230,6 +238,7 @@ Component({
     metaStyle: '',
     listStyle: '',
     itemCardStyle: '',
+    coverStyle: '',
     layout: 'list',
     // —— 本轮新增的卡片要素派生字段 ——
     hideCover: false,
@@ -316,9 +325,9 @@ Component({
           // 🔴 2026-10-07 修复双端断链：
           //   「全部」标签原来**硬编码**存在（忽略 tab_show_all），
           //   文案也写死 '全部' → 后台配的「显示全部」与「全部名称」在真机上无效。
-          const allLabel = (c.tab_all_label || '全部').trim() || '全部'
+          const allLabel = (cfg.tab_all_label || '全部').trim() || '全部'
           const allTab = { id: '', name: allLabel }
-          const list0 = (c.tab_show_all === false) ? [] : [allTab]
+          const list0 = (cfg.tab_show_all === false) ? [] : [allTab]
           const tabs = list0.concat(
             rows
               .filter((c) => c && (c.status === undefined || Number(c.status) === 1))
@@ -336,13 +345,17 @@ Component({
           const withAnchor = tabs.map((t) => Object.assign({}, t, {
             anchorId: t.id === '' ? 'dsl-tab-all' : 'dsl-tab-' + t.id,
           }))
-          this.setData({ categoryTabs: withAnchor, showCategoryTabs: true })
-          this._loadByTab(this.data.activeTabId)
+          const firstTabId = withAnchor.length
+            ? (withAnchor.some((t) => t.id === this.data.activeTabId) ? this.data.activeTabId : withAnchor[0].id)
+            : ''
+          this.setData({ categoryTabs: withAnchor, showCategoryTabs: true, activeTabId: firstTabId })
+          this._loadByTab(firstTabId)
         })
         .catch(() => {
           if (cfg.show_category_tabs === true) {
+            const allLabel = (cfg.tab_all_label || '全部').trim() || '全部'
             this.setData({
-              categoryTabs: [{ id: '', name: '全部' }],
+              categoryTabs: cfg.tab_show_all === false ? [] : [{ id: '', name: allLabel, anchorId: 'dsl-tab-all' }],
               showCategoryTabs: true,
             })
           }
@@ -360,20 +373,60 @@ Component({
       const layout = ['card', 'list', 'compact', 'overlay', 'magazine', 'grid', 'editorial'].indexOf(raw) >= 0 ? raw : 'list'
       const gapRaw = Number(config.item_gap)
       const itemGap = Number.isFinite(gapRaw) ? Math.max(0, Math.min(gapRaw, 48)) : 8
+      const marginRaw = Number(config.card_margin)
+      const cardMargin = Number.isFinite(marginRaw) && marginRaw > 0 ? Math.min(marginRaw, 24) : 0
       this._pageSize = calcPageSize(config)
-      const radiusRaw = config.item_border_radius
-      const radiusNum = radiusRaw === undefined || radiusRaw === null || radiusRaw === ''
+
+      // 卡片圆角与底色：card_radius 优先，回退历史 item_border_radius
+      const radiusRaw = (config.card_radius !== undefined && config.card_radius !== null && config.card_radius !== '')
+        ? config.card_radius
+        : config.item_border_radius
+      const radiusNum = (radiusRaw === undefined || radiusRaw === null || radiusRaw === '')
         ? 12
         : Number(radiusRaw)
-      const itemCardStyle = Number.isFinite(radiusNum)
-        ? ('border-radius:' + Math.max(0, radiusNum) * 2 + 'rpx;')
+      const cardParts = []
+      if (Number.isFinite(radiusNum)) {
+        cardParts.push('border-radius:' + Math.max(0, radiusNum) * 2 + 'rpx')
+      }
+      const cardBg = typeof config.card_bg === 'string' ? config.card_bg.trim() : ''
+      if (cardBg) {
+        cardParts.push('background:' + cardBg)
+      }
+      const itemCardStyle = cardParts.length ? (cardParts.join(';') + ';') : ''
+
+      // 封面圆角（px × 2 → rpx）
+      const coverRadiusRaw = config.cover_radius
+      const coverRadiusNum = (coverRadiusRaw === undefined || coverRadiusRaw === null || coverRadiusRaw === '')
+        ? NaN
+        : Number(coverRadiusRaw)
+      const coverStyle = Number.isFinite(coverRadiusNum)
+        ? ('border-radius:' + Math.max(0, coverRadiusNum) * 2 + 'rpx;')
         : ''
+
+      // 标题字号 / 颜色 / 加粗
+      const titleParts = ['font-size:' + (titleSize * 2) + 'rpx']
+      const titleColor = typeof config.title_color === 'string' ? config.title_color.trim() : ''
+      if (titleColor) titleParts.push('color:' + titleColor)
+      if (config.title_bold === true) titleParts.push('font-weight:700')
+      else if (config.title_bold === false) titleParts.push('font-weight:400')
+      const titleStyle = titleParts.join(';') + ';'
+
+      // 副标题/元信息字号与颜色
+      const metaParts = ['font-size:' + (metaSize * 2) + 'rpx']
+      const subtitleColor = typeof config.subtitle_color === 'string' ? config.subtitle_color.trim() : ''
+      if (subtitleColor) metaParts.push('color:' + subtitleColor)
+      const metaStyle = metaParts.join(';') + ';'
+
+      const listParts = ['gap:' + (itemGap * 2) + 'rpx']
+      if (cardMargin > 0) listParts.push('padding-left:' + (cardMargin * 2) + 'rpx', 'padding-right:' + (cardMargin * 2) + 'rpx')
+      const listStyle = listParts.join(';') + ';'
+
       const showCategoryTabs = config.show_category_tabs === true
-      // 🔴 2026-10-07 导航形态与外观（与编辑器同一套字段）
       const tabsStyle = buildTabsStyle(config)
       const tabStyleClass = buildTabStyleClass(config)
-      // 纯文字版式（compact）强制隐藏封面
-      const hideCover = layout === 'compact'
+      const activeTabStyle = buildActiveTabStyle(resolveThemePrimary(), config)
+      // 纯文字版式（compact）或显式关闭 show_cover 时隐藏封面
+      const hideCover = layout === 'compact' || config.show_cover === false
       // 封面位置：仅横向图文版式生效；网格/大图类封面在上方，忽略该设置
       const coverLeft =
         (layout === 'list' || layout === 'card' || layout === 'compact') &&
@@ -384,19 +437,21 @@ Component({
       const badgeTypes = Array.isArray(config.show_badges) ? config.show_badges : []
       // 旧字段 show_badge 兜底（未升级后台只写了这个布尔开关）
       const legacyBadge = config.show_badges === undefined && config.show_badge !== false
-      this.setData({
+      const patch = {
         tabsBarStyle: tabsStyle.bar,
         tabsItemStyle: tabsStyle.tab,
-        tabStyleClass,
-        titleStyle: 'font-size:' + (titleSize * 2) + 'rpx;',
-        metaStyle: 'font-size:' + (metaSize * 2) + 'rpx;',
-        listStyle: 'gap:' + (itemGap * 2) + 'rpx;',
-        itemCardStyle,
-        layout,
-        showCategoryTabs,
-        hideCover,
+        tabStyleClass: tabStyleClass,
+        activeTabStyle: activeTabStyle,
+        titleStyle: titleStyle,
+        metaStyle: metaStyle,
+        listStyle: listStyle,
+        itemCardStyle: itemCardStyle,
+        coverStyle: coverStyle,
+        layout: layout,
+        showCategoryTabs: showCategoryTabs,
+        hideCover: hideCover,
         coverOnLeft: coverLeft,
-        dividerStyle,
+        dividerStyle: dividerStyle,
         badgeTypes: legacyBadge ? ['original'] : badgeTypes,
         badgePosition: config.badge_position || 'meta',
         metricTypes: Array.isArray(config.show_metrics) ? config.show_metrics : [],
@@ -407,13 +462,14 @@ Component({
         showExcerpt: config.show_excerpt === true,
         excerptLines: Number(config.excerpt_lines) > 0 ? Number(config.excerpt_lines) : 2,
         excerptColor: config.excerpt_color || '#666666',
-      })
+      }
+      if (showCategoryTabs && !this.data.categoryTabs.length) {
+        const allLabel = (config.tab_all_label || '全部').trim() || '全部'
+        patch.categoryTabs = config.tab_show_all === false ? [] : [{ id: '', name: allLabel, anchorId: 'dsl-tab-all' }]
+      }
+      this.setData(patch)
 
-      if (showCategoryTabs) {
-        if (!this.data.categoryTabs.length) {
-          this.setData({ categoryTabs: [{ id: '', name: '全部' }] })
-        }
-      } else if (!this.data.displayData.length) {
+      if (!showCategoryTabs && !this.data.displayData.length) {
         this._resetAndLoad(true)
       }
     },

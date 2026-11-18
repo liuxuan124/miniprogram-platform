@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type CSSProperties } from 'vue'
 import { useWarmKit } from '../../shared/useWarmKit'
 import { layoutStickyWrapperDefaultProps } from './schema'
 import type { ComponentInstance } from '@/types/page'
@@ -39,7 +39,7 @@ const zIndexNum = computed(() => {
 })
 
 /** 底色强制不透明：透明会让吸顶时滑动内容穿透显脏 */
-const rootStyle = computed(() => ({
+const rootStyle = computed<CSSProperties>(() => ({
   position: stickyOn.value ? 'sticky' : 'relative',
   top: stickyOn.value ? `${Number(p.value.stickyTop) || 0}px` : 'auto',
   zIndex: stickyOn.value ? zIndexNum.value : 1,
@@ -50,7 +50,7 @@ const rootStyle = computed(() => ({
     p.value.showShadow && stickyOn.value ? '0 8px 28px rgba(180, 83, 9, 0.10)' : 'none',
 }))
 
-const bodyStyle = computed(() => ({
+const bodyStyle = computed<CSSProperties>(() => ({
   padding: `${Number(p.value.padding) || 0}px`,
 }))
 

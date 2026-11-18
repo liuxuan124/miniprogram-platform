@@ -1,7 +1,7 @@
 /**
  * 商品相关 API
  */
-import request from './request'
+import { get, post, put, del } from './request'
 import type {
   ProductCategory,
   CreateCategoryParams,
@@ -19,7 +19,7 @@ const BASE = '/api/v1/admin'
 
 /** 获取分类列表（树形） */
 export function getCategoryList() {
-  return request.get<ProductCategory[]>(`${BASE}/product-categories`)
+  return get<ProductCategory[]>(`${BASE}/product-categories`)
 }
 
 /** 创建分类 */
@@ -32,7 +32,7 @@ export function createCategory(data: CreateCategoryParams) {
     status: (data as any).status ?? 1,
     allowedProductTypes: (data as any).allowedProductTypes,
   }
-  return request.post<ProductCategory>(`${BASE}/product-categories`, payload)
+  return post<ProductCategory>(`${BASE}/product-categories`, payload)
 }
 
 /** 更新分类 */
@@ -45,52 +45,52 @@ export function updateCategory(id: number, data: UpdateCategoryParams) {
     status: (data as any).status ?? 1,
     allowedProductTypes: (data as any).allowedProductTypes,
   }
-  return request.put<ProductCategory>(`${BASE}/product-categories/${id}`, payload)
+  return put<ProductCategory>(`${BASE}/product-categories/${id}`, payload)
 }
 
 /** 删除分类 */
 export function deleteCategory(id: number) {
-  return request.delete(`${BASE}/product-categories/${id}`)
+  return del(`${BASE}/product-categories/${id}`)
 }
 
 // ==================== 商品 ====================
 
 /** 获取商品列表 */
 export function getProductList(params?: ProductListParams) {
-  return request.get<PaginatedResponse<ProductRecord>>(`${BASE}/products`, { params })
+  return get<PaginatedResponse<ProductRecord>>(`${BASE}/products`, params as Record<string, any> | undefined)
 }
 
 /** 商品概览统计（独立路径，避免 /products/stats 被当成 id） */
 export function getProductStats() {
-  return request.get(`${BASE}/product-stats`, { showError: false })
+  return get<Record<string, any>>(`${BASE}/product-stats`, undefined, { showError: false })
 }
 
 /** 获取商品详情 */
 export function getProduct(id: number) {
-  return request.get<ProductRecord>(`${BASE}/products/${id}`)
+  return get<ProductRecord>(`${BASE}/products/${id}`)
 }
 
 /** 创建商品 */
 export function createProduct(data: CreateProductParams) {
-  return request.post<ProductRecord>(`${BASE}/products`, data)
+  return post<ProductRecord>(`${BASE}/products`, data)
 }
 
 /** 更新商品 */
 export function updateProduct(id: number, data: UpdateProductParams) {
-  return request.put<ProductRecord>(`${BASE}/products/${id}`, data)
+  return put<ProductRecord>(`${BASE}/products/${id}`, data as Record<string, any>)
 }
 
 /** 删除商品 */
 export function deleteProduct(id: number) {
-  return request.delete(`${BASE}/products/${id}`)
+  return del(`${BASE}/products/${id}`)
 }
 
 /** 上架 */
 export function onSaleProduct(id: number) {
-  return request.put(`${BASE}/products/${id}/on-sale`)
+  return put(`${BASE}/products/${id}/on-sale`)
 }
 
 /** 下架 */
 export function offSaleProduct(id: number) {
-  return request.put(`${BASE}/products/${id}/off-sale`)
+  return put(`${BASE}/products/${id}/off-sale`)
 }

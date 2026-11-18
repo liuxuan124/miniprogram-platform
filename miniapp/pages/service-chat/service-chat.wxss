@@ -1,6 +1,0 @@
-.svc-redirect {
-  padding: 80rpx 40rpx;
-  text-align: center;
-  color: #a1897a;
-  font-size: 26rpx;
-}

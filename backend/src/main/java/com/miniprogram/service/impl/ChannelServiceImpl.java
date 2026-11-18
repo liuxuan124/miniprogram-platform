@@ -8,6 +8,7 @@ import com.miniprogram.entity.Order;
 import com.miniprogram.mapper.ChannelMapper;
 import com.miniprogram.mapper.OrderMapper;
 import com.miniprogram.service.ChannelService;
+import com.miniprogram.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -89,16 +90,16 @@ public class ChannelServiceImpl implements ChannelService {
 
     @Override
     public List<Map<String, Object>> report(LocalDateTime from, LocalDateTime to, Long channelId) {
+        List<Object> params = new ArrayList<>();
         StringBuilder sql = new StringBuilder(
             "SELECT c.id AS channelId, c.channel_key AS channelKey, c.channel_name AS channelName, c.channel_type AS channelType, " +
             "COUNT(o.id) AS orderCount, " +
             "COALESCE(SUM(o.pay_amount), 0) AS gmv, " +
             "COALESCE(SUM(CASE WHEN o.status IN ('paid','shipped','completed') THEN o.pay_amount ELSE 0 END), 0) AS paidGmv, " +
             "COALESCE(SUM(CASE WHEN o.status IN ('paid','shipped','completed') THEN o.pay_amount * c.commission_rate ELSE 0 END), 0) AS commission " +
-            "FROM mp_channel c LEFT JOIN mp_order o ON o.channel_id = c.id " +
-            "WHERE 1=1 "
+            "FROM mp_channel c LEFT JOIN mp_order o ON o.channel_id = c.id AND o.deleted = 0 AND o.tenant_id = ? "
         );
-        List<Object> params = new ArrayList<>();
+        params.add(TenantContext.getTenantId());
         if (from != null) {
             sql.append("AND o.created_at >= ? ");
             params.add(from);
@@ -107,6 +108,7 @@ public class ChannelServiceImpl implements ChannelService {
             sql.append("AND o.created_at <= ? ");
             params.add(to);
         }
+        sql.append("WHERE 1=1 ");
         if (channelId != null) {
             sql.append("AND c.id = ? ");
             params.add(channelId);

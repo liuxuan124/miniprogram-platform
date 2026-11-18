@@ -31,17 +31,24 @@ Component({
 
   methods: {
     _updateStyle(config) {
-      const color = (config && config.color) || '#eeeeee'
-      const thickness = (config && config.thickness) || 1
-      const margin = (config && config.margin) || 24
-      const style = (config && config.style) || 'line'
+      const cfg = config || {}
+      const color = cfg.color || '#eeeeee'
+      const rawThickness = (cfg.thickness !== undefined && cfg.thickness !== null && cfg.thickness !== '')
+        ? Number(cfg.thickness)
+        : 1
+      const thicknessPx = Number.isFinite(rawThickness) && rawThickness > 0 ? rawThickness : 1
+      const rawMargin = (cfg.margin !== undefined && cfg.margin !== null && cfg.margin !== '')
+        ? Number(cfg.margin)
+        : 16
+      const marginPx = Number.isFinite(rawMargin) ? Math.max(0, rawMargin) : 16
+      const style = cfg.style || cfg.style_type || 'solid'
 
       let borderStyle = 'solid'
       if (style === 'dashed') borderStyle = 'dashed'
       else if (style === 'dotted') borderStyle = 'dotted'
 
       this.setData({
-        dividerStyle: `border-top: ${thickness}rpx ${borderStyle} ${color}; margin: ${margin}rpx 0;`,
+        dividerStyle: `border-top: ${thicknessPx * 2}rpx ${borderStyle} ${color}; margin: ${marginPx * 2}rpx 0;`,
       })
     },
   },

@@ -45,6 +45,7 @@
     </div>
 
     <div v-else class="group">
+      <div class="group-scroll">
       <div class="chead">
         <span style="flex:1;padding-left:58px">商品</span>
         <span class="c-price">价格</span>
@@ -94,6 +95,7 @@
             <MiniIcon name="trash" :size="14" />
           </button>
         </div>
+      </div>
       </div>
     </div>
 

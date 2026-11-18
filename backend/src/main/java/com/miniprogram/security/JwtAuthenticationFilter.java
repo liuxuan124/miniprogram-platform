@@ -130,12 +130,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             User user = userMapper.selectById(userId);
             if (user != null && user.getTenantId() != null) {
                 TenantContext.setTenantId(user.getTenantId());
+            } else {
+                TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
             }
             return;
         }
         AdminUser adminUser = adminUserMapper.selectById(userId);
         if (adminUser != null && adminUser.getTenantId() != null) {
             TenantContext.setTenantId(adminUser.getTenantId());
+        } else {
+            TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
         }
         // 仅超管可用 X-Tenant-Id 切换租户上下文
         String header = request.getHeader(TENANT_HEADER);
@@ -165,6 +169,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      */
     private List<SimpleGrantedAuthority> buildAuthorities(Long userId, String username,
                                                           HttpServletResponse response) throws IOException {
+        if (!StringUtils.hasText(username)) {
+            SecurityErrorWriter.write(response, 401, 110101, "未登录");
+            return null;
+        }
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
 
         if (username.startsWith("wx_")) {
@@ -177,10 +185,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityErrorWriter.write(response, 401, 110101, "未登录");
             return null;
         }
-        if (adminUser.getStatus() == null || adminUser.getStatus() == 0) {
+        if (adminUser.getStatus() == null || adminUser.getStatus() != 1) {
             SecurityErrorWriter.write(response, 401, 110104, "账号已禁用");
             return null;
         }
+
+        authorities.add(new SimpleGrantedAuthority("ROLE_admin_staff"));
 
         if (adminUser.getRoleId() != null) {
             Role role = roleMapper.selectById(adminUser.getRoleId());
@@ -193,9 +203,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
 
-        if (authorities.isEmpty()) {
-            authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
-        }
         return authorities;
     }
 

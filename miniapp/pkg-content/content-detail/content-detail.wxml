@@ -1,6 +1,6 @@
 <!-- pages/content-detail/content-detail.wxml -->
 <page-meta page-style="{{themePageStyle}}" />
-<view class="content-detail-page theme-xhs theme-xhs {{isNote ? 'is-note' : 'is-article'}} {{isWechatNewspic ? 'is-wechat-note' : ''}}">
+<view class="content-detail-page theme-xhs theme-xhs {{isNote ? 'is-note' : 'is-article'}} {{isWechatNewspic ? 'is-wechat-note' : ''}} {{detailCfg.template === 'simple' ? 'is-simple' : ''}} {{detailCfg.template === 'reading' ? 'is-reading' : ''}}">
   <view class="skeleton-wrap" wx:if="{{loading}}">
     <view class="sk-line sk-line--sm"></view>
     <view class="sk-line"></view>
@@ -222,24 +222,26 @@
       <text class="a-topbar__t">{{formatLabel || '文章'}}</text>
     </view>
 
-    <view class="progress-wrap" wx:if="{{!articleCover && !article.cover_url}}">
+    <view class="progress-wrap" wx:if="{{detailCfg.showReadProgress && !articleCover && !article.cover_url}}">
       <view class="progress" style="width: {{readProgress}}%;"></view>
     </view>
 
     <view class="a-wrap a-wrap--flat">
-      <author-card
-        class="a-author-card"
-        author-id="{{authorId}}"
-        name="{{authorName}}"
-        avatar="{{authorAvatar}}"
-        role="{{authorRole}}"
-        title="{{authorTitle}}"
-        intro="{{authorIntro}}"
-        show-follow="{{true}}"
-        followed="{{followed}}"
-        bind:tap="onAuthorCardTap"
-        bind:follow="onFollowTap"
-      />
+      <block wx:if="{{detailCfg.showAuthorCard}}">
+        <author-card
+          class="a-author-card"
+          author-id="{{authorId}}"
+          name="{{authorName}}"
+          avatar="{{authorAvatar}}"
+          role="{{authorRole}}"
+          title="{{authorTitle}}"
+          intro="{{authorIntro}}"
+          show-follow="{{true}}"
+          followed="{{followed}}"
+          bind:tap="onAuthorCardTap"
+          bind:follow="onFollowTap"
+        />
+      </block>
       <view class="a-author__sub" wx:if="{{articleMetaLine}}">{{articleMetaLine}}</view>
 
       <view class="n-chips" wx:if="{{!articleCover && !article.cover_url}}">
@@ -293,17 +295,17 @@
       </view>
 
       <!-- 标签仅展示，不跳转（对齐 prototypes-warm/article.html） -->
-      <view class="detail-tags" wx:if="{{article.tags && article.tags.length}}">
+      <view class="detail-tags" wx:if="{{detailCfg.showTags && article.tags && article.tags.length}}">
         <text wx:for="{{article.tags}}" wx:key="index" class="tag-comp"># {{item}}</text>
       </view>
     </view>
 
-    <view class="warm-sep" wx:if="{{relatedReads.length}}"></view>
-    <view class="rel-hd" wx:if="{{relatedReads.length}}">
+    <view class="warm-sep" wx:if="{{detailCfg.showRelatedReads && relatedReads.length}}"></view>
+    <view class="rel-hd" wx:if="{{detailCfg.showRelatedReads && relatedReads.length}}">
       <text class="rel-hd__t warm-serif">相关阅读</text>
       <text class="rel-hd__more" bindtap="onGoList">更多 ›</text>
     </view>
-    <view class="rel" wx:if="{{relatedReads.length}}">
+    <view class="rel" wx:if="{{detailCfg.showRelatedReads && relatedReads.length}}">
       <view
         wx:for="{{relatedReads}}"
         wx:key="id"
@@ -320,7 +322,7 @@
       </view>
     </view>
 
-    <view class="cross" wx:if="{{relatedProducts.length && !relatedReads.length}}">
+    <view class="cross" wx:if="{{detailCfg.showRelatedProducts && relatedProducts.length && !relatedReads.length}}">
       <view class="cross-lb">这篇内容相关的好物</view>
       <view
         wx:for="{{relatedProducts}}"
@@ -347,8 +349,8 @@
       <view class="ph-h">内容不可用</view>
       <view class="ph-p">{{loadErrorText || '可能已下架、被删除，或仅对特定人群可见'}}</view>
     </view>
-    <view class="recs-hd warm-serif">你可能还想读</view>
-    <view class="recs" wx:if="{{relatedReads.length}}">
+    <view class="recs-hd warm-serif" wx:if="{{detailCfg.showRecommend}}">你可能还想读</view>
+    <view class="recs" wx:if="{{detailCfg.showRecommend && relatedReads.length}}">
       <view
         class="recs__it"
         wx:for="{{relatedReads}}"

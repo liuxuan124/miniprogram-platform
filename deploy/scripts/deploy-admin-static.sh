@@ -86,6 +86,11 @@ fi
 green "  已上线并确认指向 $REMOTE_ENTRY"
 ssh "$HOST" "rm -f $PKG"; rm -f "$PKG"
 
+# 自动清理本地历史 dist-deploy-* 构建目录（仅保留最新 2 个，防堆积占满磁盘）
+ls -1dt "$REPO/admin"/dist-deploy-* 2>/dev/null | tail -n +3 | while IFS= read -r old_dir; do
+  rm -rf "$old_dir"
+done
+
 # ══════════════ 5. 记录状态（供下次比对） ══════════════
 echo
 cyan "══ 5/5 记录状态 ══"

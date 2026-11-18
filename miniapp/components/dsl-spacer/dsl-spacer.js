@@ -31,10 +31,14 @@ Component({
 
   methods: {
     _updateStyle(config) {
-      const height = (config && config.height) || 20
-      const bgColor = (config && config.background_color) || 'transparent'
+      const cfg = config || {}
+      const rawHeight = (cfg.height !== undefined && cfg.height !== null && cfg.height !== '')
+        ? Number(cfg.height)
+        : 20
+      const heightPx = Number.isFinite(rawHeight) ? Math.max(0, rawHeight) : 20
+      const bgColor = cfg.background_color || 'transparent'
       this.setData({
-        spacerStyle: `height: ${height}rpx; background-color: ${bgColor};`,
+        spacerStyle: `height: ${heightPx * 2}rpx; background-color: ${bgColor};`,
       })
     },
   },

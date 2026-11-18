@@ -95,7 +95,10 @@ Component({
     },
     detached() {
       this._destroyWarmAudio()
-      this._stickyObserver = null
+      if (this._stickyObserver) {
+        this._stickyObserver.disconnect()
+        this._stickyObserver = null
+      }
       this._stopSearchPlaceholderTimer()
     },
   },
@@ -520,7 +523,10 @@ Component({
       }
       if (normalized.type === 'layout_sticky_wrapper') {
         // 等 DOM 落地后再挂观察者
-        this._stickyObserver = null
+        if (this._stickyObserver) {
+          this._stickyObserver.disconnect()
+          this._stickyObserver = null
+        }
         setTimeout(() => this._ensureStickyObserver(), 0)
       }
     },

@@ -132,6 +132,19 @@
   padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
 }
 
+.content-detail-page.is-simple .a-wrap {
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+}
+
+.content-detail-page.is-reading .a-body {
+  line-height: 1.9;
+}
+
+.content-detail-page.is-reading .a-title {
+  letter-spacing: 0.5rpx;
+}
+
 .skeleton-wrap {
   padding: 32rpx;
 }

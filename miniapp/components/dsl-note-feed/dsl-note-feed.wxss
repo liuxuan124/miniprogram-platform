@@ -225,6 +225,7 @@
 
 .dsl-note-feed__like {
   flex-shrink: 0;
+  margin-left: auto;
   color: #a5abb9;
 }
 

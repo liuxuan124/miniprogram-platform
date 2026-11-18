@@ -163,6 +163,7 @@ public class AdminRoleTagController {
 
     @Operation(summary = "给一批用户打角色标签", description = "已存在的标签不重复插入")
     @PostMapping("/assign")
+    @Transactional(rollbackFor = Exception.class)
     public R<Integer> assign(@RequestBody AssignForm form) {
         if (form.getTagId() == null) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择角色标签");
@@ -199,6 +200,7 @@ public class AdminRoleTagController {
 
     @Operation(summary = "移除用户的某个角色标签")
     @DeleteMapping("/assign")
+    @Transactional(rollbackFor = Exception.class)
     public R<Void> unassign(@RequestParam Long tagId, @RequestParam Long userId) {
         userMemberTagMapper.delete(new LambdaQueryWrapper<UserMemberTag>()
                 .eq(UserMemberTag::getTagId, tagId)

@@ -113,13 +113,13 @@ function normalizeTabStyle(raw) {
  * 比按配置推算更准 —— 顶栏高度会随文案长度、是否带图变化。
  * 上方没有顶栏时返回 0，行为与改动前完全一致。
  *
- * @param {number} segsTop  标签栏自身的 getBoundingClientRect().top（相对视口）
+ * @param {number} segTop   标签栏自身的 getBoundingClientRect().top（相对视口）
  * @param {Array}  rects    上方候选元素的 rect 列表
  */
 function computeStickyOffset(segTop, rects) {
-  // segsTop 为负说明页面已下滚；此时标签栏已吸住，取它当前的实际 top 即为偏移量。
-  // 没下滚（segsTop >= 0）说明还没吸顶，偏移量就是上方元素底部到视口顶的距离。
-  if (typeof segsTop === 'number' && segsTop < 0) return Math.min(200, Math.round(-segsTop))
+  // segTop 为负说明页面已下滚；此时标签栏已吸住，取它当前的实际 top 即为偏移量。
+  // 没下滚（segTop >= 0）说明还没吸顶，偏移量就是上方元素底部到视口顶的距离。
+  if (typeof segTop === 'number' && segTop < 0) return Math.min(200, Math.round(-segTop))
   let bottom = 0
   ;(rects || []).forEach((r) => {
     if (r && typeof r.bottom === 'number' && r.bottom > bottom) bottom = r.bottom

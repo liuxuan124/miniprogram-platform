@@ -117,7 +117,7 @@ function normalizeDisplayElements(p) {
     }
     return out
   }
-  if (p.show_card_title !== false) out.push('title')
+  if (p.show_title_in_card !== false && p.show_card_title !== false) out.push('title')
   if (p.show_original_price !== false) out.push('originalPrice')
   if (p.show_sales !== false) out.push('sales')
   if (p.zero_price_display === 'free') out.push('freeBadge')

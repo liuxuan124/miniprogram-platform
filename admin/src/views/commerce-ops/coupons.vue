@@ -58,6 +58,7 @@
     <template v-else-if="tab === 'user'">
       <div v-if="userError" class="empty-box">{{ userError }} <button type="button" class="btn sm" @click="loadUserCoupons">重试</button></div>
       <div v-else class="group">
+        <div class="group-scroll">
         <div class="chead">
           <span style="flex:1;padding:0">用户</span>
           <span style="flex:1">优惠券</span>
@@ -74,6 +75,7 @@
               {{ x.statusLabel || x.status || '—' }}
             </span>
           </span>
+        </div>
         </div>
       </div>
     </template>

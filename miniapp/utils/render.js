@@ -44,6 +44,85 @@ const SHADOW_TYPES = [
 const SHADOW_TYPE_SET = new Set(SHADOW_TYPES)
 
 /**
+ * 支持通用「组件背景」(`style.background_color`) 的组件类型。
+ * 镜像 `admin/src/components/page-builder/styleCapability.ts` 的 `COMPONENT_BG_TYPES`。
+ */
+const COMPONENT_BG_TYPES = [
+  'image_text',
+  'member_card',
+  'planet_feed',
+  'video',
+]
+const COMPONENT_BG_TYPE_SET = new Set(COMPONENT_BG_TYPES)
+
+/**
+ * 支持通用「正文颜色 / 正文字号」(`style.text_color` / `style.font_size`) 的组件类型。
+ * 镜像 `admin/src/components/page-builder/styleCapability.ts` 的 `GENERIC_TEXT_TYPES`，
+ * 排除自带分级字号（split-text-typography）或专属排版的组件，防止历史残留字号/颜色覆盖内部样式。
+ */
+const GENERIC_TEXT_TYPES = [
+  'image',
+  'notice_bar',
+  'section_title',
+  'rich_text',
+  'hot_news',
+  'moments_feed',
+  'search',
+  'category_nav',
+  'coupon',
+  'flash_sale',
+  'promo_banner',
+  'video',
+  'nav',
+  'qa_list',
+  'material_list',
+]
+const GENERIC_TEXT_TYPE_SET = new Set(GENERIC_TEXT_TYPES)
+
+/** 通用外层禁止生效的 padding_* 键（BaseRenderer.surfaceStyle 硬编码四向 0px） */
+const PADDING_STYLE_KEYS = new Set([
+  'padding',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+])
+
+/** 明确需要按 px × 2 → rpx 换算的距离/尺寸白名单键（防止 z-index/opacity/font-weight 等非距离数字误转 rpx） */
+const RPX_DISTANCE_KEYS = new Set([
+  'margin',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'border-radius',
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-left-radius',
+  'border-bottom-right-radius',
+  'border-width',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'width',
+  'min-width',
+  'max-width',
+  'height',
+  'min-height',
+  'max-height',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'gap',
+  'row-gap',
+  'column-gap',
+  'font-size',
+  'letter-spacing',
+])
+
+/**
  * 判断字符串是否为图片 URL（必须有图片扩展名）
  * 避免将页面路径（如 /pages/xxx）误当成图片
  */
@@ -53,12 +132,8 @@ function isImageUrl(str) {
     (str.indexOf('/') === 0 && (str.indexOf('.jpg') > -1 || str.indexOf('.png') > -1 || str.indexOf('.jpeg') > -1 || str.indexOf('.gif') > -1 || str.indexOf('.webp') > -1 || str.indexOf('.svg') > -1 || str.indexOf('.bmp') > -1))
 }
 
-// ========== 支持的 27 种组件类型 ==========
-// C1/C2 修复：此前 IMAGE、FORM_ENTRY 未登记在此白名单，
-// 其中 image 已有渲染分支但会被 validateDSL 误判为"未知组件类型"，
-// form_entry 此前连渲染分支都没有（发布后小程序端白屏）。
-// 此列表须与 admin/src/types/page.ts 的 ComponentType 枚举保持同步，
-// 它同时也是 C2 后台发布前"渲染端能力校验"的比对基准。
+// ========== 支持的全部 82 种组件类型 ==========
+// 此列表须与 admin/src/types/page.ts 的 ComponentType 枚举及 dsl-renderer.wxml 渲染分支保持 1:1 同步。
 const COMPONENT_TYPES = {
   SEARCH: 'search',
   NOTICE_BAR: 'notice_bar',
@@ -83,6 +158,8 @@ const COMPONENT_TYPES = {
   COUPON: 'coupon',
   AI_ENTRY: 'ai_entry',
   VIDEO: 'video',
+  AUDIO: 'audio',
+  WECHAT_CHANNEL: 'wechat_channel',
   BRAND_INTRO: 'brand_intro',
   IMAGE_TEXT: 'image_text',
   CONTACT_INFO: 'contact_info',
@@ -118,6 +195,29 @@ const COMPONENT_TYPES = {
   WARM_PLANET: 'warm_planet',
   WARM_SHOP: 'warm_shop',
   WARM_MINE: 'warm_mine',
+  // ===== 暖调装修器 22 组件（5 大类） =====
+  PLANET_QA_CARD: 'planet_qa_card',
+  PLANET_ASK_BANNER: 'planet_ask_banner',
+  PLANET_MEMBERS_STRIP: 'planet_members_strip',
+  PLANET_CHALLENGE_CARD: 'planet_challenge_card',
+  PLANET_BENEFIT_CARD: 'planet_benefit_card',
+  OP_CREATOR_BANNER: 'op_creator_banner',
+  OP_QUOTE_CARD: 'op_quote_card',
+  OP_SMART_GROUP_CARD: 'op_smart_group_card',
+  OP_REFERRAL_BANNER: 'op_referral_banner',
+  OP_GATED_DOWNLOAD_CARD: 'op_gated_download_card',
+  H_PEEK_CAROUSEL: 'h_peek_carousel',
+  H_COMPARISON_CARD: 'h_comparison_card',
+  H_METRIC_STRIP: 'h_metric_strip',
+  H_FILTER_CHIPS: 'h_filter_chips',
+  H_SPLIT_BANNER: 'h_split_banner',
+  CONTENT_FAQ_ACCORDION: 'content_faq_accordion',
+  CONTENT_MINI_AUDIO: 'content_mini_audio',
+  CONTENT_MILESTONE_TRACKER: 'content_milestone_tracker',
+  LAYOUT_OVERLAP_WRAPPER: 'layout_overlap_wrapper',
+  LAYOUT_PAPER_SHEET: 'layout_paper_sheet',
+  LAYOUT_STICKY_WRAPPER: 'layout_sticky_wrapper',
+  LAYOUT_FLEXIBLE_GRID: 'layout_flexible_grid',
 }
 
 /** 历史/外部组件 type 别名 → 已支持类型 */
@@ -206,18 +306,21 @@ function parseStyle(style, options) {
 
   const type = options && options.type ? String(options.type) : ''
   const shadowAllowed = !type || SHADOW_TYPE_SET.has(type)
+  const bgAllowed = !type || COMPONENT_BG_TYPE_SET.has(type)
+  const textAllowed = !type || GENERIC_TEXT_TYPE_SET.has(type)
 
   const parts = []
-  // 外壳：外边距 / 背景 / 内边距 / 圆角 / 阴影 / 边框均可作用；visible 单独控制显隐
   if (style.visible === false) {
     parts.push('display:none')
   }
 
-  if (style.text_color) {
-    parts.push(`color: ${style.text_color}`)
-  }
-  if (style.font_size !== undefined && style.font_size !== null && Number(style.font_size) > 0) {
-    parts.push(`font-size: ${Number(style.font_size) * 2}rpx`)
+  if (textAllowed) {
+    if (style.text_color) {
+      parts.push(`color: ${style.text_color}`)
+    }
+    if (style.font_size !== undefined && style.font_size !== null && Number(style.font_size) > 0) {
+      parts.push(`font-size: ${Number(style.font_size) * 2}rpx`)
+    }
   }
 
   let hasHorizontalMargin = false
@@ -225,7 +328,6 @@ function parseStyle(style, options) {
   Object.entries(style).forEach(([key, value]) => {
     if (value === undefined || value === null || value === '') return
     if (key === 'text_color' || key === 'font_size' || key === 'visible') return
-    // 暖调环境阴影：shadow_* 独立字段不逐条下发，统一在下方合成 box-shadow
     if (key === 'shadow_x' || key === 'shadow_y' || key === 'shadow_blur' || key === 'shadow_spread' || key === 'shadow_color') {
       hasShadow = true
       return
@@ -236,6 +338,15 @@ function parseStyle(style, options) {
       .replace(/_/g, '-')
       .replace(/([A-Z])/g, '-$1')
       .toLowerCase()
+
+    // 同步后台 styleCapability.ts 门禁：
+    // 1) 禁止通用外层残留 padding_* 生效
+    if (PADDING_STYLE_KEYS.has(cssKey)) return
+    // 2) 仅 COMPONENT_BG_TYPES 允许外层 background_color
+    if ((cssKey === 'background-color' || cssKey === 'background') && !bgAllowed) return
+    // 3) 非通用文字能力组件不透传外层 color
+    if (cssKey === 'color' && !textAllowed) return
+
     if (cssKey === 'margin-left' || cssKey === 'margin-right') {
       const n = typeof value === 'number' ? value : Number(value)
       if (Number.isFinite(n) ? n !== 0 : String(value).trim() !== '0') {
@@ -243,7 +354,7 @@ function parseStyle(style, options) {
       }
     }
     const cssValue = typeof value === 'number'
-      ? (value === 0 ? '0' : (value * 2) + 'rpx')
+      ? (RPX_DISTANCE_KEYS.has(cssKey) ? (value === 0 ? '0' : (value * 2) + 'rpx') : String(value))
       : value
     parts.push(`${cssKey}: ${cssValue}`)
   })
@@ -1054,6 +1165,10 @@ function updateComponent(components, id, newProps) {
 module.exports = {
   COMPONENT_TYPES,
   DATASOURCE_COMPONENTS,
+  SHADOW_TYPES,
+  COMPONENT_BG_TYPES,
+  GENERIC_TEXT_TYPES,
+  RPX_DISTANCE_KEYS,
   isImageUrl,
   validateDSL,
   parseStyle,

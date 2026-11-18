@@ -54,6 +54,8 @@ Page({
       .finally(() => wx.stopPullDownRefresh())
   },
 
+  onPageScroll(e) {},
+
   onReachBottom() {
     if (this.data.dslMode) handleDslReachBottom(this)
   },

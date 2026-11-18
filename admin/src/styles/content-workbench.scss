@@ -198,10 +198,25 @@
 }
 
 /* library */
-.content-wb .group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.content-wb .group {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  overflow: visible;
+  --content-table-min-w: 760px;
+}
+.content-wb .group-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+  border-radius: inherit;
+  -webkit-overflow-scrolling: touch;
+}
 .content-wb .chead {
   display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--soft);
-  border-bottom: 1px solid var(--line); font-size: 12px; color: var(--faint);
+  border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; font-size: 12px; color: var(--faint);
+}
+.content-wb .chead,
+.content-wb .crow {
+  min-width: var(--content-table-min-w, 760px);
+  box-sizing: border-box;
 }
 .content-wb .crow {
   display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line2);
@@ -380,4 +395,5 @@
   .content-wb .todo-grid,
   .content-wb .ways4,
   .content-wb .ways5 { grid-template-columns: minmax(0, 1fr); }
+  .content-wb .group { --content-table-min-w: 640px; }
 }

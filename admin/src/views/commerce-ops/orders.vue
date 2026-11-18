@@ -35,6 +35,7 @@
     </div>
 
     <div v-else class="group">
+      <div class="group-scroll">
       <div class="chead">
         <span style="flex:1;padding-left:52px">商品 / 买家</span>
         <span class="c-num" style="width:80px">金额</span>
@@ -89,6 +90,7 @@
           </button>
           <button type="button" class="btn sm" @click="openDetail(o)">详情</button>
         </div>
+      </div>
       </div>
     </div>
 

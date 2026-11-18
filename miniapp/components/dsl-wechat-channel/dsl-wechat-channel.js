@@ -94,8 +94,8 @@ Component({
         profileDesc: String(p.profileDesc || '').trim(),
         cardRadius:
           Number.isFinite(radius) && radius >= 0 && radius <= 32
-            ? Math.round(radius)
-            : 12,
+            ? Math.round(radius) * 2
+            : 24,
         avatarChar: (profileName || finderUserName || '号').charAt(0),
         sourceName: profileName || finderUserName || '未设置视频号 ID',
         hasVideo: !!finderUserName && !!feedId,

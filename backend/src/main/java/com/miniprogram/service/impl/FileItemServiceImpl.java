@@ -1,6 +1,7 @@
 package com.miniprogram.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.miniprogram.common.BusinessException;
 import com.miniprogram.common.PageResult;
@@ -20,9 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -121,13 +125,30 @@ public class FileItemServiceImpl extends BaseServiceImpl<FileItemMapper, FileIte
         List<FileGroup> groups = fileGroupMapper.selectList(new LambdaQueryWrapper<FileGroup>()
                 .orderByAsc(FileGroup::getSortOrder)
                 .orderByDesc(FileGroup::getCreateTime));
+        List<Long> groupIds = groups.stream().map(FileGroup::getId).filter(Objects::nonNull).toList();
+        Map<Long, Long> countMap = new HashMap<>();
+        if (!groupIds.isEmpty()) {
+            QueryWrapper<FileItem> qw = new QueryWrapper<>();
+            qw.select("group_id AS groupId", "COUNT(*) AS cnt")
+                    .in("group_id", groupIds)
+                    .groupBy("group_id");
+            for (Map<String, Object> row : this.listMaps(qw)) {
+                Object gid = row.get("groupId");
+                if (gid == null) gid = row.get("GROUPID");
+                if (gid == null) gid = row.get("group_id");
+                Object cnt = row.get("cnt");
+                if (cnt == null) cnt = row.get("CNT");
+                if (gid instanceof Number g && cnt instanceof Number c) {
+                    countMap.put(g.longValue(), c.longValue());
+                }
+            }
+        }
         return groups.stream().map(group -> {
             FileGroupVO vo = new FileGroupVO();
             vo.setId(group.getId());
             vo.setName(group.getName());
             vo.setSortOrder(group.getSortOrder());
-            long count = this.count(new LambdaQueryWrapper<FileItem>().eq(FileItem::getGroupId, group.getId()));
-            vo.setCount(count);
+            vo.setCount(countMap.getOrDefault(group.getId(), 0L));
             return vo;
         }).toList();
     }
@@ -185,23 +206,30 @@ public class FileItemServiceImpl extends BaseServiceImpl<FileItemMapper, FileIte
 
     @Override
     public PageResult<FileItemVO> listDeleted(String keyword, Long current, Long size) {
-        // 回收站视图：必须走 mapper 原生 SQL，MP 的逻辑删除会自动追加 deleted=0 导致查不到
+        // 回收站视图：走数据库 COUNT + LIMIT/OFFSET 真分页，避免全表加载内存 subList
         long safeCurrent = current != null && current > 0 ? current : 1L;
         long safeSize = size != null && size > 0 ? size : 20L;
-        List<FileItem> all = this.baseMapper.selectDeleted(
-                StringUtils.hasText(keyword) ? keyword.trim() : null);
-        int from = (int) Math.min((safeCurrent - 1) * safeSize, all.size());
-        int to = (int) Math.min(from + safeSize, all.size());
-        Map<Long, String> groupNames = loadGroupNameMap();
-        Map<Long, String> levelNames = loadLevelNameMap();
+        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        long total = this.baseMapper.countDeleted(normalizedKeyword);
+        long offset = (safeCurrent - 1) * safeSize;
+
+        List<FileItemVO> records;
+        if (total <= 0 || offset >= total) {
+            records = Collections.emptyList();
+        } else {
+            List<FileItem> pageRows = this.baseMapper.selectDeletedPage(normalizedKeyword, offset, safeSize);
+            Map<Long, String> groupNames = loadGroupNameMap();
+            Map<Long, String> levelNames = loadLevelNameMap();
+            records = pageRows.stream()
+                    .map(item -> toVO(item, groupNames, levelNames))
+                    .toList();
+        }
 
         PageResult<FileItemVO> result = new PageResult<>();
-        result.setTotal((long) all.size());
+        result.setTotal(total);
         result.setCurrent(safeCurrent);
         result.setSize(safeSize);
-        result.setRecords(all.subList(from, to).stream()
-                .map(item -> toVO(item, groupNames, levelNames))
-                .toList());
+        result.setRecords(records);
         return result;
     }
 

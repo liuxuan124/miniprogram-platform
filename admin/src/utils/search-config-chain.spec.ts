@@ -35,8 +35,8 @@ const TYPES = read('types/miniapp.ts')
 const ROUTER = read('router/index.ts')
 const VIEW = read('views/page-builder/search-config.vue')
 const MINI_SYS = read('../../miniapp/services/system.js')
-const DETAIL_WXML = read('../../miniapp/pages/content-detail/content-detail.wxml')
-const DETAIL_JS = read('../../miniapp/pages/content-detail/content-detail.js')
+const DETAIL_WXML = read('../../miniapp/pkg-content/content-detail/content-detail.wxml')
+const DETAIL_JS = read('../../miniapp/pkg-content/content-detail/content-detail.js')
 
 describe('搜索页配置全链路接线', () => {
   describe('① 快照（漏了它 = 改了不脏 = 存不进去）', () => {

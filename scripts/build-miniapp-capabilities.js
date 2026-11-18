@@ -1,63 +1,76 @@
 #!/usr/bin/env node
 /**
- * 从 admin 装修器组件注册表生成 miniapp/capabilities.json（CI / 上传前执行）
- *
- * 注意：type 字符串必须取自 `admin/src/types/page.ts` 的 ComponentType 枚举值，
- * 不能由枚举名做 PascalCase→snake_case 推导——`AIEntry` 会被推成 `a_i_entry`，
- * 而真实值是 `ai_entry`，导致发布前能力校验把含该组件的页面误判为「不支持」。
+ * 从小程序端真实渲染入口（miniapp/utils/render.js + dsl-renderer.wxml）生成 miniapp/capabilities.json，
+ * 并与 admin/src/types/page.ts 交叉校验，杜绝「只读后台注册表自证小程序支持」的假闭环。
  */
 const fs = require('fs')
 const path = require('path')
 
 const root = path.resolve(__dirname, '..')
-const registryPath = path.join(root, 'admin/src/components/page-builder/componentRegistry.ts')
+const renderJsPath = path.join(root, 'miniapp/utils/render.js')
+const wxmlPath = path.join(root, 'miniapp/components/dsl-renderer/dsl-renderer.wxml')
 const enumPath = path.join(root, 'admin/src/types/page.ts')
 const outPath = path.join(root, 'miniapp/capabilities.json')
 
-/** ComponentType 枚举名 → 实际 type 字符串 */
-function loadEnumMap(source) {
-  const block = source.match(/export enum ComponentType \{([\s\S]*?)\n\}/)
-  const map = {}
-  if (!block) return map
-  const re = /^\s*(\w+)\s*=\s*'([^']+)'/gm
+function extractRenderTypes(src) {
+  const block = src.match(/const COMPONENT_TYPES\s*=\s*\{([\s\S]*?)\}/)
+  if (!block) throw new Error('未找到 miniapp/utils/render.js COMPONENT_TYPES')
+  const set = new Set()
+  const re = /:\s*'([^']+)'/g
   let m
   while ((m = re.exec(block[1])) !== null) {
-    map[m[1]] = m[2]
+    set.add(m[1])
   }
-  return map
+  return set
 }
 
-function extractTypes(registrySource, enumMap) {
-  const types = new Set()
-  const unresolved = new Set()
-  const re = /type:\s*ComponentType\.(\w+)/g
+function extractWxmlTypes(src) {
+  const set = new Set()
+  const re = /comp\.type\s*===\s*'([a-z0-9_]+)'/g
   let m
-  while ((m = re.exec(registrySource)) !== null) {
-    const name = m[1]
-    if (enumMap[name]) types.add(enumMap[name])
-    else unresolved.add(name)
+  while ((m = re.exec(src)) !== null) {
+    set.add(m[1])
   }
-  return { types: Array.from(types).sort(), unresolved: Array.from(unresolved).sort() }
+  return set
+}
+
+function extractEnumTypes(src) {
+  const block = src.match(/export enum ComponentType \{([\s\S]*?)\n\}/)
+  if (!block) throw new Error('未找到 admin/src/types/page.ts ComponentType')
+  const set = new Set()
+  const re = /^\s*\w+\s*=\s*'([^']+)'/gm
+  let m
+  while ((m = re.exec(block[1])) !== null) {
+    set.add(m[1])
+  }
+  return set
 }
 
 function main() {
-  for (const p of [registryPath, enumPath]) {
+  for (const p of [renderJsPath, wxmlPath, enumPath]) {
     if (!fs.existsSync(p)) {
       console.error(`${path.relative(root, p)} not found`)
       process.exit(1)
     }
   }
-  const enumMap = loadEnumMap(fs.readFileSync(enumPath, 'utf8'))
-  if (!Object.keys(enumMap).length) {
-    console.error('ComponentType 枚举解析失败，拒绝生成（避免写出错误清单）')
+  const renderSet = extractRenderTypes(fs.readFileSync(renderJsPath, 'utf8'))
+  const wxmlSet = extractWxmlTypes(fs.readFileSync(wxmlPath, 'utf8'))
+  const enumSet = extractEnumTypes(fs.readFileSync(enumPath, 'utf8'))
+
+  const missingInRender = Array.from(wxmlSet).filter((t) => !renderSet.has(t)).sort()
+  const missingInWxml = Array.from(renderSet).filter((t) => !wxmlSet.has(t)).sort()
+  const unknownToEnum = Array.from(renderSet).filter((t) => !enumSet.has(t)).sort()
+
+  if (missingInRender.length || missingInWxml.length || unknownToEnum.length) {
+    console.error('小程序真实组件能力校验失败：', {
+      missingInRender,
+      missingInWxml,
+      unknownToEnum,
+    })
     process.exit(1)
   }
-  const { types: supported, unresolved } = extractTypes(fs.readFileSync(registryPath, 'utf8'), enumMap)
-  if (unresolved.length) {
-    // 宁可失败也不要写出缺项的清单——它会被当成「小程序不支持」
-    console.error(`注册表引用了枚举中不存在的成员: ${unresolved.join(', ')}`)
-    process.exit(1)
-  }
+
+  const supported = Array.from(renderSet).sort()
   const manifest = {
     generated_at: new Date().toISOString(),
     supported_component_types: supported,

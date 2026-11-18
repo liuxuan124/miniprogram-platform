@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type CSSProperties } from 'vue'
 import { useWarmKit } from '../../shared/useWarmKit'
 import { planetQaCardDefaultProps } from './schema'
 import type { ComponentInstance } from '@/types/page'
@@ -54,14 +54,14 @@ const { safe: p, items, guard, editing, bg } = useWarmKit({
   limitKey: 'limit',
 })
 
-const rootStyle = computed(() => ({
+const rootStyle = computed<CSSProperties>(() => ({
   background: bg.value || '#FDF6EC',
   boxShadow: '0 4px 16px rgba(180, 83, 9, 0.06)',
 }))
 
-const answerStyle = computed(() => ({
+const answerStyle = computed<CSSProperties>(() => ({
   display: '-webkit-box',
-  WebkitLineClamp: String(p.value.summaryLines || 3),
+  WebkitLineClamp: Number(p.value.summaryLines || 3),
   WebkitBoxOrient: 'vertical',
   overflow: 'hidden',
 }))

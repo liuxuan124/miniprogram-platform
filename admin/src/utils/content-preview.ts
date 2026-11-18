@@ -45,7 +45,7 @@ export function getPlainTextFromHtml(html: string): string {
   if (typeof document === 'undefined') return String(html || '').replace(/<[^>]+>/g, '').trim()
   const div = document.createElement('div')
   div.innerHTML = html || ''
-  return (div.innerText || '').trim()
+  return (div.innerText || div.textContent || '').trim()
 }
 
 export function normalizePreviewMediaUrl(raw?: string): string {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""三向比对 admin / miniapp / backend 组件白名单。"""
+"""五向比对 ComponentType 枚举 / admin 注册白名单 / miniapp render.js / dsl-renderer.wxml / backend 发布预检白名单。"""
 from __future__ import annotations
 
 import re
@@ -9,9 +9,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def admin_types() -> set[str]:
-    registry = (ROOT / "admin/src/components/page-builder/componentRegistry.ts").read_text(encoding="utf-8")
+def load_enum_map() -> dict[str, str]:
     enum_src = (ROOT / "admin/src/types/page.ts").read_text(encoding="utf-8")
+    block = re.search(r"export\s+enum\s+ComponentType\s*\{([\s\S]*?)\n\}", enum_src)
+    if not block:
+        raise SystemExit("FAIL: 未找到 ComponentType 枚举")
+    return dict(re.findall(r"^\s*([A-Za-z0-9_]+)\s*=\s*'([^']+)'", block.group(1), flags=re.M))
+
+
+def admin_supported_types(enum_map: dict[str, str]) -> set[str]:
+    registry = (ROOT / "admin/src/components/page-builder/componentRegistry.ts").read_text(encoding="utf-8")
     block = re.search(
         r"MINIAPP_RENDER_SUPPORTED_TYPES\s*=\s*new\s+Set<ComponentType>\(\[([\s\S]*?)\]\)",
         registry,
@@ -19,7 +26,6 @@ def admin_types() -> set[str]:
     if not block:
         raise SystemExit("FAIL: 未找到 MINIAPP_RENDER_SUPPORTED_TYPES")
     keys = re.findall(r"ComponentType\.([A-Za-z0-9_]+)", block.group(1))
-    enum_map = dict(re.findall(r"([A-Za-z0-9_]+)\s*=\s*'([^']+)'", enum_src))
     out: set[str] = set()
     for k in keys:
         if k not in enum_map:
@@ -28,12 +34,20 @@ def admin_types() -> set[str]:
     return out
 
 
-def miniapp_types() -> set[str]:
+def miniapp_render_types() -> set[str]:
     src = (ROOT / "miniapp/utils/render.js").read_text(encoding="utf-8")
     block = re.search(r"const COMPONENT_TYPES\s*=\s*\{([\s\S]*?)\}", src)
     if not block:
-        raise SystemExit("FAIL: 未找到 COMPONENT_TYPES")
+        raise SystemExit("FAIL: 未找到 miniapp COMPONENT_TYPES")
     return set(re.findall(r":\s*'([^']+)'", block.group(1)))
+
+
+def miniapp_wxml_types() -> set[str]:
+    src = (ROOT / "miniapp/components/dsl-renderer/dsl-renderer.wxml").read_text(encoding="utf-8")
+    found = set(re.findall(r"comp\.type\s*===\s*'([a-z0-9_]+)'", src))
+    if not found:
+        raise SystemExit("FAIL: 未在 dsl-renderer.wxml 提取到任何 comp.type 分支")
+    return found
 
 
 def backend_types() -> set[str]:
@@ -45,7 +59,7 @@ def backend_types() -> set[str]:
         src,
     )
     if not block:
-        raise SystemExit("FAIL: 未找到 SUPPORTED_COMPONENT_TYPES")
+        raise SystemExit("FAIL: 未找到 backend SUPPORTED_COMPONENT_TYPES")
     return set(re.findall(r'"([^"]+)"', block.group(1)))
 
 
@@ -56,27 +70,39 @@ def diff(a: str, b: str, sa: set[str], sb: set[str]) -> bool:
         return False
     print(f"MISMATCH {a} vs {b}", file=sys.stderr)
     if only_a:
-        print(f"  only in {a}: {', '.join(only_a)}", file=sys.stderr)
+        print(f"  only in {a} ({len(only_a)}): {', '.join(only_a)}", file=sys.stderr)
     if only_b:
-        print(f"  only in {b}: {', '.join(only_b)}", file=sys.stderr)
+        print(f"  only in {b} ({len(only_b)}): {', '.join(only_b)}", file=sys.stderr)
     return True
 
 
 def main() -> int:
-    admin = admin_types()
-    mini = miniapp_types()
+    enum_map = load_enum_map()
+    enum_values = set(enum_map.values())
+    admin = admin_supported_types(enum_map)
+    mini_render = miniapp_render_types()
+    mini_wxml = miniapp_wxml_types()
     backend = backend_types()
-    print(f"admin ({len(admin)}): {', '.join(sorted(admin))}")
-    print(f"miniapp ({len(mini)}): {', '.join(sorted(mini))}")
-    print(f"backend ({len(backend)}): {', '.join(sorted(backend))}")
+
+    sources = [
+        ("page.ts(ComponentType)", enum_values),
+        ("admin(MINIAPP_RENDER_SUPPORTED_TYPES)", admin),
+        ("miniapp(render.js)", mini_render),
+        ("miniapp(dsl-renderer.wxml)", mini_wxml),
+        ("backend(SUPPORTED_COMPONENT_TYPES)", backend),
+    ]
+    for label, s in sources:
+        print(f"{label}: {len(s)} types")
+
     fail = False
-    fail |= diff("admin", "miniapp", admin, mini)
-    fail |= diff("admin", "backend", admin, backend)
-    fail |= diff("miniapp", "backend", mini, backend)
+    base_label, base_set = sources[0]
+    for other_label, other_set in sources[1:]:
+        fail |= diff(base_label, other_label, base_set, other_set)
+
     if fail:
-        print("Component whitelist 三向比对失败", file=sys.stderr)
+        print("Component whitelist 五向比对失败", file=sys.stderr)
         return 1
-    print(f"OK: component whitelist 三端一致 ({len(admin)} types)")
+    print(f"OK: component whitelist 五向完全一致 ({len(base_set)} types)")
     return 0
 
 

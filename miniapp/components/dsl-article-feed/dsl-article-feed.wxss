@@ -248,11 +248,24 @@
   font-size: 24rpx;
 }
 
-.text-ellipsis-2 {
+.text-ellipsis-1,
+.text-ellipsis-2,
+.text-ellipsis-3 {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
+}
+
+.text-ellipsis-1 {
+  -webkit-line-clamp: 1;
+}
+
+.text-ellipsis-2 {
   -webkit-line-clamp: 2;
+}
+
+.text-ellipsis-3 {
+  -webkit-line-clamp: 3;
 }
 
 .dsl-article-feed__overlay,

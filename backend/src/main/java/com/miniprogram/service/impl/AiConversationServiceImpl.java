@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -42,11 +42,11 @@ public class AiConversationServiceImpl implements AiConversationService {
     private final ProductMapper productMapper;
     private final ContentMapper contentMapper;
     private final OrderMapper orderMapper;
+    private final TransactionTemplate transactionTemplate;
 
     private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public AiChatVO chat(Long userId, AiChatDTO chatDTO) {
         // 生成或使用已有sessionId
         String sessionId = chatDTO.getSessionId();
@@ -54,7 +54,7 @@ public class AiConversationServiceImpl implements AiConversationService {
             sessionId = "sess_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         }
 
-        // 获取会话历史（用于AI上下文）
+        // 获取会话历史（用于AI上下文，事务外查询）
         List<AiConversation> history = getSessionHistory(sessionId);
 
         // F11：能办事客服 — 白名单意图优先（查单安全执行；退款/预约仅返回确认步骤）
@@ -68,27 +68,13 @@ public class AiConversationServiceImpl implements AiConversationService {
             aiResponse.setTransferHuman(false);
             recommendedItems = Collections.emptyList();
         } else {
+            // 慢速外部 HTTP 调用移出数据库事务，避免长耗时请求占满 HikariCP 连接池
             aiResponse = aiClientService.chat(chatDTO.getQuestion(), sessionId, history);
             recommendedItems = buildRecommendedItems(chatDTO.getQuestion());
         }
 
-        // 保存对话记录
-        AiConversation conversation = new AiConversation();
-        conversation.setUserId(userId);
-        conversation.setSessionId(sessionId);
-        conversation.setQuestion(chatDTO.getQuestion());
-        conversation.setAnswer(aiResponse.getAnswer());
-        conversation.setRecommendedItems(recommendedItems);
-        conversation.setIsTransferHuman(aiResponse.isTransferHuman());
-        conversation.setCreatedAt(LocalDateTime.now());
-        conversation.setUpdatedAt(LocalDateTime.now());
-        conversation.setDeleted(0);
-        conversationMapper.insert(conversation);
-
-        // 批量保存推荐日志
-        if (recommendedItems != null && !recommendedItems.isEmpty()) {
-            recommendationService.batchSaveRecommendationLogs(conversation.getId(), userId, recommendedItems);
-        }
+        // 短事务内落库对话记录与推荐日志
+        persistConversationAndLogs(userId, sessionId, chatDTO.getQuestion(), aiResponse, recommendedItems);
 
         // 构建响应（严格遵循AI推荐契约格式）
         AiChatVO vo = new AiChatVO();
@@ -101,6 +87,35 @@ public class AiConversationServiceImpl implements AiConversationService {
         }
 
         return vo;
+    }
+
+    private void persistConversationAndLogs(Long userId,
+                                            String sessionId,
+                                            String question,
+                                            AiClientService.AiResponse aiResponse,
+                                            List<AiConversation.RecommendedItem> recommendedItems) {
+        Runnable writeAction = () -> {
+            AiConversation conversation = new AiConversation();
+            conversation.setUserId(userId);
+            conversation.setSessionId(sessionId);
+            conversation.setQuestion(question);
+            conversation.setAnswer(aiResponse.getAnswer());
+            conversation.setRecommendedItems(recommendedItems);
+            conversation.setIsTransferHuman(aiResponse.isTransferHuman());
+            conversation.setCreatedAt(LocalDateTime.now());
+            conversation.setUpdatedAt(LocalDateTime.now());
+            conversation.setDeleted(0);
+            conversationMapper.insert(conversation);
+
+            if (recommendedItems != null && !recommendedItems.isEmpty()) {
+                recommendationService.batchSaveRecommendationLogs(conversation.getId(), userId, recommendedItems);
+            }
+        };
+        if (transactionTemplate != null) {
+            transactionTemplate.executeWithoutResult(status -> writeAction.run());
+        } else {
+            writeAction.run();
+        }
     }
 
     private static final class ActionResult {

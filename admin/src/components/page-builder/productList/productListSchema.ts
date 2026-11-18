@@ -377,8 +377,8 @@ export function normalizeDisplayElements(p: Record<string, any>): DisplayElement
     return out
   }
 
-  // 旧字段推导：show_title_in_card ← title_bold 之外的 show_card_title
-  if (p.show_card_title !== false) out.push('title')
+  // 旧字段推导：show_title_in_card 与 show_card_title 双向兼容
+  if (p.show_title_in_card !== false && p.show_card_title !== false) out.push('title')
   if (p.show_original_price !== false) out.push('originalPrice')
   if (p.show_sales !== false) out.push('sales')
   if (p.zero_price_display === 'free') out.push('freeBadge')

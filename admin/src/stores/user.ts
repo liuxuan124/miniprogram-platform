@@ -6,6 +6,11 @@ import { ref } from 'vue'
 import { loginApi, getUserInfoApi, logoutApi } from '@/api/auth'
 import { put } from '@/api/request'
 import { getToken, setToken, setRefreshToken, removeToken } from '@/utils/auth'
+import { useFeatureModulesStore } from '@/stores/feature-modules'
+import { useTenantStore } from '@/stores/tenant'
+import { useIndustryProfileStore } from '@/stores/industry-profile'
+import { usePermissionStore } from '@/stores/permission'
+import { useAppStore } from '@/stores/app'
 import type { UserInfo, LoginParams } from '@/types/global'
 
 export const useUserStore = defineStore('user', () => {
@@ -55,6 +60,15 @@ export const useUserStore = defineStore('user', () => {
     return normalized
   }
 
+  /** 集中重置会话级 Store 状态，避免同一 SPA 切换账号串状态 */
+  function clearSessionStores() {
+    useFeatureModulesStore().reset()
+    useTenantStore().reset()
+    useIndustryProfileStore().reset()
+    usePermissionStore().resetPermission()
+    useAppStore().resetVisitedViews()
+  }
+
   /** 登出 */
   async function logout() {
     try {
@@ -67,6 +81,7 @@ export const useUserStore = defineStore('user', () => {
       mustChangePassword.value = false
       sessionStorage.removeItem('mustChangePassword')
       removeToken()
+      clearSessionStores()
       try { localStorage.removeItem('mp_active_tenant_id') } catch { /* ignore */ }
     }
   }
@@ -78,6 +93,7 @@ export const useUserStore = defineStore('user', () => {
     mustChangePassword.value = false
     sessionStorage.removeItem('mustChangePassword')
     removeToken()
+    clearSessionStores()
   }
 
   return {

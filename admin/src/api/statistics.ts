@@ -1,25 +1,25 @@
-import request from './request'
+import { get } from './request'
 
 // 数据统计
 export function getDashboard() {
   // 工作台首页聚合（指标卡/趋势/待办/商品排行/页面版本均为真实数据）
-  return request.get('/api/v1/admin/statistics/workbench')
+  return get<any>('/api/v1/admin/statistics/workbench')
 }
 
 export function getSalesTrend(params: { start_date: string; end_date: string; granularity: string }) {
-  return request.get('/api/v1/admin/statistics/sales-trend', { params })
+  return get<any>('/api/v1/admin/statistics/sales-trend', params)
 }
 
 export function getProductRanking(type: string = 'sales', limit: number = 10) {
-  return request.get('/api/v1/admin/statistics/product-ranking', { params: { type, limit } })
+  return get<any>('/api/v1/admin/statistics/product-ranking', { type, limit })
 }
 
 export function getUserGrowth(start_date: string, end_date: string) {
-  return request.get('/api/v1/admin/statistics/user-growth', { params: { start_date, end_date } })
+  return get<any>('/api/v1/admin/statistics/user-growth', { start_date, end_date })
 }
 
 export function getPageAccess(start_date: string, end_date: string) {
-  return request.get('/api/v1/admin/statistics/page-access', { params: { start_date, end_date } })
+  return get<any>('/api/v1/admin/statistics/page-access', { start_date, end_date })
 }
 
 /**
@@ -47,7 +47,8 @@ export interface RuntimeHealth {
 }
 
 export function getRuntimeHealth(start_date: string, end_date: string) {
-  return request.get<RuntimeHealth>('/api/v1/admin/statistics/runtime-health', {
-    params: { start_date, end_date },
+  return get<RuntimeHealth>('/api/v1/admin/statistics/runtime-health', {
+    start_date,
+    end_date,
   })
 }

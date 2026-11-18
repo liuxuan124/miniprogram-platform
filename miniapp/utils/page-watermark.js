@@ -55,12 +55,18 @@ function timeText(ts) {
 function buildWatermarkDataUrl(width, height, text) {
   const w = Math.max(200, Math.min(width || 375, 750))
   const h = Math.max(200, Math.min(height || 600, 1334))
-  // canvas 像素比放大 2 倍，导出后在高分屏上不糊
+  // canvas 像素比放大 2 倍，导出后在高分屏上不糊；兼容小程序 OffscreenCanvas 与 H5
   const scale = 2
-  const cv = document.createElement('canvas')
+  const doc = typeof globalThis !== 'undefined' && globalThis.document ? globalThis.document : null
+  const cv = doc && typeof doc.createElement === 'function'
+    ? doc.createElement('canvas')
+    : (typeof wx !== 'undefined' && typeof wx.createOffscreenCanvas === 'function'
+      ? wx.createOffscreenCanvas({ type: '2d', width: w * scale, height: h * scale })
+      : null)
+  if (!cv) return ''
   cv.width = w * scale
   cv.height = h * scale
-  const ctx = cv.getContext('2d')
+  const ctx = cv.getContext && cv.getContext('2d')
   if (!ctx) return ''
   ctx.scale(scale, scale)
   ctx.clearRect(0, 0, w, h)

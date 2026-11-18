@@ -1,7 +1,7 @@
 /**
  * 订单与退款相关 API
  */
-import request from './request'
+import { get, put } from './request'
 import type {
   OrderRecord,
   OrderListParams,
@@ -50,15 +50,13 @@ function normalizeOrder(raw: any): OrderRecord {
 
 /** 获取订单列表 */
 export async function getOrderList(params?: OrderListParams) {
-  const response = await request.get<PaginatedResponse<OrderRecord>>(`${BASE}/orders`, {
-    params: {
-      current: params?.page,
-      size: params?.page_size,
-      orderNo: params?.keyword,
-      status: params?.status,
-      startDate: params?.start_date,
-      endDate: params?.end_date,
-    },
+  const response = await get<PaginatedResponse<OrderRecord>>(`${BASE}/orders`, {
+    current: params?.page,
+    size: params?.page_size,
+    orderNo: params?.keyword,
+    status: params?.status,
+    startDate: params?.start_date,
+    endDate: params?.end_date,
   })
   const records = (response.data?.records || response.data?.items || []).map(normalizeOrder)
   response.data = { ...response.data, records, items: records }
@@ -67,29 +65,29 @@ export async function getOrderList(params?: OrderListParams) {
 
 /** 获取订单详情 */
 export async function getOrder(id: number) {
-  const response = await request.get<OrderRecord>(`${BASE}/orders/${id}`)
+  const response = await get<OrderRecord>(`${BASE}/orders/${id}`)
   response.data = normalizeOrder(response.data)
   return response
 }
 
 /** 发货 */
 export function shipOrder(id: number, data: ShipParams) {
-  return request.put(`${BASE}/orders/${id}/ship`, data)
+  return put(`${BASE}/orders/${id}/ship`, data as unknown as Record<string, any>)
 }
 
 /** 退款审批 */
 export function refundApprove(id: number, data: RefundApproveParams) {
-  return request.put(`${BASE}/orders/${id}/refund-approve`, data)
+  return put(`${BASE}/orders/${id}/refund-approve`, data as unknown as Record<string, any>)
 }
 
 /** 订单统计（真实数据） */
 export function getOrderStatistics() {
-  return request.get<OrderStatistics>(`${BASE}/orders/statistics`)
+  return get<OrderStatistics>(`${BASE}/orders/statistics`)
 }
 
 // ==================== 退款 ====================
 
 /** 获取退款列表 */
 export function getRefundList(params?: RefundListParams) {
-  return request.get<PaginatedResponse<RefundRecord>>(`${BASE}/refunds`, { params })
+  return get<PaginatedResponse<RefundRecord>>(`${BASE}/refunds`, params as Record<string, any> | undefined)
 }

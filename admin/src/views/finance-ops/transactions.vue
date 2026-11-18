@@ -318,11 +318,12 @@ function triggerDownload(blob: Blob, filename: string) {
 
 async function doExport() {
   try {
-    const blob = (await exportTransactions({
+    const res = await exportTransactions({
       format: 'csv',
       keyword: keyword.value || undefined,
       type: kind.value === 'all' ? undefined : kind.value,
-    } as any)) as unknown as Blob
+    } as any)
+    const blob = res?.data instanceof Blob ? res.data : (res as unknown as Blob)
     triggerDownload(blob, `finance-transactions-${new Date().toISOString().slice(0, 10)}.csv`)
     ElMessage.success('导出已开始')
   } catch (err: any) {

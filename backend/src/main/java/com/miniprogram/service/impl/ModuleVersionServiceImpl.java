@@ -30,10 +30,13 @@ public class ModuleVersionServiceImpl extends BaseServiceImpl<ModuleVersionMappe
     public PageResult<ModuleVersion> listVersions(ModuleVersionQueryDTO query) {
         LambdaQueryWrapper<ModuleVersion> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StringUtils.hasText(query.getModuleType()), ModuleVersion::getModuleType, query.getModuleType())
-                .eq(query.getTargetId() != null, ModuleVersion::getTargetId, query.getTargetId())
-                .like(StringUtils.hasText(query.getKeyword()), ModuleVersion::getSemver, query.getKeyword())
-                .or(w -> w.like(StringUtils.hasText(query.getKeyword()), ModuleVersion::getChangeSummary, query.getKeyword()))
-                .eq(query.getStatus() != null, ModuleVersion::getStatus, query.getStatus());
+                .eq(query.getTargetId() != null, ModuleVersion::getTargetId, query.getTargetId());
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.and(w -> w.like(ModuleVersion::getSemver, query.getKeyword())
+                    .or()
+                    .like(ModuleVersion::getChangeSummary, query.getKeyword()));
+        }
+        wrapper.eq(query.getStatus() != null, ModuleVersion::getStatus, query.getStatus());
         wrapper.orderByDesc(ModuleVersion::getMajor)
                 .orderByDesc(ModuleVersion::getMinor)
                 .orderByDesc(ModuleVersion::getPatch);

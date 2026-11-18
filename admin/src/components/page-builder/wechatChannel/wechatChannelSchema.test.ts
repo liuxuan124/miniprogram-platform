@@ -148,9 +148,9 @@ describe('端上镜像对锁（dsl-wechat-channel.js ↔ wechatChannelSchema.ts�
     expect(MINIAPP_JS).toMatch(/FITS\.indexOf\(p\.objectFit\) >= 0 \? p\.objectFit : 'contain'/)
   })
 
-  it('card_radius 夹紧区间与默认值同口径（0-32 / 默认 12）', () => {
+  it('card_radius 夹紧区间与默认值同口径（0-32px / 默认 12px → 端上 ×2 折算 24rpx）', () => {
     expect(MINIAPP_JS).toMatch(/radius >= 0 && radius <= 32/)
-    expect(MINIAPP_JS).toMatch(/\? Math\.round\(radius\)\s*\n?\s*: 12/)
+    expect(MINIAPP_JS).toMatch(/\? Math\.round\(radius\) \* 2\s*\n?\s*: 24/)
   })
 
   it('feed-token 属 P2 通道，端上不消费（只校验 sph 通道参数）', () => {

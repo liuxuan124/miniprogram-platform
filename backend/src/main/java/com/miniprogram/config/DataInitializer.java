@@ -50,12 +50,56 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         initDefaultAdmin();
+        ensureContentAuditPermission();
         ensureSuperAdminPermissions();
         initDefaultTemplates();
         ensurePay1SmokeProduct();
         ensureWarmStoreTemplate();
         ensureWxPushTarget();
         migrateMiniLegacyPages();
+    }
+
+    /**
+     * 幂等补齐 content:audit 权限点并绑定给 content_ops（super_admin 由 ensureSuperAdminPermissions 统一兜底）
+     */
+    private void ensureContentAuditPermission() {
+        try {
+            Permission auditPerm = permissionMapper.selectOne(new LambdaQueryWrapper<Permission>()
+                    .eq(Permission::getCode, "content:audit")
+                    .last("LIMIT 1"));
+            if (auditPerm == null) {
+                Permission contentModule = permissionMapper.selectOne(new LambdaQueryWrapper<Permission>()
+                        .eq(Permission::getCode, "content")
+                        .last("LIMIT 1"));
+                auditPerm = new Permission();
+                auditPerm.setCode("content:audit");
+                auditPerm.setName("内容合规审计");
+                auditPerm.setModule("content");
+                auditPerm.setType(2);
+                auditPerm.setParentId(contentModule != null && contentModule.getId() != null ? contentModule.getId() : 0L);
+                auditPerm.setSortOrder(8);
+                permissionMapper.insert(auditPerm);
+                log.info("已自动补齐权限点 content:audit (id={})", auditPerm.getId());
+            }
+            if (auditPerm.getId() != null) {
+                Role contentOps = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
+                        .eq(Role::getCode, "content_ops")
+                        .last("LIMIT 1"));
+                if (contentOps != null && contentOps.getId() != null) {
+                    Long boundCount = rolePermissionMapper.selectCount(new LambdaQueryWrapper<RolePermission>()
+                            .eq(RolePermission::getRoleId, contentOps.getId())
+                            .eq(RolePermission::getPermissionId, auditPerm.getId()));
+                    if (boundCount == null || boundCount == 0L) {
+                        RolePermission rp = new RolePermission();
+                        rp.setRoleId(contentOps.getId());
+                        rp.setPermissionId(auditPerm.getId());
+                        rolePermissionMapper.insert(rp);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("启动补齐 content:audit 权限点跳过: {}", e.getMessage());
+        }
     }
 
     private void migrateMiniLegacyPages() {

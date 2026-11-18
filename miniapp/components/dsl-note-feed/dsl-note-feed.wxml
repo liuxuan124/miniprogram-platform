@@ -48,7 +48,7 @@
         wx:for="{{displayData}}"
         wx:key="id"
         class="dsl-note-feed__wechat-card"
-        style="{{itemCardStyle}}{{cardBgStyle}}"
+        style="{{itemCardStyle}}{{cardBgStyle}}{{cardShadowStyle}}"
         data-id="{{item.id}}"
         bindtap="onTapNote"
       >
@@ -59,13 +59,15 @@
             src="{{item.cover_url}}"
             mode="aspectFill"
             style="{{item.cover_img_style_fixed}}"
+            data-index="{{index}}"
+            binderror="onCoverError"
             lazy-load
           />
           <text wx:else class="dsl-note-feed__glyph">📷</text>
         </view>
         <view class="dsl-note-feed__wechat-txt">
-          <text class="dsl-note-feed__wechat-title">{{item.title}}</text>
-          <text class="dsl-note-feed__wechat-meta">{{item.view_text}}</text>
+          <text class="dsl-note-feed__wechat-title" style="{{titleStyle}}">{{item.title}}</text>
+          <text class="dsl-note-feed__wechat-meta" style="{{metaStyle}}">{{item.view_text}}</text>
         </view>
       </view>
     </scroll-view>
@@ -77,7 +79,7 @@
       wx:for="{{displayData}}"
       wx:key="id"
       class="dsl-note-feed__list-card"
-      style="{{itemCardStyle}}{{cardBgStyle}}"
+      style="{{itemCardStyle}}{{cardBgStyle}}{{cardShadowStyle}}"
       data-id="{{item.id}}"
       data-product="{{item.is_product === true}}"
       bindtap="onTapNote"
@@ -89,20 +91,26 @@
           src="{{item.cover_url}}"
           mode="aspectFill"
           style="{{item.cover_img_style_fixed}}"
+          data-index="{{index}}"
+          binderror="onCoverError"
           lazy-load
         />
         <text wx:else class="dsl-note-feed__glyph">📷</text>
       </view>
       <view class="dsl-note-feed__list-txt">
         <text class="dsl-note-feed__title" style="{{titleStyle}}">{{item.title}}</text>
-        <text wx:if="{{item.summary}}" class="dsl-note-feed__list-summary">{{item.summary}}</text>
-        <view class="dsl-note-feed__foot">
+        <text wx:if="{{item.summary}}" class="dsl-note-feed__list-summary" style="{{metaStyle}}">{{item.summary}}</text>
+        <view class="dsl-note-feed__foot" wx:if="{{item.is_product || showAuthor || cardMetric !== 'none'}}" style="{{metaStyle}}">
           <block wx:if="{{item.is_product}}">
             <text class="dsl-note-feed__price">{{item.price_text}}</text>
           </block>
           <block wx:else>
-            <text class="dsl-note-feed__author">{{item.author_name}}</text>
-            <text class="dsl-note-feed__like {{likeHeart ? 'dsl-note-feed__like--heart' : ''}}">{{likeHeart ? '♥' : '♡'}} {{item.like_text}}</text>
+            <text wx:if="{{showAuthor}}" class="dsl-note-feed__author" style="{{metaStyle}}">{{item.author_name}}</text>
+            <text
+              wx:if="{{cardMetric !== 'none'}}"
+              class="dsl-note-feed__like {{likeHeart && cardMetric === 'like' ? 'dsl-note-feed__like--heart' : ''}}"
+              style="{{likeHeart && cardMetric === 'like' ? '' : metaStyle}}"
+            >{{cardMetric === 'view' ? ('◉ ' + item.view_count_text) : (cardMetric === 'collect' ? ('☆ ' + item.collect_text) : ((likeHeart ? '♥ ' : '♡ ') + item.like_text))}}</text>
           </block>
         </view>
       </view>
@@ -114,7 +122,7 @@
       wx:for="{{displayData}}"
       wx:key="id"
       class="dsl-note-feed__card {{!item.cover_url && item.summary && textCard ? 'dsl-note-feed__card--text' : ''}}"
-      style="{{itemCardStyle}}{{cardBgStyle}}"
+      style="{{itemCardStyle}}{{cardBgStyle}}{{cardShadowStyle}}"
       data-id="{{item.id}}"
       data-product="{{item.is_product === true}}"
       bindtap="onTapNote"
@@ -163,21 +171,31 @@
           wx:if="{{!item.cover_url && item.summary && textCard}}"
           class="dsl-note-feed__summary"
         >{{item.summary}}</text>
-        <view class="dsl-note-feed__foot">
+        <view
+          class="dsl-note-feed__foot"
+          wx:if="{{item.is_product || showAuthor || item.sourceTagLabel || (showSourceBadge && item.source_name) || cardMetric !== 'none'}}"
+          style="{{metaStyle}}"
+        >
           <block wx:if="{{item.is_product}}">
             <text class="dsl-note-feed__price">{{item.price_text}}</text>
           </block>
           <block wx:else>
-            <image
-              wx:if="{{item.author_avatar}}"
-              class="dsl-note-feed__av-img"
-              src="{{item.author_avatar}}"
-              mode="aspectFill"
-            />
-            <text wx:else class="dsl-note-feed__av">{{item.author_initial}}</text>
-            <text class="dsl-note-feed__author">{{item.author_name}}</text>
-            <text wx:if="{{item.sourceTagLabel}}" class="dsl-note-feed__author-tag">{{item.sourceTagLabel}}</text>
-            <text class="dsl-note-feed__like {{likeHeart ? 'dsl-note-feed__like--heart' : ''}}">{{likeHeart ? '♥' : '♡'}} {{item.like_text}}</text>
+            <block wx:if="{{showAuthor}}">
+              <image
+                wx:if="{{item.author_avatar}}"
+                class="dsl-note-feed__av-img"
+                src="{{item.author_avatar}}"
+                mode="aspectFill"
+              />
+              <text wx:else class="dsl-note-feed__av">{{item.author_initial}}</text>
+              <text class="dsl-note-feed__author" style="{{metaStyle}}">{{item.author_name}}</text>
+            </block>
+            <text wx:if="{{item.sourceTagLabel || (showSourceBadge && item.source_name)}}" class="dsl-note-feed__author-tag">{{item.sourceTagLabel || item.source_name}}</text>
+            <text
+              wx:if="{{cardMetric !== 'none'}}"
+              class="dsl-note-feed__like {{likeHeart && cardMetric === 'like' ? 'dsl-note-feed__like--heart' : ''}}"
+              style="{{likeHeart && cardMetric === 'like' ? '' : metaStyle}}"
+            >{{cardMetric === 'view' ? ('◉ ' + item.view_count_text) : (cardMetric === 'collect' ? ('☆ ' + item.collect_text) : ((likeHeart ? '♥ ' : '♡ ') + item.like_text))}}</text>
           </block>
         </view>
       </view>

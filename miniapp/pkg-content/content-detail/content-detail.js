@@ -440,6 +440,15 @@ Page({
     isWarmArticle: false,
     isWarmNote: false,
     statusBarHeight: getStatusBarHeight(),
+    detailCfg: {
+      template: 'classic',
+      showAuthorCard: true,
+      showTags: true,
+      showReadProgress: true,
+      showRelatedReads: true,
+      showRelatedProducts: true,
+      showRecommend: true,
+    },
   },
 
   onCommentAvatarError(e) {
@@ -514,7 +523,19 @@ Page({
     this._contentId = String(id).trim()
     this.setData({ commentEnabled: getCommentEnabledSync() })
     this._loadMemberWallConfig()
+    this._loadDetailTemplateConfig()
     this._loadArticleDetail(this._contentId)
+  },
+
+  _loadDetailTemplateConfig() {
+    SystemService.fetchSystemConfig(false)
+      .then((cfg) => {
+        const dc = cfg && cfg.contentDetailConfig
+        if (dc && typeof dc === 'object') {
+          this.setData({ detailCfg: dc })
+        }
+      })
+      .catch(() => { /* 保留默认：等于改造前线上结构 */ })
   },
 
   _loadMemberWallConfig() {

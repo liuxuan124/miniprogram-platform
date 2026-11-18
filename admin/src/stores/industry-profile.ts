@@ -77,8 +77,12 @@ export const useIndustryProfileStore = defineStore('industryProfile', () => {
     } catch (e) {
       console.warn('[industryProfile] load failed', e)
       applyGlossaryFromProfile('content_ip')
-      loaded.value = true
     }
+  }
+
+  function reset() {
+    loaded.value = false
+    applyProfileObject(resolveIndustryProfile('content_ip'))
   }
 
   /** 应用业态包：写回 system_config（plugins/glossary/theme/tabbar/planet 展示名等） */
@@ -130,6 +134,7 @@ export const useIndustryProfileStore = defineStore('industryProfile', () => {
     isComponentAllowed,
     isAgentRoleAllowed,
     load,
+    reset,
     applyIndustryCode,
     listOptions: listIndustryProfileOptions,
     getLabel,

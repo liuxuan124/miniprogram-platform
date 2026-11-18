@@ -245,6 +245,7 @@ function normalizeNoteItem(item, index) {
     id,
     navigable: !!id,
     title: item.title || item.name || '笔记标题',
+    cover,
     cover_url: cover,
     cover_ratio: coverRatio || DEFAULT_COVER_RATIO,
     cover_ratio_known: coverRatio > 0,
@@ -254,7 +255,10 @@ function normalizeNoteItem(item, index) {
     author_avatar: resolveMediaUrl(item.authorAvatar || item.author_avatar || ''),
     author_initial: author.slice(0, 1),
     like_text: formatLikeCount(item.likeCount || item.like_count || 0),
+    view_count_text: formatLikeCount(item.viewCount || item.view_count || 0),
+    collect_text: formatLikeCount(item.collectCount || item.collect_count || item.favoriteCount || item.favorite_count || 0),
     view_text: `阅读 ${Math.max(0, Number(item.viewCount || item.view_count || 0))}`,
+    source_name: String(item.source || item.sourceTag || item.source_tag || '').trim(),
     categoryId: item.categoryId != null ? String(item.categoryId) : (item.category_id != null ? String(item.category_id) : ''),
     categoryName: item.categoryName || item.category_name || '',
     sourceTag: item.sourceTag || item.source_tag || '',
@@ -270,20 +274,25 @@ function normalizeProductItem(item) {
   const rawId = item && item.id != null ? item.id : ''
   const id = isValidContentId(rawId) ? String(rawId) : ''
   const price = Number(item && item.price)
+  const cover = resolveMediaUrl((item && (item.mainImage || item.main_image || item.cover)) || '')
   return {
     id,
     navigable: !!id,
     is_product: true,
     title: String((item && (item.name || item.title)) || '商品').trim() || '商品',
-    cover_url: resolveMediaUrl((item && (item.mainImage || item.main_image || item.cover)) || ''),
+    cover,
+    cover_url: cover,
     image_count: 0,
     summary: truncateText(stripHtmlToText((item && item.description) || ''), 40),
     author_name: '',
     author_avatar: '',
     author_initial: '',
     like_text: '',
+    view_count_text: '0',
+    collect_text: '0',
     price_text: Number.isFinite(price) ? `¥${price.toFixed(2)}` : '',
     view_text: '',
+    source_name: '',
     categoryId: '',
     categoryName: '',
     sourceTag: '',
@@ -384,6 +393,37 @@ function buildActiveTypeStyle(effect, color) {
   return `color:${c};font-weight:800;`
 }
 
+/** 二级分类胶囊显隐：同时尊重 show_sub_tabs 与 show_category_tabs */
+function resolveShowSubTabs(config) {
+  const c = config || {}
+  if (c.show_sub_tabs === false || c.show_category_tabs === false) return false
+  return c.show_category_tabs === true || c.show_sub_tabs === true
+}
+
+/** 卡片阴影预设（与后台 NoteFeedRenderer 2× rpx 同口径） */
+function buildNoteCardShadowStyle(config) {
+  const c = config || {}
+  if (c.card_shadow === undefined || c.card_shadow === null || c.card_shadow === '') return ''
+  const preset = String(c.card_shadow)
+  if (preset === 'none') return 'box-shadow:none;'
+  if (preset === 'normal') return 'box-shadow:0 8rpx 32rpx rgba(15, 18, 25, 0.10);'
+  if (preset === 'custom') {
+    const raw = (c.card_shadow_custom && typeof c.card_shadow_custom === 'object') ? c.card_shadow_custom : {}
+    const clamp = (v, lo, hi, fb) => {
+      if (v === undefined || v === null || v === '') return fb
+      const n = Number(v)
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb
+    }
+    const sx = clamp(raw.x, -20, 20, 0) * 2
+    const sy = clamp(raw.y, -20, 20, 0) * 2
+    const blur = clamp(raw.blur, 0, 80, 12) * 2
+    const spread = clamp(raw.spread, -10, 20, 0) * 2
+    const color = String(raw.color || 'rgba(15, 18, 25, 0.10)').trim() || 'rgba(15, 18, 25, 0.10)'
+    return `box-shadow:${sx}rpx ${sy}rpx ${blur}rpx ${spread}rpx ${color};`
+  }
+  return 'box-shadow:0 4rpx 16rpx rgba(15, 18, 25, 0.06);'
+}
+
 Component({
   properties: {
     config: { type: Object, value: {} },
@@ -396,9 +436,11 @@ Component({
     bgStyle: '',
     gutterStyle: '',
     titleStyle: '',
+    metaStyle: '',
     displayData: [],
     listStyle: '',
     itemCardStyle: '',
+    cardShadowStyle: '',
     loading: false,
     loadingMore: false,
     tabLoading: false,
@@ -421,6 +463,10 @@ Component({
     textCard: false,
     // 点赞图标：false=♡ 线框；true=♥ 红色实心
     likeHeart: false,
+    showAuthor: true,
+    showSourceBadge: false,
+    cardMetric: 'like',
+    titleLines: 2,
     // 大 Tab 样式（v2）
     tabFontStyle: '',
     // 2026-10-07 补齐导航/卡片外观字段（此前编辑器可配、真机全部不生效）
@@ -462,13 +508,13 @@ Component({
     config(config) {
       if (!config || typeof config !== 'object') return
       this._applyConfig(config)
-      if (config.show_category_tabs === true && (this.data.categoryTabs || []).length <= 1) {
+      if (resolveShowSubTabs(config) && (this.data.categoryTabs || []).length <= 1) {
         this._loadCategoryTabsFromApi()
       }
     },
     runtimeData(runtimeData) {
       const cfg = this.data.config || {}
-      if (cfg.show_category_tabs === true) return
+      if (resolveShowSubTabs(cfg)) return
       if (this.data.showTypeTabs) return
       if (Array.isArray(runtimeData) && runtimeData.length && !this.data.displayData.length && !this.data.loading) {
         this._bootstrapFromRuntime(runtimeData)
@@ -528,7 +574,7 @@ Component({
 
     _loadCategoryTabsFromApi() {
       const cfg = this.data.config || {}
-      if (cfg.show_category_tabs !== true || this._categoryTabsLoading) return
+      if (!resolveShowSubTabs(cfg) || this._categoryTabsLoading) return
       this._categoryTabsLoading = true
       get('/api/v1/mp/content-categories', {}, { auth: false, showError: false })
         .then((list) => {
@@ -562,31 +608,49 @@ Component({
 
     _applyConfig(cfg) {
       const config = cfg || {}
-      // 列表底色：运营可在后台配置（默认 #f7f7f7 小红书浅米）
-      // 校验只接受 #rgb/#rrggbb，避免非法值把布局撑坏
-      const bgRaw = String(config.background_color || '').trim()
-      const bgColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(bgRaw) ? bgRaw : ''
-      // 用独立字段 bgStyle，不用 styleString —— 后者是由父级 renderer
-      // 作为 property 下发的（`styleString="{{comp.styleString}}"`），
-      // 在组件内 setData 会被父级覆盖。
-      this.setData({ bgStyle: bgColor ? `background:${bgColor};` : '' })
+      const hex = (v) => {
+        const t = String(v == null ? '' : v).trim()
+        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(t) ? t : ''
+      }
+      const px = (v, lo, hi, fb) => {
+        if (v === undefined || v === null || v === '') return fb
+        const n = Number(v)
+        return Number.isFinite(n) ? Math.max(lo, Math.min(n, hi)) : fb
+      }
 
-      // 页面左右边距（0~40px）：加在组件自身的 padding 上。
-      // 注意宿主页面 .xhs-bg 也有 8rpx 边距，这里是叠加的额外值，
-      // 设为 0 时即为"只保留宿主边距"的当前默认观感。
+      // 列表底色：运营可在后台配置（默认 #f7f7f7 小红书浅米）
+      const bgColor = hex(config.background_color)
+      const bgStyle = bgColor ? `background:${bgColor};` : ''
+
+      // 页面左右边距（0~40px）：加在组件自身的 padding 上
       const gutterRaw = Number(config.page_gutter)
       const gutter = Number.isFinite(gutterRaw) ? Math.max(0, Math.min(gutterRaw, 40)) : 0
-      this.setData({ gutterStyle: `padding-left:${gutter * 2}rpx;padding-right:${gutter * 2}rpx;` })
+      const gutterStyle = `padding-left:${gutter * 2}rpx;padding-right:${gutter * 2}rpx;`
 
-      // 标题字号：13~18px 逻辑口径（与后台 noteFeedSchema 一致）。
-      // 🔴 旧实现是 24~44 再 *2rpx —— 面板填 32 实际只有约 16px，造成「填 32 渲染 16」的认知偏差。
-      // 现在面板填多少，视觉就是多少 px；*2 是 px→rpx 的正常换算。
+      // 标题字号（13~18px 逻辑口径）+ 行数限制 + 文本色
       const titleRaw = Number(config.title_size)
-      const legacy = Number.isFinite(titleRaw) && titleRaw > 20 // 旧口径遗留值按 2 倍折回
+      const legacy = Number.isFinite(titleRaw) && titleRaw > 20
       const titleSize = legacy
         ? Math.max(13, Math.min(Math.round(titleRaw / 2), 18))
-        : (Number.isFinite(titleRaw) ? Math.max(13, Math.min(titleRaw, 18)) : 15)
-      this.setData({ titleStyle: `font-size:${titleSize * 2}rpx;` })
+        : (Number.isFinite(titleRaw) && titleRaw > 0 ? Math.max(13, Math.min(titleRaw, 18)) : 15)
+      const rawTitleLines = (config.title_lines !== undefined && config.title_lines !== null && config.title_lines !== '')
+        ? Number(config.title_lines)
+        : 2
+      const titleLines = [1, 2, 0].indexOf(rawTitleLines) >= 0 ? rawTitleLines : 2
+      const titleColor = hex(config.text_color)
+      const titleParts = [`font-size:${titleSize * 2}rpx;`]
+      if (titleColor) titleParts.push(`color:${titleColor};`)
+      if (titleLines === 0) {
+        titleParts.push('display:block;-webkit-line-clamp:unset;overflow:visible;')
+      } else if (titleLines === 1) {
+        titleParts.push('-webkit-line-clamp:1;')
+      }
+      const titleStyle = titleParts.join('')
+
+      // 辅助元信息文字色
+      const metaColor = hex(config.meta_color)
+      const metaStyle = metaColor ? `color:${metaColor};` : ''
+
       const gapRaw = Number(config.item_gap)
       const itemGap = Number.isFinite(gapRaw) ? Math.max(0, Math.min(gapRaw, 48)) : 11
       this._pageSize = calcPageSize(config)
@@ -597,14 +661,12 @@ Component({
       const itemCardStyle = Number.isFinite(radiusNum)
         ? (`border-radius:${Math.max(0, radiusNum) * 2}rpx;`)
         : ''
-      const showCategoryTabs = config.show_category_tabs === true
+      const cardShadowStyle = buildNoteCardShadowStyle(config)
+      const showCategoryTabs = resolveShowSubTabs(config)
       const layoutRaw = String(config.layout || 'masonry').toLowerCase()
       const layout = layoutRaw === 'wechat' ? 'wechat' : 'masonry'
 
-      // 内容类型大 Tab（v2）：
-      // [{ label, content_types: [note/article/moment/product], filter_type: all|category|tag|ids,
-      //    category_ids: [], tag, content_ids: [], sort: new|hot|oldest, layout: ''|masonry|wechat|list }]
-      // 兼容旧配置：filter_type=type（单类型）→ all + content_types=[content_type]；category_id → category_ids[0]
+      // 内容类型大 Tab（v2）
       const typeTabs = (Array.isArray(config.type_tabs) ? config.type_tabs : [])
         .map((t) => {
           const legacyFilter = String((t && t.filter_type) || 'all')
@@ -624,7 +686,7 @@ Component({
           const legacyCategory = String((t && (t.category_id != null ? t.category_id : (t && t.categoryId))) || '')
           if (!categoryIds.length && /^\d+$/.test(legacyCategory)) categoryIds = [legacyCategory]
           const sortRaw = String((t && t.sort) || 'new').toLowerCase()
-          const layoutRaw = String((t && t.layout) || '').toLowerCase()
+          const tabLayoutRaw = String((t && t.layout) || '').toLowerCase()
           return {
             label: String((t && (t.label || t.title)) || '').trim(),
             filter_type: filterType,
@@ -635,71 +697,36 @@ Component({
               ? t.content_ids.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 0)
               : [],
             sort: ['new', 'hot', 'oldest'].indexOf(sortRaw) >= 0 ? sortRaw : 'new',
-            layout: ['masonry', 'wechat', 'list'].indexOf(layoutRaw) >= 0 ? layoutRaw : '',
+            layout: ['masonry', 'wechat', 'list'].indexOf(tabLayoutRaw) >= 0 ? tabLayoutRaw : '',
           }
         })
         .filter((t) => t.label)
       const showTypeTabs = typeTabs.length > 1
       const galleryBadgeRaw = String(config.gallery_badge || 'plain').toLowerCase()
       const galleryBadge = galleryBadgeRaw === 'xhs' ? 'xhs' : (galleryBadgeRaw === 'none' ? 'none' : 'plain')
-
-      this.setData({
-        listStyle: `gap:${itemGap * 2}rpx;`,
-        itemCardStyle,
-        showCategoryTabs,
-        layout,
-        showTypeTabs,
-        typeTabs: showTypeTabs ? typeTabs : [],
-        activeType: 0,
-        showSearch: showTypeTabs && config.show_search === true,
-        galleryBadge,
-        textCard: config.text_card === true,
-        likeHeart: config.like_heart === true,
-      })
+      const cardMetricRaw = String(config.card_metric || 'like').toLowerCase()
+      const cardMetric = ['like', 'view', 'collect', 'none'].indexOf(cardMetricRaw) >= 0 ? cardMetricRaw : 'like'
+      const showAuthor = config.show_author !== false
+      const showSourceBadge = config.show_source_badge === true
 
       // 大 Tab 样式（v2）：字号 / 选中效果 / 选中色
       this._globalLayout = layout
+      let tabFontStyle = ''
+      let tabActiveEffect = 'bar'
+      let activeTypeStyle = ''
+      let activeBarStyle = ''
       if (showTypeTabs) {
         const fontRaw = Number(config.tab_font_size)
         const fontPx = Number.isFinite(fontRaw) ? Math.max(12, Math.min(fontRaw, 24)) : 16
         const effectRaw = String(config.tab_active_style || 'bar').toLowerCase()
-        const tabActiveStyle = ['bar', 'fill', 'ink'].indexOf(effectRaw) >= 0 ? effectRaw : 'bar'
-        const colorRaw = String(config.tab_active_color || '').trim()
-        const activeColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(colorRaw) ? colorRaw : resolveThemePrimary()
-        // 指示线色：显式配置优先，缺省沿用激活色（两级继承，与编辑器一致）
-        const indRaw = String(config.tab_indicator_color || '').trim()
-        const indicatorColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(indRaw) ? indRaw : ''
-        this.setData({
-          tabFontStyle: `font-size:${fontPx * 2}rpx;`,
-          tabActiveEffect: tabActiveStyle,
-          activeTypeStyle: buildActiveTypeStyle(tabActiveStyle, activeColor),
-          // 🔴 2026-10-07：指示线颜色此前**硬跟随激活色**，面板配的
-          //    tab_indicator_color 在真机完全不生效。现按字段优先、缺省回落激活色。
-          activeBarStyle: `background:${indicatorColor || activeColor};`,
-        })
-      }
-
-      /* =================================================================
-       * 导航与卡片外观（2026-10-07）
-       * -----------------------------------------------------------------
-       * 🔴 需求「编辑器和小程序端使用一致的字段语义、默认值及样式计算」。
-       *    改动前本组件对 nav_bg / tab_bar_bg / tab_divider_color /
-       *    tab_gap / sub_tab_bg / sub_tab_active_bg / sub_tab_text_color /
-       *    sub_tab_gap / sub_tab_padding_x / sub_tab_font_size /
-       *    sub_tab_radius / card_bg / search_icon_color
-       *    这些字段的 grep命中数全部是 0 —— 后台配了、真机纹丝不动。
-       *    现在按与编辑器**同口径**补齐：
-       *      · 单位换算统一 ×2（px → rpx）
-       *      · 颜色字段一律做 #rgb/#rrggbb 校验，非法值当未配（与既有 bgColor 同策略）
-       *      · 空值不输出该属性 → 继续走 wxss 原样式 → 旧页面外观零变化
-       * ================================================================= */
-      const hex = (v) => {
-        const t = String(v == null ? '' : v).trim()
-        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(t) ? t : ''
-      }
-      const px = (v, lo, hi, fb) => {
-        const n = Number(v)
-        return Number.isFinite(n) ? Math.max(lo, Math.min(n, hi)) : fb
+        tabActiveEffect = ['bar', 'fill', 'ink'].indexOf(effectRaw) >= 0 ? effectRaw : 'bar'
+        const activeColor = hex(config.tab_active_color) || resolveThemePrimary()
+        const indicatorColor = hex(config.tab_indicator_color)
+        tabFontStyle = `font-size:${fontPx * 2}rpx;`
+        activeTypeStyle = buildActiveTypeStyle(tabActiveEffect, activeColor)
+        activeBarStyle = config.tab_indicator_color === ''
+          ? 'display:none;'
+          : `background:${indicatorColor || activeColor};`
       }
 
       // —— 两层导航容器 ——
@@ -707,24 +734,20 @@ Component({
       if (hex(config.nav_bg)) navWrap.push(`background:${hex(config.nav_bg)};`)
       const navRadius = px(config.nav_radius, 0, 40, 0)
       if (navRadius > 0) navWrap.push(`border-radius:${navRadius * 2}rpx;`)
-      this.setData({ navWrapStyle: navWrap.join('') })
 
       // —— 第一行：内容类型页签 ——
       const bar = []
       if (hex(config.tab_bar_bg)) bar.push(`background:${hex(config.tab_bar_bg)};`)
       const divider = hex(config.tab_divider_color)
       bar.push(`border-bottom:1rpx solid ${divider || 'transparent'};`)
-      // 容器内边距未配时保持 wxss 原值，故只在显式配了才输出
       if (config.tab_padding_x !== undefined && config.tab_padding_x !== null) {
         const p = px(config.tab_padding_x, 0, 48, 12)
         bar.push(`padding-left:${p * 2}rpx;`, `padding-right:${p * 2}rpx;`)
       }
-      this.setData({ typeTabsBarStyle: bar.join('') })
 
       const item = [`gap:${px(config.tab_gap, 0, 48, 18) * 2}rpx;`]
-      const textColor = hex(config.tab_text_color)
-      if (textColor) item.push(`color:${textColor};`)
-      this.setData({ typeTabItemStyle: item.join('') })
+      const tabTextColor = hex(config.tab_text_color)
+      if (tabTextColor) item.push(`color:${tabTextColor};`)
 
       // —— 第二行：平台分类栏 ——
       const catBar = []
@@ -732,7 +755,6 @@ Component({
       if (catBg) catBar.push(`background:${catBg};`)
       const catRadius = px(config.sub_tab_radius, 0, 999, 999)
       if (catRadius < 999) catBar.push(`border-radius:${catRadius * 2}rpx;`)
-      this.setData({ tabsBarStyle: catBar.join('') })
 
       const catItem = [
         `font-size:${px(config.sub_tab_font_size, 10, 20, 12) * 2}rpx;`,
@@ -744,34 +766,64 @@ Component({
       if (catRadiusItem < 999) catItem.push(`border-radius:${catRadiusItem * 2}rpx;`)
       const catText = hex(config.sub_tab_text_color)
       if (catText) catItem.push(`color:${catText};`)
-      this.setData({ tabsItemStyle: catItem.join('') })
 
-      // 选中态：显式配了底/字色就用，否则走原主题色逻辑
+      // 选中态：兼容后台 schema 的 sub_tab_active_color 与历史 sub_tab_active_text
       const catActiveBg = hex(config.sub_tab_active_bg)
-      const catActiveText = hex(config.sub_tab_active_text)
-      if (catActiveBg || catActiveText) {
-        this.setData({
-          tabsActiveStyle: `${catActiveText ? `color:${catActiveText};` : ''}${catActiveBg ? `background:${catActiveBg};` : ''}`,
-        })
-      } else {
-        this.setData({ tabsActiveStyle: '' })
-      }
+      const catActiveText = hex(config.sub_tab_active_color || config.sub_tab_active_text)
+      const tabsActiveStyle = (catActiveBg || catActiveText)
+        ? `${catActiveText ? `color:${catActiveText};` : ''}${catActiveBg ? `background:${catActiveBg};` : ''}`
+        : ''
 
-      // —— 搜索图标色 ——
-      this.setData({ searchIconStyle: hex(config.search_icon_color) ? `color:${hex(config.search_icon_color)};` : '' })
-
-      // —— 卡片底色 ——
+      // —— 搜索图标色 & 卡片底色 ——
+      const searchColor = hex(config.search_icon_color)
+      const searchIconStyle = searchColor ? `color:${searchColor};` : ''
       const cardBg = hex(config.card_bg)
-      this.setData({ cardBgStyle: cardBg ? `background:${cardBg};` : '' })
+      const cardBgStyle = cardBg ? `background:${cardBg};` : ''
+
+      // 合并为 1 次批量 setData，消除连续 10+ 次同步通信开销
+      const patch = {
+        bgStyle,
+        gutterStyle,
+        titleStyle,
+        metaStyle,
+        listStyle: `gap:${itemGap * 2}rpx;`,
+        itemCardStyle,
+        cardShadowStyle,
+        showCategoryTabs,
+        layout,
+        showTypeTabs,
+        typeTabs: showTypeTabs ? typeTabs : [],
+        activeType: 0,
+        showSearch: showTypeTabs && config.show_search === true,
+        galleryBadge,
+        textCard: config.text_card === true,
+        likeHeart: config.like_heart === true,
+        showAuthor,
+        showSourceBadge,
+        cardMetric,
+        titleLines,
+        tabFontStyle,
+        tabActiveEffect,
+        activeTypeStyle,
+        activeBarStyle,
+        navWrapStyle: navWrap.join(''),
+        typeTabsBarStyle: bar.join(''),
+        typeTabItemStyle: item.join(''),
+        tabsBarStyle: catBar.join(''),
+        tabsItemStyle: catItem.join(''),
+        tabsActiveStyle,
+        searchIconStyle,
+        cardBgStyle,
+      }
+      if (!showTypeTabs && showCategoryTabs && !this.data.categoryTabs.length) {
+        patch.categoryTabs = [{ id: '', name: '全部' }]
+      }
+      this.setData(patch)
 
       if (showTypeTabs) {
         // 大 Tab 模式：由类型驱动数据，首tab直接拉服务端
         this._loadByType(0)
-      } else if (showCategoryTabs) {
-        if (!this.data.categoryTabs.length) {
-          this.setData({ categoryTabs: [{ id: '', name: '全部' }] })
-        }
-      } else if (!this.data.displayData.length) {
+      } else if (!showCategoryTabs && !this.data.displayData.length) {
         this._resetAndLoad(true)
       }
     },
@@ -1119,15 +1171,15 @@ Component({
     onCoverError(e) {
       const idx = Number(((e && e.currentTarget && e.currentTarget.dataset) || {}).index)
       if (!Number.isInteger(idx) || idx < 0) return
-      const list = (this.data.displayData || []).slice()
+      const list = this.data.displayData || []
       const item = list[idx]
-      if (!item || !item.cover_url) return
-      list[idx] = Object.assign({}, item, {
-        cover_url: '',
-        cover_ratio: 0,
-        cover_ratio_known: false,
+      if (!item || (!item.cover_url && !item.cover)) return
+      this.setData({
+        [`displayData[${idx}].cover`]: '',
+        [`displayData[${idx}].cover_url`]: '',
+        [`displayData[${idx}].cover_ratio`]: 0,
+        [`displayData[${idx}].cover_ratio_known`]: false,
       })
-      this.setData({ displayData: list })
     },
 
     onTapNote(e) {

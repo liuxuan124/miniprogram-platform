@@ -6,16 +6,21 @@ import com.miniprogram.security.SecurityErrorWriter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
@@ -143,12 +148,12 @@ public class SecurityConfig {
                                 "/api/v1/admin/permissions/**"
                         ).hasRole("super_admin")
                         // ========== 需要认证的接口 ==========
-                        // 管理后台认证相关（除登录外）
-                        .requestMatchers("/api/v1/admin/auth/**").authenticated()
+                        // 管理后台认证相关（除登录外）：仅允许非小程序后台身份访问
+                        .requestMatchers("/api/v1/admin/auth/**").access(adminStaffOnly())
                         // 小程序认证相关（除登录外）
                         .requestMatchers("/api/v1/mp/auth/**").authenticated()
-                        // 管理后台所有接口需要认证
-                        .requestMatchers("/api/v1/admin/**").authenticated()
+                        // 管理后台所有接口：必须已认证且严禁小程序用户（ROLE_mp_user）越权访问
+                        .requestMatchers("/api/v1/admin/**").access(adminStaffOnly())
                         // 小程序所有接口需要认证
                         .requestMatchers("/api/v1/mp/**").authenticated()
                         // 其他请求需要认证
@@ -164,6 +169,25 @@ public class SecurityConfig {
                 .addFilterBefore(mpContentPreviewFilter, JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * 管理后台接口隔离守卫：必须为已认证的非匿名身份、至少持有一个权限且绝不能携带小程序身份 {@code ROLE_mp_user}。
+     * 运行时后台员工统一由 {@link JwtAuthenticationFilter} 授予 {@code ROLE_admin_staff}，小程序用户仅授予 {@code ROLE_mp_user}；
+     * 同时兼容单测中 {@code @WithMockUser(roles = "content_ops")} 等后台角色模拟。
+     */
+    private AuthorizationManager<RequestAuthorizationContext> adminStaffOnly() {
+        return (authenticationSupplier, context) -> {
+            Authentication auth = authenticationSupplier.get();
+            boolean granted = auth != null
+                    && auth.isAuthenticated()
+                    && !(auth instanceof AnonymousAuthenticationToken)
+                    && auth.getAuthorities() != null
+                    && !auth.getAuthorities().isEmpty()
+                    && auth.getAuthorities().stream()
+                            .noneMatch(a -> "ROLE_mp_user".equals(a.getAuthority()));
+            return new AuthorizationDecision(granted);
+        };
     }
 
     @Bean

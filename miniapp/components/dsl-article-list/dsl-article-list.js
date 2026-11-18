@@ -446,6 +446,7 @@ Component({
     },
 
     _requestContents({ reset, nextPage, pageSize, params, onFail }) {
+      const cfg = this.data.config || {}
       if (reset) this.setData({ tabLoading: true })
       else this.setData({ loadingMore: true, footerText: '加载中...' })
 
