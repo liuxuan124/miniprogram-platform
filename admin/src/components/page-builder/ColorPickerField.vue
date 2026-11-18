@@ -1,9 +1,18 @@
 <template>
   <div class="color-field">
+    <!--
+      🔴 2026-10-07 修「配了 hint 但永远看不见」。
+      原来 FieldHint 写在 `<span v-if="label">` 里，而全仓 **61 个用例里41 个**
+      传的是 `label=""`（标签由外层 el-form-item 提供）→ 这些 hint 一个都没渲染过。
+      症状：面板上「留空 = 跟随主题色」这类关键说明全部消失，运营只能靠猜。
+      现在把 FieldHint 提到 label 判断之外：label 有值时跟在文字后，
+      label 为空时作为控件区第一个元素出现（不依赖 label）。
+    -->
     <span v-if="label" class="color-field__label">
       {{ label }}
       <FieldHint v-if="hint" :text="hint" />
     </span>
+    <FieldHint v-else-if="hint" class="color-field__hint" :text="hint" />
 
     <div class="color-field__control">
       <ColorInputRow
@@ -87,5 +96,15 @@ void props
 .color-field__control {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/*
+ * label 为空时的 hint 位置（2026-10-07）。
+ * 放在控件行**之前**独占一行，而不是塞进 flex 里挤占 swatch 宽度 ——
+ * 取色器本身已经只有 1~2 个控件，横向空间非常紧。
+ */
+.color-field__hint {
+  flex: 0 0 auto;
+  margin-left: -2px;
 }
 </style>

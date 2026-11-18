@@ -49,15 +49,61 @@ export function resolvePageStatus(row: PageStatusInput): MiniPageStatus {
   const status = normalizeLegacyStatus(row.status)
   const current = Number(row.currentVersion ?? row.version ?? 0)
   const latest = Number(row.latestVersion ?? row.version ?? 0)
-  const dirty =
-    row.hasUnpublishedChanges === true
-    || (status === 'published' && latest > current)
 
-  if (status === 'unpublished' || status === 'offline') return 'offline'
-  if (status === 'published' || status === 'live') {
-    return dirty ? 'pending' : 'live'
+  // 🔴 2026-10-06 修正判定依据。
+  //
+  // 原来是：`dirty = hasUnpublishedChanges === true || (published && latest > current)`
+  // 问题：**「版本号不同」不等于「内容有修改」**。
+  //   · 保存一次就 +1 版本，即使内容改回去，版本号仍然不同 → 被判成"有未发布修改"；
+  //   · 后端其他流程（回滚、批量导入）也可能推进版本号而不改内容。
+  // 结果是运营看到一堆「有未发布修改」但实际没改东西，久了就不信这个提示了。
+  //
+  // 现在：**优先信任后端明确给出的 hasUnpublishedChanges**；
+  //   它没给（undefined/null）时才用版本号兜底，
+  //   并且把「这是推断」暴露给调用方，让 UI 能如实说明依据。
+  let dirtyBasis: 'explicit' | 'inferred' | null = null
+  let dirty = false
+  if (row.hasUnpublishedChanges === true) {
+    dirty = true
+    dirtyBasis = 'explicit'
+  } else if (row.hasUnpublishedChanges === false) {
+    dirty = false
+    dirtyBasis = 'explicit'
+  } else if (status === 'published' && latest > current) {
+    dirty = true
+    dirtyBasis = 'inferred'
   }
-  return 'draft'
+
+  const base: MiniPageStatus =
+    status === 'unpublished' || status === 'offline'
+      ? 'offline'
+      : status === 'published' || status === 'live'
+        ? dirty
+          ? 'pending'
+          : 'live'
+        : 'draft'
+
+  lastDirtyBasis = dirtyBasis
+  return base
+}
+
+/**
+ * 上一次 `resolvePageStatus` 调用里「有未发布修改」这个结论的依据。
+ *
+ * 'explicit'  = 后端明确说有改动（可信）
+ * 'inferred'  = 后端没说，靠版本号推断（**不确定，应在 UI 上说明**）
+ * null        = 没有改动
+ *
+ * 🔴 这是个模块级变量而不是返回值 —— 因为 `resolvePageStatus` 在模板里
+ * 被调用几十次，拆成返回值要改所有调用点。
+ * 用它之前必须**紧跟一次 resolvePageStatus 调用**读取，
+ * 不能缓存到别的地方用（页面数据刷新后依据会变）。
+ */
+let lastDirtyBasis: 'explicit' | 'inferred' | null = null
+
+/** 读取「有未发布修改」这个结论的依据（须在 resolvePageStatus 之后立即调用） */
+export function pageDirtyBasis(): 'explicit' | 'inferred' | null {
+  return lastDirtyBasis
 }
 
 export function isMiniPageStatus(v: string): v is MiniPageStatus {

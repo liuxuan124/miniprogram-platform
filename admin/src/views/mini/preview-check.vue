@@ -308,8 +308,23 @@ const stageIssues = computed<StageIssue[]>(() =>
 const blockingItems = computed<StageIssue[]>(() =>
   stageIssues.value.filter((i) => i.level === 'blocking'),
 )
+/**
+ * 🔴 2026-10-07 修类型错误（部署门禁 vue-tsc 拦住）。
+ *
+ * `IssueLevel` 已从 2 档（blocking / warning）扩到 4 档
+ * （blocking / risk / advice / info，见 useBuildWorkbench.ts:42-56），
+ * 本页仍按旧枚举比`'warning'` → TS2367类型无重叠 → `vue-tsc` 失败、
+ * `npm run build`（= `vue-tsc && vite build`）直接中断。
+ *
+ * 对齐口径：旧「提醒」对应新枚举里的 **risk**（有实际风险），
+ * 与 `canPublish` 只看 blocking + risk 的口径一致；
+ * advice（优化建议）与 info（正常状态陈述）不混进提醒列表 ——
+ * 那正是本次拆分的初衷（「有 5 项待发布」不该和「Logo 没上传」一样黄）。
+ *
+ * 变量名保持 warningItems 不改：模板 12 处引用它，改名会牵连无关行。
+ */
 const warningItems = computed<StageIssue[]>(() =>
-  stageIssues.value.filter((i) => i.level === 'warning'),
+  stageIssues.value.filter((i) => i.level === 'risk'),
 )
 const blockingTotal = computed(() => blockingItems.value.length)
 const warningTotal = computed(() => warningItems.value.length)

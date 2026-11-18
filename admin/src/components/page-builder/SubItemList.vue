@@ -15,18 +15,8 @@
         class="sub-item"
         :class="{ 'is-open': !isCollapsed(i) }"
       >
-        <!-- 折叠行：拖拽手柄 + 序号 + 实时标题 + 操作区 -->
+        <!-- 折叠行：序号 + 实时标题 + 操作区 -->
         <div class="sub-item__head" @click="toggle(i)">
-          <button
-            type="button"
-            class="sub-item__grip"
-            :aria-label="`拖动排序第 ${i + 1} 项`"
-            title="按住拖动排序"
-            @click.stop
-          >
-            <el-icon :size="13"><Rank /></el-icon>
-          </button>
-
           <el-icon class="sub-item__caret" :class="{ 'is-open': !isCollapsed(i) }">
             <ArrowRight />
           </el-icon>
@@ -72,16 +62,37 @@
         </el-collapse-transition>
       </div>
 
-      <el-button class="sub-item-list__add" size="small" plain @click="emit('add')">
-        + {{ addText }}
-      </el-button>
+      <!--
+        🔴 2026-10-06 新增按钮上限约束。
+        原来这里有一个「+ 添加入口」**不受任何上限约束**（消费方的 disabled 管不到它），
+        于是「分类导航」这类有 20 个上限的面板，点这个按钮能一路加到超过上限，
+        界面上限提示形同虚设。现在由消费方显式传 addDisabled + 原因文案。
+      -->
+      <div class="sub-item-list__add-wrap">
+        <el-button
+          class="sub-item-list__add"
+          size="small"
+          plain
+          :disabled="addDisabled"
+          @click="emit('add')"
+        >
+          + {{ addText }}
+        </el-button>
+        <span v-if="addDisabled && addDisabledReason" class="sub-item-list__add-reason">
+          {{ addDisabledReason }}
+        </span>
+      </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { ArrowRight, Delete, Rank } from '@element-plus/icons-vue'
+// ⚠️ Rank（拖拽手柄图标）已移除（2026-10-06）：
+// 它带着 title="按住拖动排序"，但本组件**从未绑定任何 draggable/dragstart**
+// → 纯装饰却给出可拖的假暗示，用户按住拖半天没反应。
+// 实际排序一律由消费方在 actions 插槽里提供 ↑↓ 按钮（真实可用）。
+import { ArrowRight, Delete } from '@element-plus/icons-vue'
 
 /**
  * 多子项列表基件（作者列表 / 导航入口 / 分类 / 活动 / 群组… 共用）。
@@ -106,6 +117,10 @@ const props = withDefaults(
     emptyText?: string
     /** 默认展开第几项；-1 = 全部折叠 */
     defaultOpen?: number
+    /** 达到上限时禁用「新增」按钮（如导航入口最多 8 个） */
+    addDisabled?: boolean
+    /** addDisabled 时的原因说明，直接显示给用户 */
+    addDisabledReason?: string
   }>(),
   {
     keyOf: (_item: any, i: number) => i,
@@ -113,6 +128,8 @@ const props = withDefaults(
     placeholder: '未填写',
     emptyText: '还没有配置任何项',
     defaultOpen: 0,
+    addDisabled: false,
+    addDisabledReason: '',
   }
 )
 
@@ -253,22 +270,18 @@ watch(
   user-select: none;
 }
 
-.sub-item__grip {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  color: #c2b6a8;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  cursor: grab;
+/* 新增按钮 + 禁用原因（同一行，原因在右） */
+.sub-item-list__add-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.sub-item__grip:hover {
-  color: #8a7c6e;
-  background: #efe9e2;
+.sub-item-list__add-reason {
+  color: var(--text-muted, #a1897a);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .sub-item__caret {

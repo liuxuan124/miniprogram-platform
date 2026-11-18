@@ -89,6 +89,36 @@ export function readConfigEntry(item: RawConfigItem): { key: string; value: stri
   }
 }
 
+/**
+ * 把 `getConfigsSilent` 的返回摊平成 `{ configKey: value }`，并**顺带把 JSON 字符串解析成对象**。
+ *
+ * 🔴 2026-10-07 从 `appearance-hub.vue` 抽到这里，因为工作台与「业务方案与能力」
+ *    composable 都要读同一批 `system_config`。两处各写一遍的后果实测过：
+ *    composable 直接用 `readConfigEntry`（返回 `String(value)`）喂给 `parseFeatureFlags`，
+ *    解析器既拿不到数组也拿不到对象 → 返回 null → **所有能力都被当成关闭**，
+ *    界面上表现为"变化摘要恒显示保持不变"，而且不报错。
+ *
+ * getConfigsSilent 有两种返回形状（分组数组 / 扁平数组），都要兼容。
+ */
+export function flattenConfigs(d: unknown): Record<string, unknown> {
+  const arr = Array.isArray(d) ? (d as Array<Record<string, unknown>>) : []
+  const rows = arr.length && arr[0]?.configs
+    ? arr.flatMap((g) => (Array.isArray(g.configs) ? (g.configs as Array<Record<string, unknown>>) : []))
+    : arr
+  const out: Record<string, unknown> = {}
+  for (const r of rows) {
+    const k = String(r?.configKey || r?.key || '')
+    if (!k) continue
+    let v: unknown = r?.configValue ?? r?.value ?? ''
+    // 只对看起来像 JSON 的字符串做解析，避免把纯文本配置（如站点名）改坏
+    if (typeof v === 'string' && /^[[{]/.test(v.trim())) {
+      try { v = JSON.parse(v) } catch { /* 保持原串 */ }
+    }
+    out[k] = v
+  }
+  return out
+}
+
 export function isMaskedSensitiveValue(value: string): boolean {
   return value.includes('****')
 }

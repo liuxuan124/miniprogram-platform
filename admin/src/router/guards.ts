@@ -49,9 +49,8 @@ export function setupRouterGuards(router: Router) {
       const userStore = useUserStore()
       const permissionStore = usePermissionStore()
       const featureModulesStore = useFeatureModulesStore()
-      if (!featureModulesStore.loaded) {
-        await featureModulesStore.load()
-      }
+      // ensureLoaded：已就绪立即返回；失败过则冷却 3 秒后重试（见 store 注释）
+      await featureModulesStore.ensureLoaded()
       const featureBlocked = to.matched.some((record) => {
         const key = record.meta?.featureModule as string | undefined
         return key ? !featureModulesStore.isEnabled(key) : false
@@ -113,6 +112,11 @@ export function setupRouterGuards(router: Router) {
       }
     } else {
       // 未登录
+      // 🔴 换会话必须丢掉上一会话的模块开关快照：
+      //    「登录过期 → 在同一 SPA 里重新登录」时 store 是复用的，若上一会话那次
+      //    /admin/system/configs 失败过，`loaded` 会一直是 true（旧实现写在 finally 里），
+      //    重新登录后守卫会跳过加载 → 侧栏继续按 DEFAULT（product:false）渲染，只能 F5。
+      useFeatureModulesStore().reset()
       if (whiteList.includes(to.path)) {
         next()
       } else {

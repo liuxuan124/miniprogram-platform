@@ -1,13 +1,13 @@
-<!-- pages/search/search.wxml -->
+<!-- pages/search/search.wxml — 搜索页；2026-10-07 加模板（simple/classic/rich） -->
 <page-meta page-style="{{themePageStyle}}" />
-<view class="search-page">
+<view class="search-page {{searchCfg.template === 'simple' ? 'is-simple' : ''}} {{searchCfg.template === 'rich' ? 'is-rich' : ''}}">
   <view class="search-bar">
     <view class="back" bindtap="goBack">‹</view>
     <input
       class="input"
       focus="{{true}}"
       confirm-type="search"
-      placeholder="搜索内容、文创好物"
+      placeholder="{{searchCfg.placeholder}}"
       value="{{keyword}}"
       bindinput="onInput"
       bindconfirm="onSearch"
@@ -16,9 +16,20 @@
   </view>
 
   <scroll-view scroll-y class="scroll">
-    <view wx:if="{{!searched}}" class="block">
+    <!--
+      🔴 模板差异体现在**区块是否存在**，不是换颜色：
+        simple  → 只有结果流（无热门/历史/推荐）
+        classic → 原有三区块 + 结果（线上现状，也是缺省值）
+        rich    → 三区块 + 结果，但热门区块多一句弱提示、结果摘要限两行
+      面板开关（showHot/showHistory/showSuggest）在 classic/rich 下生效；
+      simple 下这些区块根本不渲染，开关自然无意义（面板应置灰）。
+    -->
+
+    <!-- 热门搜索 -->
+    <view wx:if="{{!searched && searchCfg.showHot && hotKeywords.length && searchCfg.template !== 'simple'}}" class="block">
       <view class="block-h">
-        <text class="title">🔥 热门搜索</text>
+        <text class="title">{{searchCfg.hotTitle}}</text>
+        <text wx:if="{{searchCfg.template === 'rich'}}" class="rt">平台推荐</text>
       </view>
       <view class="hot">
         <view
@@ -31,10 +42,11 @@
       </view>
     </view>
 
-    <view wx:if="{{!searched && history.length}}" class="block">
+    <!-- 搜索历史 -->
+    <view wx:if="{{!searched && searchCfg.showHistory && history.length && searchCfg.template !== 'simple'}}" class="block">
       <view class="block-h">
-        <text class="title">🕘 搜索历史</text>
-        <text class="rt" bindtap="clearHistory">清空</text>
+        <text class="title">{{searchCfg.historyTitle}}</text>
+        <text wx:if="{{searchCfg.showClearHistory}}" class="rt" bindtap="clearHistory">清空</text>
       </view>
       <view
         wx:for="{{history}}"
@@ -48,8 +60,9 @@
       </view>
     </view>
 
-    <view wx:if="{{!searched}}" class="block">
-      <view class="block-h"><text class="title">💡 猜你想找</text></view>
+    <!-- 猜你想找 -->
+    <view wx:if="{{!searched && searchCfg.showSuggest && suggestions.length && searchCfg.template !== 'simple'}}" class="block">
+      <view class="block-h"><text class="title">{{searchCfg.suggestTitle}}</text></view>
       <view
         wx:for="{{suggestions}}"
         wx:key="title"
@@ -68,12 +81,20 @@
       </view>
     </view>
 
+    <!-- 结果区 -->
     <view wx:if="{{searched}}" class="result">
       <view class="result-h">找到 {{results.length}} 条与「{{keyword}}」相关</view>
       <view wx:if="{{loading}}" class="empty">搜索中...</view>
       <view wx:elif="{{!results.length}}" class="empty">
         <view class="e">🔍</view>
-        <text>暂无结果，换个关键词试试</text>
+        <!--
+          🔴 空状态文案可配（需求六「空状态模板」）。
+          用 `||` 兜底回原文案 —— 存量小程序没配过这两个字段，
+          直接渲染空字符串会让空状态变成「一个图标 + 什么都没有」，
+          比原来那句提示更糟。
+        -->
+        <text class="t">{{searchCfg.emptyTitle || '暂无结果，换个关键词试试'}}</text>
+        <text wx:if="{{searchCfg.emptyHint}}" class="h">{{searchCfg.emptyHint}}</text>
       </view>
       <view
         wx:for="{{results}}"

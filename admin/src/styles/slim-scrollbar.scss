@@ -1,0 +1,112 @@
+/* ============================================================
+   轻量滚动条（2026-10-06 装修器视觉优化）
+   ------------------------------------------------------------
+   需求原文：「滚动条突兀 / 面板与画布各有一条粗滚动条」。
+
+   🔴 为什么不能真的 `display:none`
+   属性面板里折叠分组很长，隐藏滚动条后运营完全看不出
+   「下面还有内容」，会以为面板到底了，配置漏掉都不知道。
+   → 正确做法是**收窄 + 默认弱化 + 交互时显现**。
+
+   ⚠️ 三条硬约束（改动时勿破坏）
+   1. **不引起内容宽度变化**：`::-webkit-scrollbar` 是「覆盖在内容之上」
+      而非「挤压内容」，显隐不改变布局宽度；但如果改成 `width: 0` ↔ `width: 6px`
+      来回切就会跳。实现上用固定 width + 仅变颜色，永不改 width。
+   2. **扩大命中区但不占宽**：`::-webkit-scrollbar` 只能整体设宽，
+      想要「大热区 + 细滑块」，靠 **thumb 加透明 border** 实现 ——
+      border 计入滑块盒内但不填充，于是「盒宽 12px、可见色带 4px」。
+   3. **只对真正滚动的那一层加**：`overflow:hidden` 时伪元素无效，
+      加了也白加（历史上因此踩过：给不滚的容器写了 scrollbar 样式，
+      结果「宽滚动条跑到面板最外侧」，其实是滚动点选错了层）。
+   ============================================================ */
+
+/* 暖色主题下的三档滑块色：不透明度递进，色相统一走 --wb-mute */
+@mixin slim-scrollbar {
+  /* Firefox：用标准属性（Chrome/Edge 走下面的 ::-webkit-*，两套互不冲突） */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--wb-mute, #6b5b4e) 26%, transparent) transparent;
+
+  /* Chrome / Edge
+     ⚠️ 盒宽给 12px（热区），靠 thumb 的透明 border 收到 4px 可见色带。
+     若改成 4px，热区只有 4px，鼠标很难对准，窄面板尤其难点。 */
+  &::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* 常态：极低对比，几乎看不见但知道「这儿能拖」 */
+  &::-webkit-scrollbar-thumb {
+    /* 12px 盒 - 上下各 4px 透明 border = 4px 可见色带 */
+    border: 4px solid transparent;
+    background-color: color-mix(in srgb, var(--wb-mute, #6b5b4e) 24%, transparent);
+    background-clip: content-box;
+    border-radius: 999px;
+    transition: background-color 0.2s ease;
+  }
+
+  /* 悬停容器：显现 */
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--wb-mute, #6b5b4e) 42%, transparent);
+  }
+
+  /* 悬停滑块本身：再深一档，给出「可拖」反馈 */
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--wb-mute, #6b5b4e) 58%, transparent);
+  }
+
+  /* 拖动中：最深，正在操作时才需要强对比 */
+  &::-webkit-scrollbar-thumb:active {
+    background-color: color-mix(in srgb, var(--wb-mute, #6b5b4e) 72%, transparent);
+  }
+}
+
+/* 完全隐藏可见滚动条，但**保留滚动能力**。
+   用于手机预览内部：真机没有滚动条，但编辑器里也不该凭空多一条。
+   ⚠️ width:0 会连热区一起去掉；Firefox 必须另给 scrollbar-width:none，
+   只写 webkit 那套在 Firefox 上无效（滑块照样显示）。 */
+@mixin hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+}
+
+/* ============================================================================
+   穿透写法：给「祖先是 scoped 组件、内部是第三方组件」的滚动容器用
+   ============================================================================
+   🔴 为什么需要这个（2026-10-06 实测踩到）：
+   在 `<style scoped>` 里写
+       .props-panel > :deep(.props-tabs .el-tabs__content) { @include slim-scrollbar }
+   编译后选择器变成
+       .props-panel[data-v-xxx] > .props-tabs .el-tabs__content::-webkit-scrollbar
+   ——**匹配得上 DOM**（实测 `el.matches(...)` 为 true），
+   但这条规则**根本没出现在运行时 CSSOM 里**，
+   于是样式不生效、面板退回浏览器默认的 6px 粗滚动条。
+
+   根因：Vue 的 scoped 编译对 `::v-deep` 之后的内容**不再追加 scope 属性**，
+   而 element-plus 的 `.el-tabs__content` 元素上**只有它自己的 data-v、没有父组件的**，
+   伪元素规则的匹配在样式表枚举阶段就落空了（不影响普通属性规则，只影响伪元素）。
+
+   稳妥解：把滚动容器本身**提升为全局规则**（不带 scope），
+   用足够具体的选择器限定范围，避免误伤其它同名类。
+   ⚠️ 必须写全限定（含 .props-panel 前缀），别图省事只写 `.el-tabs__content`
+   —— 那会命中全站所有 tabs 组件。
+   ============================================================================ */
+@mixin slim-scrollbar-deep($scope) {
+  #{$scope} {
+    @include slim-scrollbar;
+  }
+}
+

@@ -170,7 +170,10 @@
               @click="openProductDetail(item)"
             >
               <div class="mini-product-img">
-                <el-icon><Goods /></el-icon>
+                <!-- 2026-10-29（lx：商品主图没完整展示）：原只显示 Goods 图标占位，
+                     没渲染真实主图。改为渲染主图，无图时回落图标。 -->
+                <img v-if="item.cover" :src="item.cover" alt="" />
+                <el-icon v-else><Goods /></el-icon>
               </div>
               <div class="mini-item-title">{{ item.name }}</div>
               <div class="mini-price">¥{{ item.price }}</div>
@@ -535,7 +538,7 @@ const defaultContentPreviewList: { title: string; desc: string }[] = [
 
 const contentPreviewList = ref<{ title: string; desc: string }[]>([...defaultContentPreviewList])
 
-const shopPreviewList = ref<{ id?: string | number; name: string; price: string; sales?: number }[]>([
+const shopPreviewList = ref<{ id?: string | number; name: string; price: string; sales?: number; cover?: string }[]>([
   { name: '湘品甄选礼盒', price: '99.00', sales: 0 },
   { name: '药食同源组合', price: '128.00', sales: 0 },
 ])
@@ -570,6 +573,7 @@ async function loadShopPreviewList() {
         name: item.name || item.title || '未命名商品',
         price: Number.isFinite(Number(item.price)) ? Number(item.price).toFixed(2) : '0.00',
         sales: Number(item.sales ?? item.salesCount ?? 0) || 0,
+        cover: normalizeUploadUrl(String(item.main_image || item.mainImage || item.cover || item.images?.[0] || '')),
       }))
     }
   } catch {
@@ -585,6 +589,7 @@ async function loadShopPreviewList() {
         name: item.name || item.title || '未命名商品',
         price: Number.isFinite(Number(item.price)) ? Number(item.price).toFixed(2) : '0.00',
         sales: Number(item.sales ?? item.salesCount ?? 0) || 0,
+        cover: normalizeUploadUrl(String(item.main_image || item.mainImage || item.cover || item.image || item.images?.[0] || '')),
       }))
       break
     }
@@ -1082,8 +1087,12 @@ watch(
     img {
       display: block;
       width: 100%;
-      max-height: 220px;
-      object-fit: cover;
+      height: auto;
+      /*
+       * 2026-10-29（lx：商品主图没完整展示）：原 max-height:220px + object-fit:cover
+       * 会把 1:1 主图压到 220px 高再裁切 → 主图不完整。改 object-fit:contain 完整等比展示。
+       */
+      object-fit: contain;
     }
   }
 
@@ -1191,6 +1200,16 @@ watch(
   height: 90px;
   margin-bottom: 8px;
   border-radius: 8px;
+  overflow: hidden;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* 2026-10-29（lx：商品主图没完整展示）：完整等比展示主图，不裁切 */
+    object-fit: contain;
+    background: #f1f5fb;
+  }
 }
 
 .mini-price {

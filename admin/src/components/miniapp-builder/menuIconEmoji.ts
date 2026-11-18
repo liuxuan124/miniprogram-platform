@@ -61,6 +61,7 @@ export const MENU_ICON_EMOJI: Record<string, string> = {
   'line:shield': '🛡',
   'line:grid': '🧩',
   'line:books': '🗂',
+  'line:book': '📘',
   'line:mail': '📮',
   'line:ticket': '🎟',
 }

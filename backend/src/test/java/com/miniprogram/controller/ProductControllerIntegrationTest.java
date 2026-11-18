@@ -5,6 +5,7 @@ import com.miniprogram.dto.ProductDetailVO;
 import com.miniprogram.dto.ProductQueryDTO;
 import com.miniprogram.service.ProductCategoryService;
 import com.miniprogram.service.ProductService;
+import com.miniprogram.service.RemoteMediaTransferService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class ProductControllerIntegrationTest {
     void setUp() {
         productService = mock(ProductService.class);
         productCategoryService = mock(ProductCategoryService.class);
-        productMvc = MockMvcBuilders.standaloneSetup(new AdminProductController(productService)).build();
+        productMvc = MockMvcBuilders.standaloneSetup(new AdminProductController(productService, mock(RemoteMediaTransferService.class))).build();
         categoryMvc = MockMvcBuilders.standaloneSetup(new ProductCategoryController(productCategoryService)).build();
     }
 

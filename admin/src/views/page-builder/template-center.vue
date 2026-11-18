@@ -1,8 +1,20 @@
 <template>
   <div class="template-center">
     <div class="ph">
-      <div class="pt">模板</div>
-      <div class="ps">创建页面时选用。套用后就是普通页面，可继续在装修器里改。</div>
+      <!--
+        🔴 2026-10-06 修「编辑跳过来却提示创建页面」：
+        标题恒为「模板 · 创建页面时选用」，但从模板管理点「编辑」进来时
+        语义完全不同 —— 用户以为自己要改模板，实际走的是"套用成新页面"。
+        现在按模式切换标题与副标题，让入口与结果一致。
+      -->
+      <div class="pt">{{ centerMode === 'edit' ? '编辑模板' : '模板' }}</div>
+      <div class="ps">
+        {{
+          centerMode === 'edit'
+            ? '修改这个模板的布局。保存后只影响**以后**用它新建的页面，不会改动已创建的页面。'
+            : '创建页面时选用。套用后就是普通页面，可继续在装修器里改。'
+        }}
+      </div>
     </div>
 
     <div class="toolbar">
@@ -187,7 +199,9 @@
       <template #footer>
         <el-button @click="editorVisible = false">取消</el-button>
         <el-button @click="handleExport(editorDsl)">导出配置</el-button>
-        <el-button type="primary" @click="handleSaveAndApply">保存并应用</el-button>
+        <el-button type="primary" :loading="savingTemplate" @click="handleSaveAndApply">
+              {{ centerMode === 'edit' ? '保存模板修改' : '保存并应用' }}
+            </el-button>
       </template>
     </el-dialog>
   </div>
@@ -198,7 +212,8 @@ import { computed, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { createPage, getPageTemplates } from '@/api/page'
+import { createPage, getPageTemplates, updateTemplate } from '@/api/page'
+import { apiErrorMessage } from '@/utils/apiError'
 import type { ComponentInstance, PageDSL, PageTemplate } from '@/types/page'
 import { ComponentType, IndustryLabels } from '@/types/page'
 import { getComponentDef, getDefaultProps, getDefaultStyle } from '@/components/page-builder/componentRegistry'
@@ -222,6 +237,18 @@ type TemplateUI = Omit<PageTemplate, 'tags' | 'colors'> & {
 
 const router = useRouter()
 const route = useRoute()
+
+/**
+ * 页面模式（2026-10-06）。
+ *
+ * 🔴 原来这个页面只有一种语义：「选一个模板 → 套用成新页面」。
+ *   从模板管理点「编辑」带 editId 跳过来时，标题与副标题仍是创建语义，
+ *   保存走的也是 handleUseTemplate —— **文案与结果不一致**。
+ * 现在明确两种模式，标题、副标题、保存行为三者对齐。
+ */
+const centerMode = ref<'create' | 'edit'>('create')
+/** 保存模板中的 loading（防重复提交） */
+const savingTemplate = ref(false)
 const loading = ref(false)
 const keyword = ref('')
 const selectedCategory = ref('')
@@ -821,6 +848,10 @@ function confirmFromPreview() {
 }
 
 async function openEditor(tpl: TemplateUI) {
+  // 🔴 2026-10-06 进入编辑模式：标题、副标题与保存行为都要跟着变。
+  //    原来这里不切模式 → 从模板管理点「编辑」跳过来，标题仍写「创建页面时选用」，
+  //    保存走的还是 handleUseTemplate（创建普通页面）—— 文案与结果不一致。
+  centerMode.value = 'edit'
   const fields = tpl.editableFields || []
   if (!fields.length) {
     try {
@@ -864,11 +895,61 @@ function handleExport(dsl: any) {
   ElMessage.success('配置已导出')
 }
 
+/**
+ * 🔴 2026-10-06 修「编辑模板却创建了页面」。
+ *
+ * 原来 `handleSaveAndApply` 无论从哪进来都调 `handleUseTemplate` ——
+ * 也就是「套用模板 → 创建普通页面」。
+ * 从模板管理点「编辑」跳过来时，用户预期是**改这个模板**，
+ * 实际却新建了一个页面 —— 按钮文案与结果不一致（任务书第 1.2 条）。
+ *
+ * 现在分两条路：
+ *   编辑模式 → 调updateTemplate 真正保存模板布局，并说明影响范围
+ *   创建模式 → 保持原来的「套用为新页面」
+ *
+ * ⚠️ 已创建的页面**不会被覆盖**（接口只改模板本身），
+ *    这一点必须写在提示里，否则用户会以为改模板等于改所有实例。
+ */
 async function handleSaveAndApply() {
   if (editingTemplate.value && editorDsl.value) {
-    const tplWithEditedDsl = { ...editingTemplate.value, dsl: editorDsl.value }
     editorVisible.value = false
+    if (centerMode.value === 'edit') {
+      await saveTemplateLayoutOnly(editingTemplate.value, editorDsl.value)
+      return
+    }
+    const tplWithEditedDsl = { ...editingTemplate.value, dsl: editorDsl.value }
     await handleUseTemplate(tplWithEditedDsl)
+  }
+}
+
+/** 编辑模式下的保存：只更新模板本身 */
+async function saveTemplateLayoutOnly(tpl: any, dsl: any) {
+  const id = Number(tpl?.id)
+  if (!id) {
+    ElMessage.error('模板缺少 ID，无法保存')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将把修改保存到模板「${tpl.name || id}」。\n\n` +
+        `· 之后用这个模板**新建**的页面会带上新布局\n` +
+        `· **已经创建**的页面不会被改动` +
+        (tpl.usageCount ? `\n· 已知有 ${tpl.usageCount} 处引用了它` : ''),
+      '保存模板修改',
+      { confirmButtonText: '保存模板', cancelButtonText: '取消', type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  savingTemplate.value = true
+  try {
+    await updateTemplate(id, { dslContent: JSON.stringify(dsl), dsl })
+    ElMessage.success('模板已保存（已创建的页面不受影响）')
+    await fetchTemplates()
+  } catch (e: unknown) {
+    ElMessage.error(apiErrorMessage(e, '保存模板失败'))
+  } finally {
+    savingTemplate.value = false
   }
 }
 

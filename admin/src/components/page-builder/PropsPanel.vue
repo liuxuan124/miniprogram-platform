@@ -268,8 +268,12 @@
             class="ds-binding-alert"
           />
           <div class="panel-section panel-section--content">
+            <!-- 🔴 key 含组件 id：同类型两个组件切换时强制重建实例，
+                 否则 Vue 复用实例 → 新组件继承上一个组件的面板内部状态
+                 （折叠组展开态、未提交输入草稿），改一下就写进了新组件。 -->
             <component
               :is="propsPanelMap[pageStore.selectedComponent.type]"
+              :key="panelKey"
               :props="pageStore.selectedComponent.props"
               :type="pageStore.selectedComponent.type"
               @update="handlePropsUpdate"
@@ -279,103 +283,93 @@
 
         <el-tab-pane v-if="!section || section === 'style'" label="样式" name="style">
           <div class="style-section-body">
-          <!-- 组件自有的样式子面板（如星球动态流的标签栏/卡片外观）。
-               放在通用间距与外观之前：这些是「这个组件长什么样」的高频决策，
-               通用间距是低频微调，顺序反过来会让每次都要滚到底才看得到组件专属项。 -->
+          <!--
+            🔴 2026-10-06 重构：分组与显隐全部由「能力登记表」驱动。
+            改造前这里是三段硬编码模板（容器与可见性 / 卡片与列表 / 配色），
+            对**所有**组件无差别渲染，于是出现两类问题：
+              ① 可编辑但不生效（padding_* 对全组件空转、item_gap 对 4 类空转）
+              ② 分组名与字段名对不上（「卡片与列表」里放的是文字颜色与字号）
+            现在改为：先按 styleCapability 算出当前组件真正支持的项，
+            再据此渲染分组；**没有可用项的分组整组不渲染**。
+
+            组件专属样式（stylePanelMap）排在最前 —— 那是「这个组件长什么样」的
+            高频决策，通用间距是低频微调，顺序反过来每次都要滚到底。
+          -->
           <component
             :is="stylePanelMap[pageStore.selectedComponent.type]"
             v-if="stylePanelMap[pageStore.selectedComponent.type]"
             :props="pageStore.selectedComponent.props"
+            :key="panelKey"
             @update="handlePropsUpdate"
           />
+
+          <!-- ============ 1. 布局与间距 ============
+               外边距是唯一对全组件生效的间距能力（BaseRenderer.marginStyle 无条件读），
+               所以它构成这一组的固定内容；列表项间距按能力追加。 -->
           <StyleFoldGroup
-            v-model:open="spacingOpen"
-            title="容器与可见性"
-            :summary="spacingSummary"
+            v-if="capLayout.length"
+            v-model:open="layoutOpen"
+            title="布局与间距"
+            :summary="layoutSummary"
           >
-            <template #badge><FieldHint text="边距决定组件在手机上的位置，画布里的虚线框只是编辑指示，真机不显示。" /></template>
+            <template #badge><FieldHint text="外边距决定组件在手机上的位置；画布里的虚线框只是编辑指示，真机不显示。" /></template>
 
             <!-- 品牌顶栏始终铺满屏幕宽度并替代系统导航栏，margin 对它无意义 -->
-            <div v-if="hideMarginEditor" class="shell-note--flat">
-              品牌顶栏始终铺满屏幕宽度并替代系统导航栏，无需设置边距。
+            <div v-if="isFullWidthShell(selectedType)" class="shell-note--flat">
+              品牌顶栏始终铺满屏幕宽度并替代系统导航栏，无需设置外边距。
             </div>
             <CompactSpacingBox
               v-else
-              label="组件边距 (Margin)"
-              hint="组件与屏幕边缘的距离；上下可填负数与相邻组件重叠（重叠时本组件置顶）。"
-              :model-value="currentStyle"
+              label="外边距"
+              hint="组件与屏幕边缘（或相邻组件）的距离。导航栏与商品列表的上下可填负数，让本组件与上方内容重叠（重叠时本组件置顶）。"
+              :model-value="marginBox"
               :allow-negative="allowsNegativeMargin"
               :linked="marginLinked"
               @update:linked="marginLinked = $event"
               @update:model-value="onMarginPatch"
+              @side-focus="onSpacingSideFocus('margin', $event)"
             />
 
-            <CompactSpacingBox
-              label="内边距 (Padding)"
-              hint="内容与组件边框的距离，作用于组件内部的内容区/卡片。"
-              :model-value="currentStyle"
-              :linked="paddingLinked"
-              @update:linked="paddingLinked = $event"
-              @update:model-value="onPaddingPatch"
-            />
-
-            <!-- 🔴 2026-10-06 UI 降噪：原来开关下方常驻两行长文本，占掉一整块版面。
-                 按需求收拢成 Label 旁的 Hover 气泡 —— 信息没丢，但不占常态空间。
-                 ⚠️ 用 el-tooltip 而不是 title：原生 title 有延迟、样式不可控。 -->
-            <div class="flat-row">
-              <span class="flat-row__lab">
-                <el-tooltip
-                  content="关闭后移动端不渲染该组件；画布中保留并标「已隐藏」，便于继续编辑。"
-                  placement="top"
-                >
-                  <span class="flat-row__lab-tip">
-                    组件可见
-                    <i class="flat-row__lab-q">?</i>
-                  </span>
-                </el-tooltip>
-              </span>
-              <el-switch
-                :model-value="currentStyle.visible !== false"
-                @change="(v: boolean) => updateStyle('visible', v)"
-              />
-            </div>
-          </StyleFoldGroup>
-
-          <StyleFoldGroup
-            v-model:open="appearanceOpen"
-            title="卡片与列表"
-            :summary="appearanceSummary"
-          >
-            <!--
-              卡片间距只对列表型组件有意义（grid 布局里由列间距承担）。
-              🔴 命名统一为「卡片间距 (Item Gap)」，与上面的「组件边距 (Margin)」区分开 ——
-              原来看板叫「外边距 / 卡片间距」，两个都像间距，运营分不清作用对象。
-            -->
             <CompactSliderRow
-              v-if="isListComponent"
-              label="卡片间距"
-              hint="相邻卡片之间的空隙，决定列表的疏密节奏。"
-              :model-value="Number(currentProps.item_gap ?? 8)"
+              v-if="caps.itemGap"
+              label="列表项间距"
+              hint="相邻条目之间的空隙，决定列表的疏密节奏。"
+              :model-value="Number(currentProps.item_gap ?? itemGapFallback)"
               :min="0"
               :max="48"
               :step="1"
               @update:model-value="(v: number) => handlePropsUpdate({ item_gap: v })"
             />
+          </StyleFoldGroup>
 
-            <!--
-              圆角只保留组件专属面板（stylePanelMap）里的那一处。
-              原先「外观」里还有一个 border_radius，与卡片圆角重复 ——
-              同一属性在两处可改，运营改了一处另一处不动，就会以为「配了没生效」。
-              🔴 判据：卡片类组件的圆角归 cardStyle.radius 管（画布与真机都读它），
-              这里不再重复提供 border_radius。非卡片组件若确实需要外框圆角，
-              由 stylePanelMap 里对应组件的专属面板显式提供。
-            -->
+          <!-- ============ 2. 外观 ============
+               背景与阴影都只对部分组件开放（见 styleCapability），
+               两者都没有时整组不显示 —— 不给「空分组」留位置。 -->
+          <StyleFoldGroup
+            v-if="capAppearance.length"
+            v-model:open="appearanceOpen"
+            title="外观"
+            :summary="appearanceSummary"
+          >
+            <div v-if="caps.componentBg" class="flat-row">
+              <span class="flat-row__lab">
+                组件背景
+                <el-tooltip content="组件底板的背景色，铺满整个组件宽度；留空即透明，透出下方内容。" placement="top" :show-after="200">
+                  <span class="csb__q" role="button" tabindex="0">?</span>
+                </el-tooltip>
+              </span>
+              <ColorInputRow
+                :model-value="currentStyle.background_color || ''"
+                aria-label="组件背景"
+                @update:model-value="(v: string | null) => updateStyle('background_color', v || undefined)"
+              />
+            </div>
 
-            <template v-if="supportsShadow">
+            <template v-if="caps.shadow">
               <div class="flat-row flat-row--wrap">
                 <span class="flat-row__lab">
-                  阴影预设
-                  <el-tooltip content="卡片类组件的投影预设。「自定义」会展开 X/Y/模糊/扩散与颜色四项。" placement="top" :show-after="200">
+                  卡片阴影
+                  <el-tooltip content="预设直接套用；选「自定义」才展开 X/Y/模糊/扩散与颜色四项。" placement="top" :show-after="200">
                     <span class="csb__q" role="button" tabindex="0">?</span>
                   </el-tooltip>
                 </span>
@@ -402,90 +396,107 @@
                     type="button"
                     class="shadow-preset"
                     :class="{ 'is-active': activeShadowPreset === 'custom' }"
+                    :aria-pressed="activeShadowPreset === 'custom'"
                     @click="toggleCustomShadow"
                   >自定义</button>
                 </div>
               </div>
 
               <!--
-                自定义阴影：手风琴展开。
-                🔴 用 v-show + max-height 而非 v-if —— 保留内部 4 个数字框与取色器实例，
-                反复展开收起不会闪一下重建，也保住已输入未提交的值。
+                🔴 渐进展开（2026-10-06 需求 4）：只有选中「自定义」才显示详细参数；
+                   选预设 / 无阴影时收起。
+                   ⚠️ 收起**只改 UI 状态，绝不清空已写入的 shadow_* 值** ——
+                   用户试配了一版自定义、切到预设看看、再切回自定义，
+                   期望是回到刚才那版参数，而不是被抹成 0。
+                   所以 applyShadowPreset 写预设值是「显式覆盖」，
+                   而本区块的收起不触发任何写入。
               -->
               <div class="fold-collapse" :class="{ 'is-closed': !customShadowOpen }">
                 <div class="fold-collapse__inner">
-              <div class="flat-row flat-row--wrap">
-                <span class="flat-row__lab">
-                  自定义阴影
-                  <el-tooltip content="偏移 / 模糊 / 扩散单位 px，颜色支持 Alpha 透明度；改完后上方预设的高亮会自动跟随。" placement="top" :show-after="200">
-                    <span class="csb__q" role="button" tabindex="0">?</span>
-                  </el-tooltip>
-                </span>
-                <div class="shadow-custom-grid">
-                  <div class="shadow-custom-item"><span>X</span>
-                    <el-input-number
-                      :model-value="Number(currentStyle.shadow_x ?? 0)"
-                      :min="-40" :max="40" size="small" controls-position="right"
-                      @change="(v: number | undefined) => updateStyle('shadow_x', v ?? 0)"
-                    />
+                  <div class="flat-row flat-row--wrap">
+                    <span class="flat-row__lab">
+                      阴影参数
+                      <el-tooltip content="偏移 / 模糊 / 扩散单位 px，颜色支持 Alpha 透明度。" placement="top" :show-after="200">
+                        <span class="csb__q" role="button" tabindex="0">?</span>
+                      </el-tooltip>
+                    </span>
+                    <div class="shadow-custom-grid">
+                      <div class="shadow-custom-item"><span>X</span>
+                        <el-input-number
+                          :model-value="numOrNull(currentStyle.shadow_x)"
+                          :min="-40" :max="40" size="small" controls-position="right"
+                          :placeholder="unset"
+                          @change="(v: number | undefined) => updateStyle('shadow_x', v ?? undefined)"
+                        />
+                      </div>
+                      <div class="shadow-custom-item"><span>Y</span>
+                        <el-input-number
+                          :model-value="numOrNull(currentStyle.shadow_y)"
+                          :min="-40" :max="40" size="small" controls-position="right"
+                          :placeholder="unset"
+                          @change="(v: number | undefined) => updateStyle('shadow_y', v ?? undefined)"
+                        />
+                      </div>
+                      <div class="shadow-custom-item"><span>模糊</span>
+                        <el-input-number
+                          :model-value="numOrNull(currentStyle.shadow_blur)"
+                          :min="0" :max="80" size="small" controls-position="right"
+                          :placeholder="unset"
+                          @change="(v: number | undefined) => updateStyle('shadow_blur', v ?? undefined)"
+                        />
+                      </div>
+                      <div class="shadow-custom-item"><span>扩散</span>
+                        <el-input-number
+                          :model-value="numOrNull(currentStyle.shadow_spread)"
+                          :min="-20" :max="40" size="small" controls-position="right"
+                          :placeholder="unset"
+                          @change="(v: number | undefined) => updateStyle('shadow_spread', v ?? undefined)"
+                        />
+                      </div>
+                      <div class="shadow-custom-item shadow-custom-item--color">
+                        <span>颜色</span>
+                        <el-color-picker
+                          :model-value="currentStyle.shadow_color || undefined"
+                          show-alpha
+                          @change="(v: string | null) => updateStyle('shadow_color', v || undefined)"
+                        />
+                      </div>
+                    </div>
+                    <p class="shadow-hint">{{ shadowHint }}</p>
                   </div>
-                  <div class="shadow-custom-item"><span>Y</span>
-                    <el-input-number
-                      :model-value="Number(currentStyle.shadow_y ?? 0)"
-                      :min="-40" :max="40" size="small" controls-position="right"
-                      @change="(v: number | undefined) => updateStyle('shadow_y', v ?? 0)"
-                    />
-                  </div>
-                  <div class="shadow-custom-item"><span>模糊</span>
-                    <el-input-number
-                      :model-value="Number(currentStyle.shadow_blur ?? 0)"
-                      :min="0" :max="80" size="small" controls-position="right"
-                      @change="(v: number | undefined) => updateStyle('shadow_blur', v ?? 0)"
-                    />
-                  </div>
-                  <div class="shadow-custom-item"><span>扩散</span>
-                    <el-input-number
-                      :model-value="Number(currentStyle.shadow_spread ?? 0)"
-                      :min="-20" :max="40" size="small" controls-position="right"
-                      @change="(v: number | undefined) => updateStyle('shadow_spread', v ?? 0)"
-                    />
-                  </div>
-                  <div class="shadow-custom-item shadow-custom-item--color">
-                    <span>颜色</span>
-                    <el-color-picker
-                      :model-value="currentStyle.shadow_color || 'rgba(0, 0, 0, 0)'"
-                      show-alpha
-                      @change="(v: string | null) => updateStyle('shadow_color', v || 'rgba(0, 0, 0, 0)')"
-                    />
-                    <el-button
-                      v-if="hasCustomShadow"
-                      text
-                      size="small"
-                      @click="applyShadowPreset('none')"
-                    >清除</el-button>
-                  </div>
-                </div>
-              </div>
                 </div>
               </div>
             </template>
+          </StyleFoldGroup>
 
-            <!-- 文字颜色 -->
+          <!-- ============ 3. 文字 ============
+               组件自带分级字号（title/subtitle）的类型不在名单内 ——
+               通用文字项对它们无效，展示即制造「配了没反应」。 -->
+          <StyleFoldGroup
+            v-if="capText.length"
+            v-model:open="textOpen"
+            title="文字"
+            :summary="textSummary"
+          >
             <div class="flat-row">
-              <span class="flat-row__lab">文字颜色</span>
+              <span class="flat-row__lab">
+                正文颜色
+                <el-tooltip content="组件内正文与说明文字的颜色，统一作用于整块内容。" placement="top" :show-after="200">
+                  <span class="csb__q" role="button" tabindex="0">?</span>
+                </el-tooltip>
+              </span>
               <ColorInputRow
                 :model-value="currentStyle.text_color || ''"
                 :default-value="defaultTextColor"
-                aria-label="文字颜色"
+                aria-label="正文颜色"
                 @update:model-value="(v: string | null) => updateStyle('text_color', v || undefined)"
               />
             </div>
 
             <CompactSliderRow
-              v-if="!hasSplitTextSize"
-              label="文字大小"
+              label="正文字号"
               hint="0 表示使用组件默认字号。"
-              :model-value="currentStyle.font_size || 0"
+              :model-value="Number(currentStyle.font_size ?? 0)"
               :min="0"
               :max="48"
               :step="1"
@@ -493,20 +504,28 @@
             />
           </StyleFoldGroup>
 
-          <StyleFoldGroup v-model:open="colorOpen" title="配色" :summary="colorSummary">
+          <!-- ============ 4. 可见性（独立，不混进上面任何组） ============ -->
+          <StyleFoldGroup
+            v-if="caps.visible"
+            v-model:open="visibleOpen"
+            title="可见性"
+            :summary="currentStyle.visible === false ? '组件已隐藏' : '正常显示'"
+          >
             <div class="flat-row">
               <span class="flat-row__lab">
-                背景色
-                <el-tooltip content="组件内容区/卡片的底色；留空即透明，透出下方内容。" placement="top" :show-after="200">
-                  <span class="csb__q" role="button" tabindex="0">?</span>
+                组件可见
+                <el-tooltip content="关闭后移动端不渲染该组件；画布中保留并标「已隐藏」，便于继续编辑。" placement="top">
+                  <span class="flat-row__lab-tip"><i class="flat-row__lab-q">?</i></span>
                 </el-tooltip>
               </span>
-              <ColorInputRow
-                :model-value="currentStyle.background_color || ''"
-                aria-label="背景色"
-                @update:model-value="(v: string | null) => updateStyle('background_color', v || undefined)"
+              <el-switch
+                :model-value="currentStyle.visible !== false"
+                @change="(v: boolean) => updateStyle('visible', v ? undefined : false)"
               />
             </div>
+            <p v-if="currentStyle.visible === false" class="visible-hint">
+              该组件已隐藏，保存后小程序端不会渲染。可在上方「内容」页签恢复。
+            </p>
           </StyleFoldGroup>
           </div>
         </el-tab-pane>
@@ -540,6 +559,13 @@ import CompactSliderRow from './CompactSliderRow.vue'
 import CompactSpacingBox from './CompactSpacingBox.vue'
 import GridSegmented from './GridSegmented.vue'
 import StyleFoldGroup from './StyleFoldGroup.vue'
+import {
+  supportsItemGap,
+  supportsComponentBg,
+  supportsShadow,
+  supportsGenericText,
+  isFullWidthShell,
+} from './styleCapability'
 import NavBarSettings from './page/NavBarSettings.vue'
 import BackgroundSettings from './page/BackgroundSettings.vue'
 import ShareSettings from './page/ShareSettings.vue'
@@ -754,10 +780,37 @@ const HIDE_DS_BINDING_TYPES = new Set<string>([
   ComponentType.ArticleList,
 ])
 
-// 切换选中组件时收起，避免上一个组件的展开状态带到下一个组件造成误解
+/**
+ * 切换选中组件时重置**所有面板级 UI 状态**（2026-10-06 需求 5）。
+ *
+ * 🔴 为什么必须重置：这些 ref 都是「组件无关」的面板状态，
+ *    不重置就会把上一个组件的编辑上下文带到下一个组件。实测过的两个坑：
+ *      ① 阴影详情区还摊着 → 切到新组件时，里面显示的是**新组件自己的空值**，
+ *         看起来像「这个组件有没保存完的阴影」。
+ *      ② 外边距/内边距的「四向联动」状态是上一个组件留下的，
+ *         切过去发现四向被强制联动，用户刚设的不同值被抹平。
+ *    这类问题的共同特征：**数据是对的，但界面在说谎**。
+ *
+ * ⚠️ 注意这里重置的是 UI 状态，**不碰任何数据**：
+ *    组件的 style/props 由 store 按 id 持有，天然隔离，不受面板状态影响。
+ */
 watch(() => pageStore.selectedComponentId, () => {
   activeTab.value = section === 'style' ? 'style' : 'content'
+  // 折叠态回到默认：布局展开（最常调），其余收起，避免一进来就是一屏框套框
+  layoutOpen.value = true
+  appearanceOpen.value = false
+  textOpen.value = false
+  visibleOpen.value = false
+  // 阴影详情区收起：新组件不该继承上一个组件的「正在编辑自定义参数」状态
+  customShadowOpen.value = false
+  // 间距联动态回到「四向统一」——上一个组件若设了分别设置，
+  // 切过来若还保持分别设置，会让新组件的默认 0 呈现为「四向各自不同」
+  marginLinked.value = true
+  paddingLinked.value = true
+  // 画布侧高亮也一并清掉（否则高亮会挂在刚被换掉的选中态上）
+  pageStore.setSpacingFocus(null)
 })
+
 
 const dataStatus = computed(() => {
   const component = pageStore.selectedComponent
@@ -767,7 +820,7 @@ const dataStatus = computed(() => {
       title: '读取已上架商品',
       description: '改分类后画布会跟着变，不必先点预览',
       tone: 'success',
-      routeName: 'CommerceProduct',
+      routeName: 'CommerceOpsProducts',
     }
   }
   if (component.type === ComponentType.ArticleList) {
@@ -850,6 +903,7 @@ const propsPanelMap: Record<string, any> = {
   [ComponentType.PromoBanner]: defineAsyncComponent(() => import('./props/PromoBannerProps.vue')),
   [ComponentType.Coupon]: defineAsyncComponent(() => import('./props/CouponProps.vue')),
   [ComponentType.Video]: defineAsyncComponent(() => import('./props/VideoProps.vue')),
+  [ComponentType.WeChatChannel]: defineAsyncComponent(() => import('./props/WeChatChannelProps.vue')),
   [ComponentType.Audio]: defineAsyncComponent(() => import('./props/AudioProps.vue')),
   [ComponentType.BrandIntro]: defineAsyncComponent(() => import('./props/BrandIntroProps.vue')),
   [ComponentType.ImageText]: defineAsyncComponent(() => import('./props/ImageTextProps.vue')),
@@ -917,6 +971,12 @@ for (const meta of WARM_KIT_METAS) {
  * 内容页签的专属项走 propsPanelMap，两者分开登记，避免把样式塞进内容页签。
  */
 const stylePanelMap: Record<string, any> = {
+  // 悬浮按钮（2026-10-12）：形态 / 尺寸 / 配色 / 阴影 + 停靠 / 边距 / 拖动 / 收边。
+  // 🔴 此前**没有登记** FloatButton → 上述字段全挤在「内容」页签，
+  //    一级「样式」页签对悬浮按钮完全空白 —— 这就是"外观、位置、动作全堆在内容面板"的根因。
+  [ComponentType.FloatButton]: defineAsyncComponent(() => import('./props/FloatButtonStyleProps.vue')),
+  // 视频号：卡片圆角属纯视觉规则（外边距走通用项），收在样式页签。
+  [ComponentType.WeChatChannel]: defineAsyncComponent(() => import('./props/WeChatChannelStyleProps.vue')),
   [ComponentType.PlanetFeed]: defineAsyncComponent(() => import('./props/PlanetFeedStyleProps.vue')),
   // 🔴 笔记瀑布流（2026-10-06 补注册）：此前**没注册**，走的是通用样式面板，
   // 于是「两层导航底色 / 首层分割线 / 分类标题胶囊」全无处可调 ——
@@ -944,6 +1004,21 @@ const stylePanelMap: Record<string, any> = {
   // 商品列表：布局模式（含列数联动约束）/ 度量参数 / 字号 / 价格色 / 卡片风格。
   // 需求明确要求把这些从「内容」Tab 迁到这里。
   [ComponentType.ProductList]: defineAsyncComponent(() => import('./props/ProductListStyleProps.vue')),
+  // 文章流（2026-10-07）：分类导航（形态 + 独立配色）/ 标题与辅助信息 / 封面与卡片。
+  // 🔴 此前文章流只登记在 propsPanelMap，把「内容/样式」做成同一个 .vue 内的两个内嵌
+  //    el-tab-pane → 一级样式页签看不到任何专属样式，且分类导航的 18 个外观维度
+  //    全部硬编码在渲染器里。现按项目范式抽成独立面板走 stylePanelMap。
+  // 📌 导航形态 tab_style 已从内容页**迁出**到本面板的「分类导航」组（移动不是复制）。
+  [ComponentType.ArticleFeed]: defineAsyncComponent(() => import('./props/ArticleFeedStyleProps.vue')),
+  // 轮播图（2026-10-06）：布局与尺寸 / 图片填充 / 圆角投影 / 指示器 / 文案遮罩。
+  // 🔴 这 22 项样式原先**内嵌在 BannerProps.vue 的二级 tab** 里，
+  //    而本页签只渲染 stylePanelMap[type] + 通用分组 →
+  //    轮播图没登记，运营在一级「样式」页签里只能看到外边距和正文色/字号，
+  //    专属样式一项都看不到（必须切回「内容」页签找内嵌标签）。
+  //    现抽成独立面板走 stylePanelMap 契约（:props + @update）。
+  // 📌 轮播图样式走 props.* 通道（渲染器零读 style.*），所以**不要**把它
+  //    登记进 styleCapability.ts 的 SHADOW_TYPES / COMPONENT_BG_TYPES —— 那是 style.* 通道专用。
+  [ComponentType.Banner]: defineAsyncComponent(() => import('./props/BannerStyleProps.vue')),
 }
 
 const currentStyle = computed(() => {
@@ -960,48 +1035,96 @@ const allowsNegativeMargin = computed(() => {
   return type === ComponentType.Nav || type === ComponentType.ProductList
 })
 
-const hideMarginEditor = computed(() => {
-  return pageStore.selectedComponent?.type === ComponentType.BrandHeader
+/**
+ * 组件专属面板的 key：**组件类型 + 组件 id**。
+ *
+ * 🔴 需求 5「同类型的两个组件也必须拥有独立配置」的关键实现。
+ *    只用 `:is="stylePanelMap[type]"` 时，Vue 会**复用同一个组件实例**：
+ *    从组件 A 切到同类型的组件 B 时实例不重建 —— B 继承 A 的内部 ref 状态
+ *    （展开的折叠组、选中的分段、未提交的输入草稿），
+ *    表现就是「切过去先看到 A 的配置，改一下写进了 B」。
+ *    加上 id 后 key 变化 → 实例重建 → 内部状态干净。
+ * ⚠️ key 必须含 id：只用 type 的话同类型切换仍会复用实例。
+ */
+const panelKey = computed(() => {
+  const c = pageStore.selectedComponent
+  return c ? `${c.type}::${c.id}` : 'none'
 })
 
-const isListComponent = computed(() => {
-  const type = pageStore.selectedComponent?.type
-  return type === ComponentType.ProductList
-    || type === ComponentType.ArticleList
-    || type === ComponentType.ArticleFeed
-    || type === ComponentType.NoteFeed
-    || type === ComponentType.MomentsFeed
-    || type === ComponentType.HotNews
-    || type === ComponentType.FlashSale
-    || type === ComponentType.ActivityList
-    || type === ComponentType.MaterialList
-    || type === ComponentType.QaList
+/* ---------------- 样式分组能力（2026-10-06 重构） ----------------
+   单一真相源 = styleCapability.ts（按渲染器实测消费情况登记）。
+   🔴 原来这里是 isListComponent / hasSplitTextSize 两个硬编码类型数组，
+      与渲染器实际消费不符 → 面板出现「可编辑但不生效」的空转控件。
+      现全部改为查能力表；本文件不再维护任何组件类型名单。 */
+
+/** 当前选中组件的类型（能力查询的统一入口） */
+const selectedType = computed(() => pageStore.selectedComponent?.type)
+
+const caps = computed(() => ({
+  margin: !isFullWidthShell(selectedType.value),
+  itemGap: supportsItemGap(selectedType.value),
+  componentBg: supportsComponentBg(selectedType.value),
+  shadow: supportsShadow(selectedType.value),
+  text: supportsGenericText(selectedType.value),
+  visible: !!selectedType.value,
+}))
+
+/** 各分组是否至少有一项可用 —— 决定该组要不要渲染（空分组不占位置） */
+const capLayout = computed(() => (caps.value.margin || caps.value.itemGap ? ['margin'] : []))
+const capAppearance = computed(() =>
+  caps.value.componentBg || caps.value.shadow ? ['appearance'] : [],
+)
+const capText = computed(() => (caps.value.text ? ['text'] : []))
+
+/** 列表项间距的缺省值：按组件类型取，缺省 8（与历史数据兼容） */
+const itemGapFallback = computed(() => (selectedType.value === ComponentType.BrandHeader ? 10 : 8))
+
+/**
+ * 区分「未设置」与「显式设为 0」。
+ * 🔴 之前一律 `Number(x ?? 0)`：未设置与设成 0 显示完全一样，
+ *    运营无法判断「是没配」还是「配了 0」，改一个 0 还会被当成没配而回退默认。
+ * 现在未设置返回 null（输入框显示占位符「未设置」），显式 0 返回 0。
+ */
+function numOrNull(v: unknown): number | undefined {
+  if (v === undefined || v === null || v === '') return undefined
+  const n = Number(v)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** 未设置时输入框的占位文案 */
+const unset = '未设置'
+
+/** 阴影参数区的说明：明确「预设已覆盖手填值」这件事 */
+const shadowHint = computed(() => {
+  const preset = activeShadowPreset.value
+  if (preset === 'warm') return '当前使用「暖调微光」预设，手填值已被覆盖。'
+  if (preset === 'standard') return '当前使用「标准弥散」预设，手填值已被覆盖。'
+  if (preset === 'none') return '当前无阴影。可选「自定义」并填写参数。'
+  return '当前为自定义参数。留空表示不限制该项。'
 })
 
-const hasSplitTextSize = computed(() => {
-  const type = pageStore.selectedComponent?.type
-  return [
-    ComponentType.SectionTitle,
-    ComponentType.ArticleList,
-    ComponentType.ArticleFeed,
-    ComponentType.HotNews,
-    ComponentType.ProductList,
-    ComponentType.ActivityList,
-    ComponentType.ActivityEntry,
-    ComponentType.BrandIntro,
-    ComponentType.ImageText,
-    ComponentType.AppointmentService,
-    ComponentType.ContactInfo,
-    ComponentType.FlashSale,
-    ComponentType.RichText,
-    ComponentType.ContentPaywall,
-    ComponentType.Certificate,
-    ComponentType.MemberCard,
-    ComponentType.Countdown,
-    ComponentType.FormEntry,
-    ComponentType.AIEntry,
-    ComponentType.Coupon,
-  ].includes(type as ComponentType)
+const layoutSummary = computed(() => {
+  const parts: string[] = []
+  if (caps.value.margin) parts.push(spacingBrief('margin'))
+  if (caps.value.itemGap) parts.push(`列表项间距 ${Number(currentProps.value.item_gap ?? itemGapFallback.value)}`)
+  return parts.join(' · ')
+})
+
+const appearanceSummary = computed(() => {
+  const parts: string[] = []
+  if (caps.value.componentBg) {
+    parts.push(currentStyle.value.background_color ? '已设背景' : '背景透明')
+  }
+  if (caps.value.shadow) parts.push(SHADOW_PRESET_LABELS[activeShadowPreset.value])
+  return parts.join(' · ')
+})
+
+const textSummary = computed(() => {
+  const parts: string[] = []
+  const fs = numOrNull(currentStyle.value.font_size)
+  if (fs !== undefined && fs > 0) parts.push(`字号 ${fs}`)
+  if (currentStyle.value.text_color) parts.push('已设颜色')
+  return parts.join(' · ')
 })
 
 function handlePropsUpdate(partial: Record<string, any>) {
@@ -1014,73 +1137,110 @@ function updateStyle(key: string, value: any) {
   pageStore.updateComponentStyle(pageStore.selectedComponent.id, { [key]: value })
 }
 
-/* ---------------- 样式 Tab 降噪（2026-10-06） ---------------- */
-
-/**
- * 三个折叠分组的展开态。
- * 容器与可见性默认展开（首次进来最常调的是边距），
- * 「卡片与列表」「配色」默认收起，避免一进来就是一屏框套框。
- */
-const spacingOpen = ref(true)
+/* ---------------- 样式 Tab 分组展开态（2026-10-06） ----------------
+   布局与间距默认展开（首次进来最常调的是外边距），
+   外观 / 文字 / 可见性默认收起，避免一进来就是一屏框套框。
+   ⚠️ 切换组件时会被 watch 重置（见文件末尾），避免把上一个组件的展开态带过来。 */
+const layoutOpen = ref(true)
 const appearanceOpen = ref(false)
-const colorOpen = ref(false)
+const textOpen = ref(false)
+const visibleOpen = ref(false)
 
 /**
  * 折叠态摘要：全部收起时也能一眼扫完全部配置，不用逐组展开。
  * 格式统一为「标签 值」用 · 连接，与面板其它地方的摘要风格一致。
  */
-const spacingSummary = computed(() => {
-  if (hideMarginEditor.value) return '品牌顶栏铺满'
-  const s = currentStyle.value
-  const m = [s.margin_top, s.margin_bottom, s.margin_left, s.margin_right]
-  const p = [s.padding_top, s.padding_bottom, s.padding_left, s.padding_right]
-  const parts: string[] = []
-  parts.push(m.some((v) => Number(v)) ? `边距 ${m.map((v) => Number(v) || 0).join('/')}` : '边距 0')
-  parts.push(p.some((v) => Number(v)) ? `内边距 ${p.map((v) => Number(v) || 0).join('/')}` : '内边距 0')
-  if (currentStyle.value.visible === false) parts.push('已隐藏')
-  return parts.join(' · ')
-})
+/**
+ * 间距摘要：四向一致时只显示一个数，不一致时显示四个。
+ * 🔴 四向一致时只显示一个数 —— 之前用 `m.some(Number(v))` 判断「是否全 0」，
+ * 导致「上8 下8 左0 右0」这种半为零的情况也走单值分支，摘要与展开后的实际值对不上。
+ */
+function spacingBrief(prefix: 'margin' | 'padding') {
+  const box = spacingView(prefix)
+  const vals = [box.top, box.right, box.bottom, box.left]
+  const same = vals.every((v) => v === vals[0])
+  if (same) return `${prefix === 'margin' ? '外边距' : '内边距'} ${vals[0]}`
+  const sign = {
+    top: box.top,
+    right: box.right,
+    bottom: box.bottom,
+    left: box.left,
+  }
+  return `${prefix === 'margin' ? '外边距' : '内边距'} 上${sign.top} · 右${sign.right} · 下${sign.bottom} · 左${sign.left}`
+}
 
-const appearanceSummary = computed(() => {
-  const parts: string[] = []
-  if (isListComponent.value) parts.push(`卡片间距 ${Number(currentProps.value.item_gap ?? 8)}`)
-  if (supportsShadow.value) parts.push('阴影')
-  const fs = Number(currentStyle.value.font_size) || 0
-  if (fs > 0) parts.push(`文字 ${fs}px`)
-  if (currentStyle.value.text_color) parts.push('文字色')
-  return parts.join(' · ')
-})
 
-const colorSummary = computed(() =>
-  currentStyle.value.background_color ? '已设背景色' : '透明',
-)
-
-/** 文字色的恢复默认目标：与组件自身默认一致时不该显示「恢复默认」 */
+/**
+ * 文字色的「恢复默认」目标。
+ * 空串 = 与组件自身默认一致，此时不该显示「恢复默认」按钮
+ * （渲染器里 `if (s.text_color)` 才下发变量，没设就是走组件自己的默认色）。
+ */
 const defaultTextColor = computed(() => '')
 
 /**
  * 四联间距框的 patch 入口。
- * ⚠️ 一次只带要改的那几个键 —— `updateComponentStyle` 是浅合并，
- * 整包回写会把没显示在界面上的字段（如负 margin 的容差）覆盖掉。
+ *
+ * 🔴🔴 2026-10-06 修「四向永远显示 0」的真实 Bug
+ * 原来直接把整个 `currentStyle` 传给 CompactSpacingBox 当 modelValue，
+ * 而组件内部按 `top / right / bottom / left` 取值 —— 但 store 里存的是
+ * `margin_top / margin_right / ...`（扁平键，前缀在键名里）。
+ * 于是每次都读到 `undefined`，被组件的 `num()` 兜底成 0：
+ * **面板四向恒显 0，且改任一值会把另外三向真的抹成同一个数**。
+ *
+ * 修法（不动数据结构，纯映射层）：
+ *   读：style → { top, right, bottom, left }
+ *   写：{ top, ... } → style（**只带改动的那几个键**）
+ *
+ * ⚠️ 写必须只带改动的键：`updateComponentStyle` 是浅合并且把
+ * `undefined` 当「删键」处理，整包回写会把没显示在界面上的字段覆盖/删掉。
  */
-function onMarginPatch(patch: Record<string, number>) {
+const marginBox = computed(() => spacingView('margin'))
+const paddingBox = computed(() => spacingView('padding'))
+
+/** 把 style 里的 margin_* / padding_* 摊平成组件要的 { top, right, bottom, left } */
+function spacingView(prefix: 'margin' | 'padding') {
+  const s = currentStyle.value as Record<string, unknown>
+  return {
+    top: Number(s[`${prefix}_top`] ?? 0) || 0,
+    right: Number(s[`${prefix}_right`] ?? 0) || 0,
+    bottom: Number(s[`${prefix}_bottom`] ?? 0) || 0,
+    left: Number(s[`${prefix}_left`] ?? 0) || 0,
+  }
+}
+
+/**
+ * 把 { top?, right?, bottom?, left? } 的**局部** patch 落到 style 的扁平键上。
+ * ⚠️ 必须逐键判断 `!== undefined`：`updateComponentStyle` 见到 undefined 会
+ * `delete next[key]`，若整包回写就会把用户没碰过的三向当成「清空」删掉。
+ */
+function applySpacingPatch(prefix: 'margin' | 'padding', patch: Record<string, number | undefined>) {
   if (!pageStore.selectedComponent) return
-  pageStore.updateComponentStyle(pageStore.selectedComponent.id, {
-    margin_top: patch.top,
-    margin_right: patch.right,
-    margin_bottom: patch.bottom,
-    margin_left: patch.left,
+  const next: Record<string, number> = {}
+  const SIDES = ['top', 'right', 'bottom', 'left'] as const
+  SIDES.forEach((side) => {
+    const v = patch[side]
+    if (v === undefined) return
+    next[`${prefix}_${side}`] = Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0
   })
+  if (!Object.keys(next).length) return
+  pageStore.updateComponentStyle(pageStore.selectedComponent.id, next)
+}
+
+function onMarginPatch(patch: Record<string, number>) {
+  applySpacingPatch('margin', patch)
 }
 
 function onPaddingPatch(patch: Record<string, number>) {
-  if (!pageStore.selectedComponent) return
-  pageStore.updateComponentStyle(pageStore.selectedComponent.id, {
-    padding_top: patch.top,
-    padding_right: patch.right,
-    padding_bottom: patch.bottom,
-    padding_left: patch.left,
-  })
+  applySpacingPatch('padding', patch)
+}
+
+/**
+ * 聚焦某个方向的间距输入框 → 通知画布高亮对应那一侧的间距。
+ * 🔴 纯编辑辅助：只改画布上的 overlay class，不动 DSL、不动渲染器排版，
+ * 真机与预览输出完全不受影响。
+ */
+function onSpacingSideFocus(kind: 'margin' | 'padding', side: 'top' | 'right' | 'bottom' | 'left' | null) {
+  pageStore.setSpacingFocus(side ? { kind, side } : null)
 }
 
 /**
@@ -1209,11 +1369,35 @@ const SHADOW_PRESETS = {
   none: { shadow_x: 0, shadow_y: 0, shadow_blur: 0, shadow_spread: 0, shadow_color: 'rgba(0, 0, 0, 0)' },
 } as const
 
-const supportsShadow = computed(() => isListComponent.value)
+/**
+ * ⚠️ 这里原来有一行 `const supportsShadow = computed(() => isListComponent.value)`，
+ *    与本文件从 styleCapability 导入的 supportsShadow **同名冲突**，
+ *    且语义也不同（旧的是「列表型组件」，新的是「有卡片层、阴影可见」）。
+ *    已删除 —— 统一走能力表。
+ */
 
-/** 自定义阴影手风琴的展开态（2026-10-06 二次增强：预设区新增「自定义」档） */
+/** 预设档位的中文标签（摘要与提示复用，避免两处各写一份改一处漏一处） */
+const SHADOW_PRESET_LABELS: Record<string, string> = {
+  none: '无阴影',
+  warm: '暖调微光',
+  standard: '标准弥散',
+  custom: '自定义',
+}
+
+/**
+ * 阴影手风琴的展开态。
+ * 🔴 它**不是**数据的一部分，而是「当前是否在编辑自定义参数」的 UI 状态。
+ *    所以切组件时必须重置（见文件末尾的 watch）——
+ *    否则 A 组件展开着自定义，切到 B 组件时 B 的详情区也摊开，
+ *    而里面显示的是 B 自己的 shadow 值（多半全空）→ 误导成「B 有未保存的阴影」。
+ */
 const customShadowOpen = ref(false)
 
+/**
+ * 当前是否算「有自定义阴影」。
+ * 🔴 判据只看**值本身**，与手风琴开合无关：
+ *    用户展开后一个数都没改，值仍是预设 → 应继续显示预设高亮，而不是跳到「自定义」。
+ */
 const hasCustomShadow = computed(() => {
   const s = currentStyle.value
   return Boolean(
@@ -1223,7 +1407,7 @@ const hasCustomShadow = computed(() => {
   )
 })
 
-const activeShadowPreset = computed<'warm' | 'standard' | 'none' | 'custom' | null>(() => {
+const activeShadowPreset = computed<'warm' | 'standard' | 'none' | 'custom'>(() => {
   const s = currentStyle.value
   if (!hasCustomShadow.value) return 'none'
   for (const key of ['warm', 'standard'] as const) {
@@ -1233,23 +1417,36 @@ const activeShadowPreset = computed<'warm' | 'standard' | 'none' | 'custom' | nu
     ) && s.shadow_color === p.shadow_color
     if (match) return key
   }
-  // 有影子但不匹配任何预设 = 自定义（与手风琴展开态无关，
-  // 用户可能展开后没改值 —— 那仍算自定义，因为值确实来自手风琴之外）
   return 'custom'
 })
 
+/**
+ * 选预设：写入预设值 + 收起详情区。
+ * 🔴 写入预设值是**显式覆盖**（用户主动点的，要的就是这个效果）；
+ *    与之相对，单纯「收起详情区」绝不能清值 —— 需求明确要求
+ *    「隐藏控件不能清除已有自定义值」。
+ */
 function applyShadowPreset(key: 'warm' | 'standard' | 'none') {
   if (!pageStore.selectedComponent) return
-  // 选预设时收起自定义手风琴 —— 预设已经把四值全写好了，
-  // 还摊着 4 个输入框只会让人以为「预设没生效」
   customShadowOpen.value = false
   pageStore.updateComponentStyle(pageStore.selectedComponent.id, { ...SHADOW_PRESETS[key] })
 }
 
-/** 点「自定义」：展开手风琴，并给一组可见的初值（全是 0 等于没有影子） */
+/**
+ * 点「自定义」：展开详情区。
+ * ⚠️ 展开时**不再强写一组初值**。
+ * 改造前这里会写 shadow_y:2/blur:12 等 —— 于是「看一眼参数长什么样」
+ * 这个纯浏览动作会**真的改数据**（把用户原有的自定义值覆盖掉）。
+ * 现在只在「当前确实没有任何阴影值」时给一组可见初值，
+ * 已有值一律原样保留。
+ */
 function toggleCustomShadow() {
-  customShadowOpen.value = !customShadowOpen.value
-  if (!customShadowOpen.value) return
+  if (customShadowOpen.value) {
+    // 再点一次 = 收起。🔴 只改 UI，不动数据。
+    customShadowOpen.value = false
+    return
+  }
+  customShadowOpen.value = true
   if (hasCustomShadow.value) return
   if (!pageStore.selectedComponent) return
   pageStore.updateComponentStyle(pageStore.selectedComponent.id, {
@@ -1654,11 +1851,22 @@ async function onCopyPath() {
    * 高度交给 flex 链传递，这里只负责「不滚」。 */
   flex: 1 1 auto;
   min-height: 0;
-  /* 🔴 底部安全区（2026-10-06 需求「全局悬浮层防遮挡」）：
-     右下角常驻 AI 助手 Dock（收起态约 34×180）会盖住面板最后几行 ——
-     表现是「最后一个字段点不到 / 看不见」。96px 让内容能滚过悬浮层下方
-   （2026-10-06 由 88px 调大：AI 助手与浮动保存条实测占位更高）。*/
-  padding: 0 16px 96px;
+  /*
+   * 🔴 2026-10-11 删掉底部 96px「安全区」。
+   *
+   * 它 2026-10-06 是为「右下角悬浮层防遮挡」加的，当时的 AI 助手 Dock 停在
+   * `position: fixed; bottom: 64px`（画布右下角），确实会压住面板最后几行。
+   * 但那次改动之后 Dock 已经改成**右侧竖排、垂直居中**（`.ai-dock { top: 50% }`），
+   * 且面板展开时加 `.is-narrow` 把 Dock 推到 `right: 380px`（= 面板左缘）
+   * —— 两者水平方向完全不重叠（实测 Dock right=1060、面板 left=1060）。
+   * 于是这 96px 变成**纯死留白**：面板底部一条 96px 白带，
+   * 加上滚动层里另一处同值的 `padding-bottom`，底部最多空出近 190px。
+   *
+   * 现在：根容器不再吃掉高度（横向 16px 保留），呼吸感交给滚动层的 16px。
+   * ⚠️ 若将来又有东西固定在面板底部，加 padding 请**只给滚动层加一处**，
+   *    不要根容器与滚动层各加一份 —— 那正是这次的 bug 成因。
+   */
+  padding: 0 16px 0;
   overflow: hidden;
   background: #fff;
 }
@@ -1682,55 +1890,34 @@ async function onCopyPath() {
   overflow: hidden;
 }
 
-/* Tab 头（内容/样式/页面）固定不缩 */
+/* Tab 头（内容/样式/页面）固定不缩 —— 2026-10-06 补 position:relative，
+   配合下面的 z-index 确保它在滚动内容之上，配置区独立滚动时标签栏纹丝不动。 */
 .props-panel > :deep(.props-tabs .el-tabs__header) {
   flex: none;
+  position: relative;
+  z-index: 2;
   margin-bottom: 0;
+  background: #fff;
 }
 
+/* 🔴 唯一滚动点（2026-10-06 收敛横向溢出）
+   `overflow-x: hidden` 之前写在下面那条规则里，但同一个选择器被拆成
+   了两处声明，容易在后续维护时漏掉其中一半 —— 现在合并成一处。 */
 .props-panel > :deep(.props-tabs .el-tabs__content) {
   flex: 1 1 auto;
   min-height: 0;
-  /* 底部安全区要给在真正滚动这一层，给根容器会被 overflow:hidden 裁掉 */
-  padding-bottom: 96px;
+  /* 底部呼吸区：只需让最后一个控件不贴着面板底边。
+     🔴 2026-10-11 由 96px 收到 16px —— 96px 是给「固定在面板底部的悬浮层」留的，
+        而 AI 助手 Dock 早已改为垂直居中 + 面板展开时让位到左缘，不再遮挡底部；
+        留着它就是在滚动区末尾凭空多出一屏六分之一的空白。 */
+  padding-bottom: 16px;
   overflow-y: auto;
   overflow-x: hidden;
-  /* Firefox 用标准属性（Chrome/Edge 走下面的 ::-webkit-* 伪元素，两套互不冲突）*/
-  scrollbar-width: thin;
-  scrollbar-color: rgba(120, 113, 108, 0.3) transparent;
-}
-
-/* ---------------- 细滚动条（2026-10-06） ----------------
-   需求：「这条滑动条很丑，可以不出现吗」
-   🔴 判据：**不能真的 `display:none`** ——
-   隐藏后用户完全看不出「下面还有内容」，属性面板里折叠分组很长，
-   运营会以为面板到底了，配置漏掉都不知道。
-   正确做法：**收窄到 6px + 默认半透明淡出，hover 才显形**——
-   既不打扰（默认几乎看不见），又保留「还有内容可滚」的视觉线索。
-   ⚠️ 只对**真正滚动的那一层**加（.el-tabs__content），
-   窄滚动条必须配 `overflow-y:auto` 才有效果（overflow:hidden 时无效）。 */
-.props-panel > :deep(.props-tabs .el-tabs__content)::-webkit-scrollbar {
-  width: 6px;
-}
-
-.props-panel > :deep(.props-tabs .el-tabs__content)::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* 常态 22%透明 —— 看得见有一条，但几乎不抢眼 */
-.props-panel > :deep(.props-tabs .el-tabs__content)::-webkit-scrollbar-thumb {
-  background: rgba(120, 113, 108, 0.22);
-  border-radius: 3px;
-  transition: background-color 0.2s;
-}
-
-.props-panel > :deep(.props-tabs .el-tabs__content):hover::-webkit-scrollbar-thumb {
-  background: rgba(120, 113, 108, 0.42);
-}
-
-/* 拖动时加深：正在操作滚动条时才需要强对比 */
-.props-panel > :deep(.props-tabs .el-tabs__content)::-webkit-scrollbar-thumb:active {
-  background: rgba(120, 113, 108, 0.62);
+  /* 🔴 轻量滚动条（4px 可见滑块 + 12px 命中区）搬到了全局
+     `styles/editor-scrollbars.scss`。原因：写在 scoped 的 :deep() 里
+     **不会进入运行时 CSSOM**（选择器匹配得上 DOM，但规则不生效），
+     面板会退回浏览器默认 6px 粗滚动条 —— 详见该文件头注释。
+     ⚠️ overflow 必须留在本层：它决定「这一层才是滚动点」，属布局而非视觉。 */
 }
 
 .panel-header {
@@ -2296,6 +2483,26 @@ async function onCopyPath() {
   grid-template-columns: 1fr 1fr;
   gap: 6px 10px;
   width: 100%;
+}
+
+/* 阴影区说明：明确「选预设会覆盖手填值」这件事，
+   否则运营切回预设再切回自定义时找不到刚才的参数，误以为面板在丢数据。 */
+.shadow-hint {
+  margin: 2px 0 0;
+  color: var(--text-muted, #a1897a);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* 可见性组的说明：把「去哪里恢复」说清楚，避免以为组件丢了 */
+.visible-hint {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  color: var(--text-secondary, #6b5b4e);
+  font-size: 11px;
+  line-height: 1.5;
+  background: var(--wb-soft, #fbf8f4);
+  border-radius: 5px;
 }
 .shadow-custom-item {
   display: flex;

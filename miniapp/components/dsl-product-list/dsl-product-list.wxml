@@ -41,7 +41,7 @@
             wx:if="{{item._cover}}"
             class="dsl-product-list__thumb-img"
             src="{{item._cover}}"
-            mode="aspectFill"
+            mode="{{imageMode}}"
             lazy-load="{{!item._eager}}"
           />
           <view wx:else class="dsl-product-list__thumb-ph" style="{{item._artStyle}}">
@@ -81,12 +81,12 @@
         bindtap="onTapProduct"
         style="{{itemCardStyle}}"
       >
-        <view class="dsl-product-list__item-media" style="{{itemImageStyle}}">
+        <view class="dsl-product-list__item-media {{isAutoAspect ? 'is-auto-aspect' : ''}}" style="{{itemImageStyle}}">
           <image
             wx:if="{{item._cover}}"
             class="dsl-product-list__item-image"
             src="{{item._cover}}"
-            mode="aspectFill"
+            mode="{{imageMode}}"
             lazy-load="{{!item._eager}}"
           />
           <view wx:else class="dsl-product-list__item-placeholder">

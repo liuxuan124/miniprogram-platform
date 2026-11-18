@@ -9,6 +9,7 @@ const {
   resolveCardSurface,
   resolveCtaText,
   resolveColumnCount,
+  resolveImageAspectCss,
   resolveProductBadge,
   resolveOriginalPrice,
 } = require('../../utils/product-list-props')
@@ -17,6 +18,21 @@ function calcPageSize(config) {
   const raw = Number(config && config.page_size)
   if (Number.isFinite(raw) && raw >= 5) return Math.min(raw, 30)
   return 10
+}
+
+/**
+ * 手动选品 id（保住顺序）。
+ *
+ * 🔴 面板双写 `manual_ids` + `product_ids`，但**历史页面**可能只有 `manual_ids`
+ *    （或只有更老的 `product_ids`）。这里统一按「新的优先、旧的兜底」取，
+ *    三处调用（是否手动 / 拼数据源 / 排序回填）共用一份，避免各写一份再次漂移。
+ */
+function resolveConfigIds(config) {
+  const src = config || {}
+  const list = (Array.isArray(src.manual_ids) && src.manual_ids.length)
+    ? src.manual_ids
+    : (Array.isArray(src.product_ids) ? src.product_ids : [])
+  return list.map((id) => String(id)).filter(Boolean)
 }
 
 Component({
@@ -107,7 +123,9 @@ Component({
 
     _onInputsChanged() {
       const config = this.data.config || {}
-      const mode = config.display_mode === 'stream' ? 'stream' : 'fixed'
+      // 🔴 分页策略双字段兼容：新页面面板写 page_strategy，历史页面可能是 display_mode。
+      //    只读一个 → 运营切了「流式加载」真机却按固定条数截断（反之亦然）。
+      const mode = (config.display_mode === 'stream' || config.page_strategy === 'stream') ? 'stream' : 'fixed'
       if (this._lastDisplayMode !== mode) {
         this._streamBootstrapped = false
         this._lastDisplayMode = mode
@@ -124,9 +142,7 @@ Component({
     },
 
     _isManualPick(config) {
-      const ids = Array.isArray(config.product_ids)
-        ? config.product_ids.map((id) => String(id)).filter(Boolean)
-        : []
+      const ids = resolveConfigIds(config)
       return config.source_mode === 'manual' || ids.length > 0
     },
 
@@ -137,9 +153,7 @@ Component({
     _buildDataSource(config) {
       const ds = this.data.dataSource
       if (ds && ds.type) return ds
-      const ids = Array.isArray(config.product_ids)
-        ? config.product_ids.map((id) => String(id)).filter(Boolean)
-        : []
+      const ids = resolveConfigIds(config)
       const base = { type: 'product', params: { status: 'on_sale' }, query: { status: 'on_sale' } }
       if (ids.length) {
         const idStr = ids.join(',')
@@ -154,9 +168,7 @@ Component({
         { id: 'preview-1', name: '示例商品 A', price: '199.00', sales: 128 },
         { id: 'preview-2', name: '示例商品 B', price: '299.00', sales: 86 },
       ]
-      const ids = Array.isArray(config.product_ids)
-        ? config.product_ids.map((id) => String(id)).filter(Boolean)
-        : []
+      const ids = resolveConfigIds(config)
       const savedItems = Array.isArray(config.items) ? config.items : []
       let source = Array.isArray(runtimeData) && runtimeData.length ? runtimeData : []
       const mergeItem = (saved, fresh) => {
@@ -294,7 +306,20 @@ Component({
         surface.border ? ('border:' + surface.border + ';') : '',
         surface.boxShadow ? ('box-shadow:' + surface.boxShadow + ';') : '',
       ].join('')
-      const itemImageStyle = 'border-radius:' + (cfg.imageBorderRadius * 2) + 'rpx;'
+      /*
+       * 2026-10-29（lx：商品封面展示不全）：原来端上 .dsl-product-list__item-media 写死
+       * `aspect-ratio: 16/9` + image mode="aspectFill"（= cover 裁切），1:1 主图上下被切。
+       * 现在由 props 下发：--pl-img-aspect 供 wxss 消费；auto 时不限制比例（图片按原图撑开）。
+       */
+      const aspectCss = resolveImageAspectCss(cfg.imageAspectRatio)
+      const itemImageStyle = [
+        'border-radius:' + (cfg.imageBorderRadius * 2) + 'rpx;',
+        '--pl-img-aspect:' + (aspectCss || 'auto') + ';',
+      ].join('')
+      // 图片填充模式：contain → aspectFit（完整显示），cover → aspectFill（裁切铺满）
+      const imageMode = cfg.imageFit === 'contain' ? 'aspectFit' : 'aspectFill'
+      const isAutoAspect = cfg.imageAspectRatio === 'auto'
+
 
       // gap：rpx 化（px × 2）
       const gapRpx = cfg.itemGap * 2
@@ -345,6 +370,8 @@ Component({
         columnCount,
         itemCardStyle,
         itemImageStyle,
+        imageMode,
+        isAutoAspect,
         gridGapStyle,
         showRating,
         // 空态兜底（2026-10-06）：与后台 normalizeEmptyBehavior 同规则

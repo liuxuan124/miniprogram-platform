@@ -28,6 +28,21 @@ public class MiniSiteVO {
     @Schema(description = "主题配置对象")
     private Object theme;
 
+    /**
+     * 完整品牌配置（来自 miniappBrandConfig，live+draft 合并后的生效值）。
+     *
+     * 🔴 2026-10-06 新增。
+     *   原来 VO **只有 name / slogan 两个平铺字段**（由 fillBrand 从 brand 里取），
+     *   Logo、品牌眉题、分享标题等**从未返回给前端**。
+     *   后果：发布前检查读 `site.brand.logoUrl` 永远是 undefined →
+     *   即使搭建工作台已经配好 Logo，检查仍报「未上传品牌 Logo」
+     *   「品牌眉题为空」—— 一个**假告警**，而且会一直误导运营去重复配置。
+     *
+     * 返回完整 map 后，前端检查与工作台表单读的是**同一份数据**，
+     * 天然不会出现"配了却提示没配"。
+     */
+    private Map<String, Object> brand;
+
     @Schema(description = "底部导航（编辑态默认合并 draft）")
     private List<Map<String, Object>> tabBar = new ArrayList<>();
 

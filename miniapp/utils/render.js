@@ -14,6 +14,36 @@ const { resolveTabRouteForBoundCustomPath } = require('./tab-bar-route')
 // ========== 工具函数 ==========
 
 /**
+ * 支持通用「卡片阴影」(`style.shadow_*`) 的组件类型。
+ *
+ * 🔴 必须与后台 `admin/src/components/page-builder/styleCapability.ts` 的
+ *    `SHADOW_TYPES` **逐项一致**（同一份能力清单的两端镜像，与 theme-core.js 同一类对锁）。
+ *
+ * 为什么要门禁（2026-10-11 实测的「幽灵阴影」）：
+ *   后台的「外观 → 卡片阴影」只对这份清单里的组件渲染控件；但渲染器此前
+ *   **无条件**消费 `style.shadow_*`，于是清单外组件（如笔记流）一旦在历史数据里
+ *   残留了阴影值，就变成「后台看不见控件、两端却照常显示阴影」——运营找不到地方关掉。
+ *   现在两端同口径：清单外组件一律不合成 box-shadow。
+ */
+const SHADOW_TYPES = [
+  'appointment_service',
+  'countdown',
+  'ai_entry',
+  'form_entry',
+  'join_group',
+  'activity_entry',
+  'activity_list',
+  'contact_info',
+  'brand_intro',
+  'notice_bar',
+  'product_list',
+  'article_list',
+  'article_feed',
+  'category_nav',
+]
+const SHADOW_TYPE_SET = new Set(SHADOW_TYPES)
+
+/**
  * 判断字符串是否为图片 URL（必须有图片扩展名）
  * 避免将页面路径（如 /pages/xxx）误当成图片
  */
@@ -162,8 +192,20 @@ function validateDSL(dsl) {
  * @param {Object} style 样式对象
  * @returns {string} 内联样式字符串
  */
-function parseStyle(style) {
+/**
+ * 通用组件样式 → 行内样式串。
+ *
+ * @param {object} style  组件的 `component.style`
+ * @param {{type?: string}} [options] 组件类型。仅用于**阴影门禁**：
+ *   `shadow_*` 只对 styleCapability.SHADOW_TYPES 里的组件生效，
+ *   与后台 `supportsShadow()` 同一口径（否则会出现「后台看不到控件、
+ *   真机却照常渲染阴影」的幽灵阴影 —— 2026-10-11 实测）
+ */
+function parseStyle(style, options) {
   if (!style || typeof style !== 'object') return ''
+
+  const type = options && options.type ? String(options.type) : ''
+  const shadowAllowed = !type || SHADOW_TYPE_SET.has(type)
 
   const parts = []
   // 外壳：外边距 / 背景 / 内边距 / 圆角 / 阴影 / 边框均可作用；visible 单独控制显隐
@@ -207,7 +249,9 @@ function parseStyle(style) {
   })
 
   // 合成暖调环境阴影（rpx = px * 2，与其它尺寸字段同一换算口径）
-  if (hasShadow) {
+  // ⚠️ shadowAllowed=false（组件不在 SHADOW_TYPES）时**不合成** ——
+  //    与后台一致，避免「后台无控件、真机有阴影」的幽灵阴影
+  if (hasShadow && shadowAllowed) {
     const num = (v) => {
       const n = Number(v)
       return Number.isFinite(n) ? n : 0
@@ -275,7 +319,9 @@ function processComponent(component) {
   if (normalizedType !== component.type) {
     component = { ...component, type: normalizedType }
   }
-  let styleString = parseStyle(component.style || {})
+  // 🔴 必须传 type：parseStyle 的门禁是 `!type || SHADOW_TYPES.has(type)`，
+  //    漏传 type 会让 `!type` 恒真 → 清单外组件的历史残留 shadow_* 照样合成（= 门禁形同虚设）
+  let styleString = parseStyle(component.style || {}, { type: component.type })
   const rawStyle = component.style || {}
   const stackTypes = ['nav', 'product_list', 'hot_news', 'brand_header']
   const belowTypes = ['image', 'banner']
@@ -302,7 +348,7 @@ function processComponent(component) {
     delete innerStyle.margin_bottom
     delete innerStyle.margin_left
     delete innerStyle.margin_right
-    styleString = parseStyle(innerStyle)
+    styleString = parseStyle(innerStyle, { type: component.type })
   }
   if (isStack && component.type !== 'brand_header') {
     // brand_header 自带 fixed 顶栏，不能注入 position:relative，否则会顶掉 fixed 并叠出空白
@@ -444,10 +490,14 @@ async function loadComponentData(component, forceRefresh = false) {
     // 商品列表/秒杀区手动选品：把 props.product_ids 写入 dataSource，便于接口侧/客户端过滤
     let dataSource = component.dataSource
     const props = component.props || {}
-    const isProductStream = component.type === 'product_list' && props.display_mode === 'stream'
+    const isProductStream = component.type === 'product_list'
+      && (props.display_mode === 'stream' || props.page_strategy === 'stream')
     const supportsProductIds = component.type === 'product_list' || component.type === 'flash_sale'
     if (supportsProductIds) {
-      const ids = Array.isArray(props.product_ids) ? props.product_ids : []
+      // 手动选品 id：面板双写 product_ids / manual_ids，历史页面可能只有其一
+      const ids = (Array.isArray(props.product_ids) && props.product_ids.length)
+        ? props.product_ids
+        : (Array.isArray(props.manual_ids) ? props.manual_ids : [])
       const extraParams = isProductStream ? { display_mode: 'stream' } : {}
       if (ids.length) {
         const idStr = ids.map((id) => String(id)).join(',')
@@ -471,15 +521,21 @@ async function loadComponentData(component, forceRefresh = false) {
     const priceFilter = component.type === 'product_list'
       ? resolvePriceFilterConfig(props)
       : { mode: 'all' }
-    const MAX_ITEMS = component.type === 'hot_news'
-      ? Math.max(limit, 12)
-      : (component.type === 'article_feed' || component.type === 'note_feed'
-        ? feedPageSize
-        : (component.type === 'product_list' && isProductStream
+    const MAX_ITEMS = component.type === 'coupon'
+      // 🔴 优惠券必须多取一些：组件支持「面额从大到小 / 即将过期优先」排序，
+      //    排序是在客户端对这批发完的券做的。原来沿用默认 10 条 →
+      //    券库超过 10 张时，真机只能在前 10 条里挑最大的，
+      //    而画布（后台接口取 50 条）能看见第 11~50 名 → 「画布有券、真机没有」。
+      ? 50
+      : (component.type === 'hot_news'
+        ? Math.max(limit, 12)
+        : (component.type === 'article_feed' || component.type === 'note_feed'
           ? feedPageSize
-          : (component.type === 'product_list' && priceFilter.mode !== 'all'
-            ? Math.min(Math.max(limit * 5, 30), 50)
-            : Math.max(limit, 10))))
+          : (component.type === 'product_list' && isProductStream
+            ? feedPageSize
+            : (component.type === 'product_list' && priceFilter.mode !== 'all'
+              ? Math.min(Math.max(limit * 5, 30), 50)
+              : Math.max(limit, 10)))))
     // 数据源层不能再写死“首页 6 条”：商城等页面应尊重当前组件的显式数量。
     // 仍传入上限，避免接口结果未经约束直接进入 setData。
     const data = await DatasourceService.fetchData(dataSource, forceRefresh, MAX_ITEMS)
@@ -535,7 +591,9 @@ async function loadComponentData(component, forceRefresh = false) {
 
     // 接口失败/空列表时，手动选品回退到 DSL 内保存的 items
     if (supportsProductIds) {
-      const ids = Array.isArray(props.product_ids) ? props.product_ids.map((id) => String(id)) : []
+      const ids = (Array.isArray(props.product_ids) && props.product_ids.length)
+        ? props.product_ids.map((id) => String(id))
+        : (Array.isArray(props.manual_ids) ? props.manual_ids.map((id) => String(id)) : [])
       const sliceCap = isProductStream && ids.length
         ? Math.max(ids.length, Array.isArray(props.items) ? props.items.length : 0, feedPageSize)
         : Math.max(Number(props.limit || MAX_ITEMS), 1)
@@ -985,8 +1043,8 @@ function updateComponent(components, id, newProps) {
         props: { ...comp.props, ...newProps },
         style: updatedStyle,
         styleString: comp.type === 'nav' || comp.type === 'product_list'
-          ? appendNavStackStyle(parseStyle(updatedStyle))
-          : parseStyle(updatedStyle),
+          ? appendNavStackStyle(parseStyle(updatedStyle, { type: comp.type }))
+          : parseStyle(updatedStyle, { type: comp.type }),
       }
     }
     return comp

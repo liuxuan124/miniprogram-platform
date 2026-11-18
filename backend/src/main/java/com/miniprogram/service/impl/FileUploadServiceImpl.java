@@ -16,7 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -149,6 +153,7 @@ public class FileUploadServiceImpl implements FileUploadService {
             throw new BusinessException(ErrorCode.FILE_UPLOAD_FAILED);
         }
         UploadResultVO result = buildUploadResult(originalFileName, relativePath, file.getSize(), file.getContentType());
+        attachThumbnail(result, relativePath, ext);
         registerAsset(result, subDir, ext);
         return result;
     }
@@ -165,8 +170,65 @@ public class FileUploadServiceImpl implements FileUploadService {
             throw new BusinessException(ErrorCode.FILE_UPLOAD_FAILED);
         }
         UploadResultVO result = buildUploadResult(originalFileName, relativePath, data.length, "application/octet-stream");
+        attachThumbnail(result, relativePath, ext);
         registerAsset(result, subDir, ext);
         return result;
+    }
+
+    /** 缩略图最大宽度（列表卡片 ~180 CSS px，2x 屏也够清晰） */
+    private static final int THUMB_MAX_WIDTH = 480;
+    /** 原图小于该体积就不值得生成缩略图 */
+    private static final long THUMB_SKIP_BELOW_BYTES = 150 * 1024;
+    /** JDK ImageIO 能稳定解码的图片扩展（gif 只取首帧，动图缩略会丢帧，跳过） */
+    private static final Set<String> THUMB_EXT = Set.of("jpg", "jpeg", "png", "bmp", "webp");
+
+    /**
+     * 落盘成功后生成同名 .thumb.jpg（480px 宽 JPEG）。
+     *
+     * 2026-10-28：生产带宽约 3Mbps，图片池一次拉 5~9 张 1.5MB 原图 → 刷新要十几秒。
+     * 列表/卡片场景改用缩略图，点开看原图。
+     * 任何失败只记 warn、thumbUrl 留空 —— 绝不阻断上传主流程。
+     */
+    private void attachThumbnail(UploadResultVO result, String relativePath, String ext) {
+        try {
+            if (result == null || !StringUtils.hasText(relativePath)) return;
+            String e = StringUtils.hasText(ext) ? ext.toLowerCase(Locale.ROOT) : "";
+            if (!THUMB_EXT.contains(e)) return;
+            if (result.getFileSize() != null && result.getFileSize() < THUMB_SKIP_BELOW_BYTES) return;
+
+            Path source = Paths.get(uploadDir, relativePath);
+            BufferedImage img = ImageIO.read(source.toFile());
+            if (img == null) return; // ImageIO 不支持该编码（如部分 webp）
+
+            int w = img.getWidth();
+            int h = img.getHeight();
+            if (w <= THUMB_MAX_WIDTH) return; // 本来就窄，缩不了多少
+            int tw = THUMB_MAX_WIDTH;
+            int th = Math.max(1, (int) Math.round((double) h * tw / w));
+
+            // ARGB 中转：PNG 透明底铺白，避免转 JPEG 后透明区变黑
+            BufferedImage scaled = new BufferedImage(tw, th, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = scaled.createGraphics();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g.drawImage(img, 0, 0, tw, th, java.awt.Color.WHITE, null);
+            } finally {
+                g.dispose();
+            }
+
+            Path thumb = Paths.get(uploadDir, relativePath + ".thumb.jpg");
+            if (!ImageIO.write(scaled, "jpg", thumb.toFile())) {
+                log.warn("缩略图编码器不可用，跳过: {}", relativePath);
+                return;
+            }
+            // URL 与源图同前缀：baseUrl + /uploads/ + path + .thumb.jpg
+            result.setThumbUrl(baseUrl + "/uploads/" + relativePath + ".thumb.jpg");
+            log.info("缩略图生成: {} ({}x{} → {}x{})", thumb.getFileName(), w, h, tw, th);
+        } catch (Exception ex) {
+            // 缩略图是附加能力，失败不影响上传结果
+            log.warn("生成缩略图失败（不影响上传）: {} — {}", relativePath, ex.getMessage());
+        }
     }
 
     /**
@@ -198,7 +260,10 @@ public class FileUploadServiceImpl implements FileUploadService {
             asset.setName(deriveAssetName(result.getOriginalFileName(), result.getFileName()));
             asset.setType(type);
             asset.setUrl(result.getUrl());
-            asset.setThumbUrl("image".equals(type) ? result.getUrl() : null);
+            // 有真实缩略图用缩略图，否则退回原图（旧行为）
+            asset.setThumbUrl("image".equals(type)
+                    ? (StringUtils.hasText(result.getThumbUrl()) ? result.getThumbUrl() : result.getUrl())
+                    : null);
             asset.setSize(result.getFileSize() != null ? result.getFileSize() : 0L);
             asset.setCreatedAt(LocalDateTime.now());
             assetMapper.insert(asset);

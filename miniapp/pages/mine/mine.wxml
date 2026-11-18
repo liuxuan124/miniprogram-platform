@@ -28,10 +28,67 @@
   style="{{mineThemeStyle}}{{minePageBg ? 'background-color:' + minePageBg : ''}}"
 >
   <scroll-view class="mn-scroll" scroll-y enhanced show-scrollbar="{{false}}">
-    <!-- 用户头部：modules.userHeader 关掉时整块不渲染，不留空白。
-         未登录态这里是唯一的登录入口，隐藏前请确认其它模块仍能唤起登录。 -->
+    <!--
+      🔴 2026-10-11 顶部避让：`pages/mine/mine` 是 navigationStyle:"custom"，
+         微信右上角胶囊**浮在页面之上**，不占系统导航栏。
+         改前只留了 `statusBarHeight` → 第一行内容正好落在胶囊带里被压住。
+         现在用 utils/nav-layout.js 实测的 `statusBar + navBar`（totalHeight），
+         与 dsl-tab-page 同一口径（capsulePadPx）。
+    -->
+    <view class="mn-top" style="padding-top: {{navTopPadPx}}px">
     <block wx:if="{{modules.userHeader}}">
-      <view class="mn-hero" style="padding-top: {{statusBarHeight + 10}}px;">
+      <!--
+        🔴 2026-10-07 需求六：按模板渲染**真实结构差异**（不是换颜色）。
+        🔴 2026-10-11 改版：三套模板都不再铺「大面积深橙色头图」，
+           统一为**紧凑头像区**（坐在页面底色上）。差异改由「有无卡片 / 数据条落点」体现：
+        · simple  → 紧凑单行（头像小一号、无卡片）
+        · creator → 横向头卡（卡片底 + 描述条），数据条内嵌
+        · classic → 紧凑头像区 + 底部独立数据条
+      -->
+      <!-- ① 简洁个人中心：紧凑单行 -->
+      <view wx:if="{{mineTemplate === 'simple'}}" class="mn-hero mn-hero--simple">
+        <view class="mn-hero__rw mn-hero__rw--row">
+          <view class="mn-hero__av" wx:if="{{mineToggles.showAvatar}}">
+            <image class="warm-ph mn-hero__av-img mn-hero__av-img--sm" src="{{displayAvatarUrl}}" mode="aspectFill" binderror="onAvatarError" />
+          </view>
+          <view class="mn-hero__meta mn-hero__meta--row" bindtap="onUserAreaTap">
+            <view class="mn-hero__name warm-serif" wx:if="{{isLoggedIn}}">{{displayName || '未设置昵称'}}</view>
+            <view class="mn-hero__name" wx:else>{{mineText.loginTitle}}</view>
+            <text class="mn-hero__sb" wx:if="{{isLoggedIn}}">加入 {{joinDays}} 天</text>
+            <text class="mn-hero__sb" wx:else>{{mineText.loginSubtitle}}</text>
+          </view>
+          <!-- 独立橙色登录按钮：未登录时的唯一入口（登录后让位给设置） -->
+          <text class="mn-hero__cta" wx:if="{{!isLoggedIn}}" catchtap="onUserAreaTap">{{loginCtaText}}</text>
+          <view wx:else class="mn-hero__set" catchtap="onSettingsTap" aria-role="button" aria-label="设置">{{icons.settings}}</view>
+        </view>
+      </view>
+
+      <!-- ② 创作者个人中心：横向头卡 + 数据条内嵌 -->
+      <view wx:elif="{{mineTemplate === 'creator'}}" class="mn-hero mn-hero--creator">
+        <view class="mn-hero__rw mn-hero__rw--row">
+          <view class="mn-hero__av" wx:if="{{mineToggles.showAvatar}}">
+            <image class="warm-ph mn-hero__av-img" src="{{displayAvatarUrl}}" mode="aspectFill" binderror="onAvatarError" />
+          </view>
+          <view class="mn-hero__meta mn-hero__meta--row" bindtap="onUserAreaTap">
+            <view class="mn-hero__name warm-serif" wx:if="{{isLoggedIn}}">{{displayName || '创作者昵称'}}</view>
+            <view class="mn-hero__name" wx:else>{{mineText.loginTitle}}</view>
+            <text class="mn-hero__sb" wx:if="{{isLoggedIn}}" bindtap="onUserAreaTap">查看我的主页 →</text>
+            <text class="mn-hero__sb" wx:else>{{mineText.loginSubtitle}}</text>
+          </view>
+          <text class="mn-hero__cta" wx:if="{{!isLoggedIn}}" catchtap="onUserAreaTap">{{loginCtaText}}</text>
+          <view wx:else class="mn-hero__set" catchtap="onSettingsTap" aria-role="button" aria-label="设置">{{icons.settings}}</view>
+        </view>
+        <!-- 数据条只在已登录时出现（未登录时收起，不留空统计） -->
+        <view class="mn-st mn-st--inline" wx:if="{{modules.stats && isLoggedIn}}">
+          <view wx:for="{{stats}}" wx:key="label">
+            <text class="mn-st__b">{{item.value}}</text>
+            <text class="mn-st__s">{{item.label}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- ③ 经典个人中心：紧凑头像区 + 底部独立数据条 -->
+      <view wx:else class="mn-hero">
         <view class="mn-hero__rw">
           <view class="mn-hero__main" bindtap="onUserAreaTap">
             <view class="mn-hero__av" wx:if="{{mineToggles.showAvatar}}">
@@ -55,17 +112,24 @@
               <text class="mn-hero__sb" wx:else>{{mineText.loginSubtitle}}</text>
             </view>
           </view>
+          <text class="mn-hero__cta" wx:if="{{!isLoggedIn}}" catchtap="onUserAreaTap">{{loginCtaText}}</text>
           <view
+            wx:else
             class="mn-hero__set"
             catchtap="onSettingsTap"
             hover-class="mn-hero__set--pressed"
             hover-stay-time="80"
             aria-role="button"
             aria-label="设置"
-          >⚙︎</view>
+          >{{icons.settings}}</view>
         </view>
-        <!-- 收藏/笔记/关注/暖豆 统计 -->
-        <view class="mn-st" wx:if="{{modules.stats}}">
+        <!--
+          收藏/笔记/关注/暖豆 统计。
+          🔴 2026-10-11：**未登录时不渲染**。改前虽然值是「—」，但四个空统计块
+             仍占一整条卡片，首屏像「坏了」。收起后未登录态只剩头像区 + 登录按钮。
+          🔴 simple / creator 已把数据条放进头部（结构差异），这里只给 classic 渲染。
+        -->
+        <view class="mn-st" wx:if="{{modules.stats && isLoggedIn && mineTemplate === 'classic'}}">
           <view wx:for="{{stats}}" wx:key="label" bindtap="{{item.label === '收藏' ? 'onGoFavorites' : ''}}">
             <text class="mn-st__b">{{item.value}}</text>
             <text class="mn-st__s">{{item.label}}</text>
@@ -73,9 +137,10 @@
         </view>
       </view>
     </block>
+    </view>
 
     <view class="mn-vip" wx:if="{{modules.memberCard && mineToggles.showMemberCard}}" catchtap="onMemberCardTap">
-      <text class="mn-vip__ic">🎫</text>
+      <text class="mn-vip__ic">{{icons.memberCard}}</text>
       <view class="mn-vip__tx">
         <text class="mn-vip__h">{{vipTitle || '暖阁年度会员'}}</text>
         <text class="mn-vip__p">{{vipDesc}}</text>
@@ -84,18 +149,14 @@
     </view>
 
     <view class="mn-quick" wx:if="{{modules.quickAccess}}">
-      <view class="mn-quick__it" bindtap="onGoFavorites">
-        <text class="mn-quick__ic" wx:if="{{mineToggles.showMenuIcons}}">⭐️</text>我的收藏
-      </view>
-      <view class="mn-quick__it" bindtap="onGoHistory">
-        <text class="mn-quick__ic" wx:if="{{mineToggles.showMenuIcons}}">🕘</text>浏览历史
-      </view>
-      <view class="mn-quick__it" bindtap="onGoLibrary">
-        <text class="mn-quick__ic" wx:if="{{mineToggles.showMenuIcons}}">📘</text>已购内容
-      </view>
-      <view class="mn-quick__it" bindtap="onNoticeTap">
-        <text class="mn-quick__ic" wx:if="{{mineToggles.showMenuIcons}}">💬</text>消息
-        <text class="mn-quick__bdg" wx:if="{{noticeUnread}}">{{noticeUnread > 99 ? '99+' : noticeUnread}}</text>
+      <view
+        class="mn-quick__it"
+        wx:for="{{quickItems}}"
+        wx:key="key"
+        bindtap="{{item.handler}}"
+      >
+        <text class="mn-quick__ic" wx:if="{{mineToggles.showMenuIcons}}">{{item.icon}}</text>{{item.label}}
+        <text class="mn-quick__bdg" wx:if="{{item.badge && noticeUnread}}">{{noticeUnread > 99 ? '99+' : noticeUnread}}</text>
       </view>
     </view>
 
@@ -123,7 +184,7 @@
         <text class="mn-pl__a" bindtap="onGoPlanet">进入 ›</text>
       </view>
       <view class="mn-pl__it" wx:if="{{isLoggedIn && planetItem && planetItem.active}}" bindtap="onGoPlanet">
-        <view class="mn-pl__lg">🪐</view>
+        <view class="mn-pl__lg">{{icons.planet}}</view>
         <view class="mn-pl__meta">
           <text class="mn-pl__name">{{planetItem.title || planetTitle || '暖阁星球'}}</text>
           <text class="mn-pl__p">本星球会员有效</text>

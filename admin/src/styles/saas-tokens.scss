@@ -149,7 +149,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  /* 与 .saas-panel__bd 的 24px 左右对齐，避免标题与内容错开 8px */
+  padding: 16px 24px;
   border-bottom: 1px solid var(--saas-border);
   min-height: 52px;
 }
@@ -164,7 +165,15 @@
   color: var(--saas-ink-3);
   margin-top: 2px;
 }
-.saas-panel__bd { padding: 16px; }
+/*
+ * 卡片内容内距：16px → 24px（2026-10-06）
+ *
+ * 16px 在宽屏下显得局促：表单字段左右两侧留白不足，
+ * 长表格也贴边。24px 是B 端后台的舒适值。
+ * 🔴 改这里而不是各页面 —— saas-panel 是全站共用卡片，
+ *    逐页加 padding 只会造成"这个页面 24、那个页面 16"的不一致。
+ */
+.saas-panel__bd { padding: 24px; }
 
 /* ── 按钮 ──────────────────────────────────────────────────────────────── */
 .saas-btn {
@@ -635,4 +644,39 @@
   .saas-dot--pulse { animation: none !important; }
   .saas-btn,
   .saas-table tbody tr { transition: none; }
+}
+
+/* ── 轻量 Toast ──────────────────────────────────────────────────────────
+   配合 `utils/lightToast.ts`。默认 ElMessage 的内边距/字号偏大，
+   落在工作台预览区会盖住右侧手机预览 —— 这里收紧到「小图标 + 一行字」。 */
+.el-message.wb-toast-mini {
+  min-width: 0;
+  max-width: 320px;
+  padding: 8px 12px;
+  border-radius: var(--saas-r-sm);
+  font-size: var(--saas-fs-cap);
+  box-shadow: var(--saas-shadow-sm);
+}
+.el-message.wb-toast-mini .el-message__content {
+  font-size: var(--saas-fs-cap);
+  line-height: 1.4;
+}
+.el-message.wb-toast-mini .el-message__icon { margin-right: 6px; }
+
+/* ── 空态组件尺寸约束（2026-10-31 修复）──────────────────────────────
+   实测 el-empty 内置 SVG 未限尺寸，在通知中心 / 全局资源位等页面
+   插画溢出容器被裁剪。这里全局收紧图片区尺寸，一次性覆盖全部使用点。 */
+.el-empty {
+  padding: 24px 0;
+}
+.el-empty__image {
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+}
+.el-empty__image img,
+.el-empty__image svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }

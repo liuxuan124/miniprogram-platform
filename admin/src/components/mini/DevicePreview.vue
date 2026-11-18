@@ -44,8 +44,14 @@
       />
     </div>
 
+    <!--
+      🔴 2026-10-12：这个按钮原来是 `width:100%`，在 320px 卡片里横跨整张卡、
+      视觉上像一条横幅；工作台改由下方的紧凑操作行承担（`showQr=false`）。
+      其它 5 个使用点（overview/brand/navigation/preview-check/appearance）
+      不带这个 prop，行为逐像素不变。
+    -->
     <button
-      v-if="!frameOnly"
+      v-if="!frameOnly && showQr"
       type="button"
       class="btn sm device-preview__qr"
       @click="$emit('scan')"
@@ -73,6 +79,12 @@ const props = withDefaults(
     initialMode?: 'draft' | 'live'
     /** 草稿与线上一致（无待同步改动）时传 false 隐藏切换器，避免误导 */
     showModeSwitch?: boolean
+    /**
+     * 是否渲染底部「扫码在手机上看」大按钮（默认渲染）。
+     * 🔴 2026-10-12：工作台为了把它换成紧凑操作行而传 false；
+     *    其它调用点不传 → 保持原样。
+     */
+    showQr?: boolean
   }>(),
   {
     hint: '',
@@ -80,6 +92,7 @@ const props = withDefaults(
     frameOnly: false,
     initialMode: 'draft',
     showModeSwitch: true,
+    showQr: true,
   },
 )
 
@@ -103,9 +116,18 @@ const activeIframeKey = computed(() =>
   `${props.iframeKey}-${previewMode.value}`,
 )
 
-defineEmits<{
+const emit = defineEmits<{
   scan: []
+  /**
+   * 当前展示的是草稿还是线上。
+   * 🔴 2026-10-12 新增：切换器状态原本只在组件内部，父组件拿不到 ——
+   *    于是「复制预览链接 / 生成二维码」只能猜一个口径，
+   *    会出现「看着线上、复制出来却是草稿链接」。现在向外同步。
+   */
+  modeChange: ['draft' | 'live']
 }>()
+
+watch(previewMode, (m) => emit('modeChange', m), { immediate: true })
 </script>
 
 <style scoped lang="scss">

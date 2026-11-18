@@ -1104,8 +1104,19 @@ function syncSavedDraftVersion(saved: any) {
  * 本函数不碰 store。状态清理由 onBeforeUnmount 依据「是否真有未保存修改」决定。
  */
 async function handleBack() {
+  // 🔴 2026-10-06 修「返回列表丢失查询状态」。
+  // 原来固定 push('/mini/pages')，把列表页的搜索词、分类、筛选、滚动位置全丢了。
+  // 现在把**进来时的视图状态带回去**：列表页 goEditor 时会把这些写进 query，
+  // 这里原样带回 —— 从编辑器点返回与浏览器后退结果一致。
+  const q = router.currentRoute.value.query
+  const back: Record<string, string> = {}
+  for (const k of ['scope', 'kw', 'pub', 'src', 'grp'] as const) {
+    const v = q[k]
+    if (typeof v === 'string' && v) back[k] = v
+  }
+  const target = Object.keys(back).length ? { path: '/mini/pages', query: back } : { path: '/mini/pages' }
+
   // 交给 onBeforeRouteLeave 统一拦截与询问，避免两次弹窗
-  const target = { path: '/mini/pages' }
   if (!pageStore.hasUnpersistedChanges) {
     await router.push(target)
     return
@@ -1682,6 +1693,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/slim-scrollbar.scss' as *;
+
 .page-editor {
   position: fixed;
   top: 0;
@@ -1752,8 +1765,13 @@ onBeforeUnmount(() => {
       align-items: center;
       flex: 1;
       overflow-y: auto;
+      /* 🔴 画布列不滚横向：手机预览是固定宽度容器，横向滚动只会露出空白 */
+      overflow-x: hidden;
       padding: 0 16px 16px;
       min-width: 0;
+      /* 画布区轻量滚动条：与右侧属性面板同一套 mixin，视觉一致。
+         只改颜色不改宽度 → 显隐不引起画布左右跳动。 */
+      @include slim-scrollbar;
     }
 
     .editor-right {
@@ -1841,9 +1859,44 @@ onBeforeUnmount(() => {
     overflow: hidden;
     padding: 0;
   }
+  /* 🔴 2026-10-06 消除嵌套滚动 + 收敛横向溢出
+   *
+   * 原来这里是 `overflow: auto`（x/y 同开），它有两个问题：
+   * ① 嵌套滚动：真正的滚动点是 PropsPanel 的 `.el-tabs__content`
+   *    （那边显式写了 `overflow-y:auto`）。pane 再开一个 auto，
+   *    就成了父子两层都能滚 —— 滚轮在边界处会「打滑」，
+   *    滑到底后还能再滚一段，体验上像坏了。
+   * ② 横向溢出：只要子元素被 flex/grid 的 `min-width:auto` 撑宽，
+   *    整个面板就横向滚动，右侧内容被推到视口外看不见。
+   *
+   * 正确做法：把 pane 变成**受约束的 flex 列容器**，
+   * 让 `.props-panel` 的 `flex:1 + min-height:0` 真正生效，
+   * 滚动点唯一交给 PropsPanel 内层的 `.props-tabs .el-tabs__content`。
+   *
+   * 🔴🔴 这里踩过一个很隐蔽的坑（2026-10-06 实测才发现）：
+   * `.el-tab-pane` 默认是 `display:block`，**不是 flex 容器**。
+   * 于是 `.props-panel` 上写的 `flex: 1 1 auto` 完全失效
+   * （flex 属性只对 flex/grid 父容器的子项有意义），
+   * 面板退化成「按内容高度撑开」= 1036px，塞进 858px 的槽里。
+   * 症状极具欺骗性：
+   *   - 页面不报错、截图也「看着正常」（底部被 overflow:hidden 裁掉而已）
+   *   - 数滚动祖先得到 0 个 → 误判成「没有嵌套滚动，其实挺健康」
+   *   - 而 PropsPanel 里那套精心写的细滚动条**从来没生效过**
+   *     （因为真正在滚的是外层，内容区高度正好等于自身，永远不溢出）
+   * → 这正是需求里「滚动条突兀」的根因之一：
+   *   用户看到的是 Element 默认粗滚动条，不是我们设计的那套。
+   *
+   * ⚠️ 这里**不能**图省事写 `overflow-x: hidden` ——
+   * CSS 规范规定：当一个轴是 hidden 而另一个是 visible 时，
+   * visible 会被强制计算成 auto，等于又把纵向滚动加回外层，
+   * 嵌套滚动照旧存在（而且很隐蔽，不看 computed style 发现不了）。
+   * 横轴的兜底在上面那批 `min-width:0` + PropsPanel 的 `overflow-x:hidden`。 */
   :deep(.el-tab-pane) {
+    display: flex;
+    flex-direction: column;
+    /* min-height:0 是让子项能被压缩的前提，flex 子项默认 min-height:auto */
+    min-height: 0;
     height: 100%;
-    overflow: auto;
   }
   :deep(.el-tabs__item.is-active) {
     color: var(--el-color-primary);

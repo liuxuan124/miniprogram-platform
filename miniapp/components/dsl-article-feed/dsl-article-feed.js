@@ -164,9 +164,56 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
 
-function buildActiveTabStyle(primary) {
-  const color = primary || getPrimaryColor()
-  return `color:${color};background:${hexToRgba(color, 0.12)};font-weight:700;`
+function buildActiveTabStyle(primary, cfg) {
+  const c = cfg || {}
+  const brand = primary || getPrimaryColor()
+  /*
+   * 🔴 2026-10-07 接入可配选中态（与编辑器同一套字段语义）：
+   *   · 跟随品牌色（tab_inherit_brand 不为 false）→ 保持原行为，走主题色 + 12% 浅底
+   *   · 关闭继承 → 用面板单独指定的 tab_active_color / tab_active_bg
+   * ⚠️ 未配时**逐字沿用原值**，旧页面真机外观不变。
+   */
+  if (c.tab_inherit_brand === false) {
+    const color = (c.tab_active_color || '').trim() || brand
+    const bg = (c.tab_active_bg || '').trim()
+    return `color:${color};${bg ? `background:${bg};` : ''}font-weight:700;`
+  }
+  return `color:${brand};background:${hexToRgba(brand, 0.12)};font-weight:700;`
+}
+
+/**
+ * 导航容器与分类项样式串（2026-10-07）。
+ * 全部字段缺省时输出空串 → 继续走 wxss 里各形态的原样式 → 旧页面不变。
+ */
+function buildTabsStyle(c) {
+  const cfg = c || {}
+  const bar = []
+  const tab = []
+  // ── 导航容器 ──
+  if (cfg.tab_bg) bar.push(`background:${cfg.tab_bg};`)
+  if (cfg.tab_divider_color) bar.push(`border-bottom:1rpx solid ${cfg.tab_divider_color};`)
+  if (typeof cfg.tab_radius === 'number' && cfg.tab_radius > 0) bar.push(`border-radius:${cfg.tab_radius * 2}rpx;`)
+  const px = typeof cfg.tab_padding_x === 'number' ? cfg.tab_padding_x : null
+  if (px !== null) bar.push(`padding-left:${px * 2}rpx;`, `padding-right:${px * 2}rpx;`)
+  const mb = typeof cfg.tab_margin_bottom === 'number' ? cfg.tab_margin_bottom : null
+  if (mb !== null) bar.push(`margin-bottom:${mb * 2}rpx;`)
+  // ── 分类项 ──
+  const gap = typeof cfg.tab_gap === 'number' ? cfg.tab_gap : null
+  if (gap !== null) tab.push(`margin-right:${gap * 2}rpx;`)
+  const ipx = typeof cfg.tab_item_padding_x === 'number' ? cfg.tab_item_padding_x : null
+  if (ipx !== null) tab.push(`padding-left:${ipx * 2}rpx;`, `padding-right:${ipx * 2}rpx;`)
+  const ir = typeof cfg.tab_item_radius === 'number' ? cfg.tab_item_radius : null
+  if (ir !== null) tab.push(`border-radius:${ir * 2}rpx;`)
+  if (typeof cfg.tab_font_size === 'number' && cfg.tab_font_size !== 14) tab.push(`font-size:${cfg.tab_font_size * 2}rpx;`)
+  if (typeof cfg.tab_font_weight === 'number' && cfg.tab_font_weight !== 400) tab.push(`font-weight:${cfg.tab_font_weight};`)
+  if (cfg.tab_text_color) tab.push(`color:${cfg.tab_text_color};`)
+  return { bar: bar.join(''), tab: tab.join('') }
+}
+
+/** 导航形态 → wxss 修饰类后缀 */
+function buildTabStyleClass(cfg) {
+  const s = (cfg && cfg.tab_style) || 'pill'
+  return ['pill', 'underline', 'segmented'].indexOf(s) >= 0 ? s : 'pill'
 }
 
 Component({
@@ -205,15 +252,24 @@ Component({
     page: 0,
     footerText: '',
     showCategoryTabs: false,
+    // 导航形态与外观（2026-10-07 新增；必须在 data 里显式声明，
+    // 契约脚本用 `(\w+):` 提取字段，简写 `tabStyleClass,` 抓不到）
+    tabStyleClass: 'pill',
+    tabsBarStyle: '',
+    tabsItemStyle: '',
     categoryTabs: [],
     activeTabId: '',
+    // scroll-into-view 需要合法元素 id；「全部」的 id 是空串，
+    // 直接拼会得到 'dsl-tab-' 这种无效选择器 → 改为 'dsl-tab-all'
+    activeTabAnchorId: '',
     activeTabStyle: '',
   },
 
   lifetimes: {
     attached() {
       const primary = resolveThemePrimary()
-      this.setData({ activeTabStyle: buildActiveTabStyle(primary) })
+      // 传入 config：选中态要支持「跟随品牌色 / 单独指定」两种模式（2026-10-07）
+      this.setData({ activeTabStyle: buildActiveTabStyle(primary, this.data.config) })
     },
   },
 
@@ -257,7 +313,13 @@ Component({
           else if (list && Array.isArray(list.data)) rows = list.data
           else if (list && Array.isArray(list.records)) rows = list.records
 
-          const tabs = [{ id: '', name: '全部' }].concat(
+          // 🔴 2026-10-07 修复双端断链：
+          //   「全部」标签原来**硬编码**存在（忽略 tab_show_all），
+          //   文案也写死 '全部' → 后台配的「显示全部」与「全部名称」在真机上无效。
+          const allLabel = (c.tab_all_label || '全部').trim() || '全部'
+          const allTab = { id: '', name: allLabel }
+          const list0 = (c.tab_show_all === false) ? [] : [allTab]
+          const tabs = list0.concat(
             rows
               .filter((c) => c && (c.status === undefined || Number(c.status) === 1))
               .filter((c) => {
@@ -270,7 +332,11 @@ Component({
               }))
               .filter((t) => t.name),
           )
-          this.setData({ categoryTabs: tabs, showCategoryTabs: true })
+          // anchorId：给 scroll-view 的 scroll-into-view 用，必须是合法且非空的 id
+          const withAnchor = tabs.map((t) => Object.assign({}, t, {
+            anchorId: t.id === '' ? 'dsl-tab-all' : 'dsl-tab-' + t.id,
+          }))
+          this.setData({ categoryTabs: withAnchor, showCategoryTabs: true })
           this._loadByTab(this.data.activeTabId)
         })
         .catch(() => {
@@ -303,6 +369,9 @@ Component({
         ? ('border-radius:' + Math.max(0, radiusNum) * 2 + 'rpx;')
         : ''
       const showCategoryTabs = config.show_category_tabs === true
+      // 🔴 2026-10-07 导航形态与外观（与编辑器同一套字段）
+      const tabsStyle = buildTabsStyle(config)
+      const tabStyleClass = buildTabStyleClass(config)
       // 纯文字版式（compact）强制隐藏封面
       const hideCover = layout === 'compact'
       // 封面位置：仅横向图文版式生效；网格/大图类封面在上方，忽略该设置
@@ -316,6 +385,9 @@ Component({
       // 旧字段 show_badge 兜底（未升级后台只写了这个布尔开关）
       const legacyBadge = config.show_badges === undefined && config.show_badge !== false
       this.setData({
+        tabsBarStyle: tabsStyle.bar,
+        tabsItemStyle: tabsStyle.tab,
+        tabStyleClass,
         titleStyle: 'font-size:' + (titleSize * 2) + 'rpx;',
         metaStyle: 'font-size:' + (metaSize * 2) + 'rpx;',
         listStyle: 'gap:' + (itemGap * 2) + 'rpx;',
@@ -350,7 +422,10 @@ Component({
       const id = e.currentTarget.dataset.id
       const tabId = id == null ? '' : String(id)
       if (tabId === this.data.activeTabId) return
-      this.setData({ activeTabId: tabId })
+      this.setData({
+        activeTabId: tabId,
+        activeTabAnchorId: tabId === '' ? 'dsl-tab-all' : 'dsl-tab-' + tabId,
+      })
       this._loadByTab(tabId)
     },
 

@@ -11,6 +11,7 @@
       autoplay="{{config.autoplay !== false}}"
       interval="{{interval}}"
       circular="{{config.loop !== false}}"
+      duration="{{duration}}"
       indicator-dots="{{showNativeDots}}"
       indicator-color="{{config.indicator_inactive_color || 'rgba(255,255,255,0.45)'}}"
       indicator-active-color="{{config.indicator_active_color || '#ffffff'}}"

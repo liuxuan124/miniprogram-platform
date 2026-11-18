@@ -28,10 +28,29 @@
  */
 
 .props-panel {
-  /* 数字类输入统一窄宽，消除行长参差 */
+  /* 🔴 输入控件高度统一 32px（2026-10-06 视觉优化）。
+   * Element Plus 的 size="small" 默认只有 24px，在 380px 窄面板里
+   * 一行塞不下「标签 + 数值 + 单位 + 工具按钮」，行高参差也很显脏。
+   * 32px 与 CompactSpacingBox 的行高一致，两者并排时基线才对得上。
+   * ⚠️ 只改 min-height 不改 height：EP 的 input-number 结构是
+   * wrapper > inner，inner 的高度需要留出行高，写死 height 会让
+   * size="small" 的其它控件（如 select）文字被裁。 */
+  .el-input__wrapper,
+  .el-select__wrapper {
+    min-height: 32px;
+  }
+
   .el-input-number {
     width: 108px;
   }
+
+  /* 🔴 面板左右留白统一 16px（2026-10-06）。
+   * 原来靠 .props-panel 的 `padding: 0 16px 96px` 提供，
+   * 但二级 tab（.props-tabs）头部的 `margin: 0 -16px` 抵消方式
+   * 依赖这个值，改动其一必须同步另一个，否则头部会左右溢出。
+   * 这里显式声明一次，把「16px 是面板基准留白」这条约定写进代码。 */
+  padding-right: 16px;
+  padding-left: 16px;
 
   /* 多行文本/富文本编辑器不该被压窄，宽度交还内容 */
   .el-textarea,
@@ -48,7 +67,7 @@
     color: var(--text-secondary, #7b8798);
   }
 
-  /* 行的垂直节奏统一，避免有的行贴很紧有的很松 */
+  /* 设置项间距统一 12px（2026-10-06 由 12px 明确为基准值） */
   .el-form-item {
     margin-bottom: 12px;
   }

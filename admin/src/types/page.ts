@@ -87,6 +87,8 @@ export enum ComponentType {
   LayoutPaperSheet = 'layout_paper_sheet',
   LayoutStickyWrapper = 'layout_sticky_wrapper',
   LayoutFlexibleGrid = 'layout_flexible_grid',
+  /** 视频号内容（同主体：内嵌 channel-video / 跳转 / 主页入口三模式） */
+  WeChatChannel = 'wechat_channel',
 }
 
 /** 组件类型标签映射 */
@@ -173,6 +175,7 @@ export const ComponentTypeLabels: Record<ComponentType, string> = {
   [ComponentType.LayoutPaperSheet]: '纸感包裹器',
   [ComponentType.LayoutStickyWrapper]: '吸顶容器',
   [ComponentType.LayoutFlexibleGrid]: '弹性栅格',
+  [ComponentType.WeChatChannel]: '视频号',
 }
 
 /** 组件类型图标映射 */
@@ -259,6 +262,7 @@ export const ComponentTypeIcons: Record<ComponentType, string> = {
   [ComponentType.LayoutPaperSheet]: 'DocumentCopy',
   [ComponentType.LayoutStickyWrapper]: 'Top',
   [ComponentType.LayoutFlexibleGrid]: 'Grid',
+  [ComponentType.WeChatChannel]: 'VideoCamera',
 }
 
 /** 组件分类 */
@@ -672,6 +676,19 @@ export interface PageRecord {
   is_test?: number | boolean
   entryExpireAt?: string
   entry_expire_at?: string
+  /**
+   * 页面分组。`'ai'` = AI 流水线产出的候选页。
+   *
+   * 🔴 2026-10-07 新增：接口本来就在返回它，但类型里没有 ——
+   *    于是「导航目标下拉混入 19 个 AI 候选页」这个缺陷无法用类型安全的方式过滤，
+   *    只能靠路径前缀 `ai-` 猜（猜法脆弱且会漏）。
+   *    生产实测 40 页里有 19 页 `pageGroup === 'ai'`。
+   */
+  pageGroup?: string | null
+  /** 1 = 已归档。归档页不应作为导航目标 */
+  archived?: number | boolean
+  /** 后端算出的展示态：'live' | 'pending' | 'draft'… */
+  displayStatus?: string
 }
 
 /** 创建页面参数 */

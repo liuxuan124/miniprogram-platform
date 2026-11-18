@@ -196,9 +196,23 @@
 .dsl-product-list__item-media {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  /*
+   * 2026-10-29（lx：商品封面展示不全）：原写死 16/9，1:1 电商主图/带标题海报上下被切。
+   * 改为读运营配置（后台「样式 → 图片设置」）：--pl-img-aspect = '1 / 1' | '4 / 3' | ... | 'auto'。
+   * auto 时不限制比例，容器按图片自然高度撑开（配合 .is-auto-aspect）。
+   */
+  aspect-ratio: var(--pl-img-aspect, 1 / 1);
   overflow: hidden;
-  background: #f1f5fb;
+  background: #f8f9fa;
+}
+
+/* auto 比例：取消固定比例，图片按原图撑开 */
+.dsl-product-list__item-media.is-auto-aspect {
+  aspect-ratio: auto;
+}
+
+.dsl-product-list__item-media.is-auto-aspect .dsl-product-list__item-image {
+  height: auto;
 }
 
 .dsl-product-list__item-image {
@@ -390,7 +404,8 @@
   height: 168rpx;
   overflow: hidden;
   border-radius: 20rpx;
-  background: #eef3fb;
+  /* 2026-10-29：contain 留白时用柔合底色（与网格统一口径） */
+  background: #f8f9fa;
 }
 
 .dsl-product-list__thumb-img {

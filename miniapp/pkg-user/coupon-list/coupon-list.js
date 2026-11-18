@@ -109,7 +109,12 @@ Page({
     pageSize: 20,
   },
 
-  onLoad() {
+  onLoad(options) {
+    // 支持 ?tab=my 深链：券组件上「去使用」按钮直接落到「我的优惠券」，
+    // 否则用户领完券还得自己在两个页签之间找。
+    if (options && options.tab === 'my' && AuthUtil.requireLoginForAction('查看优惠券')) {
+      this.setData({ activeTab: 'my' })
+    }
     this._loadData(true)
   },
 
@@ -223,6 +228,15 @@ Page({
     const id = e.currentTarget.dataset.id
     const idx = e.currentTarget.dataset.index
 
+    // 已领满（后端返回 claimed）：再点一次只会拿到「已达到领取上限」的错误。
+    // 直接切到「我的优惠券」——这才是用户点这张券时想要的下一步。
+    const tapped = this.data.availableCoupons[idx]
+    if (tapped && tapped.claimed) {
+      this.setData({ activeTab: 'my', isEmpty: false })
+      this._loadMyCoupons(true)
+      return
+    }
+
     this.setData({ claimingId: id })
     couponService.claimCoupon(id)
       .then(() => {
@@ -235,8 +249,13 @@ Page({
       })
       .catch((err) => {
         const msg = (err && err.message) || '领取失败'
+        // 老后端 / 缓存旧数据没有 claimed 字段时按文案兜底标记，别让用户反复点同一张券
+        const patch = { claimingId: '' }
+        if (/上限|已领/.test(String(msg))) {
+          patch[`availableCoupons[${idx}].claimed`] = true
+        }
+        this.setData(patch)
         wx.showToast({ title: msg, icon: 'none' })
-        this.setData({ claimingId: '' })
       })
   },
 })

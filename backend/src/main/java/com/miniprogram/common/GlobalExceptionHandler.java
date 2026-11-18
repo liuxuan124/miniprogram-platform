@@ -98,6 +98,12 @@ public class GlobalExceptionHandler {
      * 仅收录「前缀直译规则会算错、且语义经审计确认」的码；未收录的保持原有行为。
      */
     private static final Map<Integer, Integer> EXPLICIT_STATUS = Map.ofEntries(
+            // 🔴 100101 = ErrorCode.PARAM_INVALID「参数校验失败」（5 位历史风格：模块 10 + 类型 01）。
+            //    它恰好是 6 位数字，会先被下面的「6 位分段」分支截获 ——
+            //    substring(2,4) = "01" → TYPE_STATUS.get(1) = 401，于是**任何参数错误都被返回成 HTTP 401**。
+            //    2026-10-12 现场：工作台点发布 → 业务异常「没有可发布的改动」(100101) 变成 401，
+            //    前端显示 "Request failed with status code 401"，把真实原因整个盖住。
+            Map.entry(100101, 400),
             // 文件模块：404001「文件不存在/未发布」、404401
             Map.entry(404001, 404),
             Map.entry(404401, 404),

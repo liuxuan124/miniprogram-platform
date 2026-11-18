@@ -14,6 +14,12 @@
           prefix-icon="Search"
           @keyup.enter="fetchAssets"
         />
+        <!-- 分类筛选（2026-10-28）：与素材管理页同一套分组；-1 = 未分组 -->
+        <el-select v-model="groupFilter" class="asset-group-filter" @change="onGroupFilterChange">
+          <el-option :value="0" label="全部分类" />
+          <el-option :value="-1" label="未分组" />
+          <el-option v-for="g in groups" :key="g.id" :value="g.id" :label="g.name" />
+        </el-select>
         <el-button icon="Refresh" @click="fetchAssets">刷新</el-button>
       </div>
 
@@ -24,25 +30,35 @@
         而那个「本地上传」在弹窗里根本不存在，运营会陷进死循环（先传→没入口→只能关掉→回表单传）。
         现在上传能力收进素材库，表单侧只保留「打开素材库」这一个动作。
       -->
-      <el-upload
-        class="asset-uploader"
-        :show-file-list="false"
-        :accept="mediaType === 'video' ? 'video/mp4,video/*' : 'image/*'"
-        :http-request="uploadToLibrary"
-        :disabled="uploading"
-      >
-        <el-button type="primary" :icon="Upload" :loading="uploading">
-          {{ isVideo ? '上传视频到素材库' : '上传图片到素材库' }}
-        </el-button>
-      </el-upload>
+      <div class="asset-upload-row">
+        <div class="asset-upload-target">
+          <span>上传到</span>
+          <el-select v-model="uploadGroupId" size="small" class="asset-upload-target__select">
+            <el-option :value="-1" label="未分组" />
+            <el-option v-for="g in groups" :key="g.id" :value="g.id" :label="g.name" />
+          </el-select>
+        </div>
+        <el-upload
+          class="asset-uploader"
+          multiple
+          :show-file-list="false"
+          :accept="mediaType === 'video' ? 'video/mp4,video/*' : 'image/*'"
+          :http-request="uploadToLibrary"
+          :disabled="uploading"
+        >
+          <el-button type="primary" :icon="Upload" :loading="uploading">
+            {{ isVideo ? '上传视频到素材库' : '上传图片到素材库' }}
+          </el-button>
+        </el-upload>
+      </div>
 
       <div class="asset-upload-note">
-        新素材会自动入库并出现在列表里{{ multiple ? '，可直接点选' : '，并自动选中' }}。
+        新素材会入库到「{{ uploadTargetName }}」并出现在列表里{{ multiple ? '，可直接点选' : '，并自动选中' }}。
       </div>
 
       <div v-if="multiple" class="asset-hint">
         点击选中，再点取消；选中序号按点击顺序。已选
-        <strong>{{ selectedUrls.length }}</strong> 张
+        <strong>{{ selectedUrls.length }}</strong> 张<template v-if="maxSelect > 0">（最多 {{ maxSelect }} 张）</template>
       </div>
 
       <div v-loading="loading" class="asset-grid">
@@ -94,7 +110,9 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Upload } from '@element-plus/icons-vue'
 import { get, post } from '@/api/request'
+import { getGroupList } from '@/api/asset'
 import { uploadFile } from '@/api/system'
+import { compressImage } from '@/utils/compress-image'
 
 interface AssetItem {
   id: number
@@ -102,6 +120,13 @@ interface AssetItem {
   type: string
   url: string
   thumbUrl?: string
+  groupId?: number | null
+}
+
+interface GroupItem {
+  id: number
+  name: string
+  count?: number
 }
 
 const props = withDefaults(
@@ -109,10 +134,15 @@ const props = withDefaults(
     modelValue: boolean
     /** 多选：点击切换选中，顺序为点击顺序 */
     multiple?: boolean
-    /** 素材类型：image=图片（默认） / video=视频 */
+    /** 素材类型：image=图片（默认）/ video=视频 */
     mediaType?: 'image' | 'video'
+    /**
+     * 多选时最多可选几张（2026-10-28 给图片池等有名额上限的场景用）。
+     * 0 / 不传 = 不限。达到上限后再点未选项会被拦并提示，避免选完提交才发现超额。
+     */
+    maxSelect?: number
   }>(),
-  { multiple: false, mediaType: 'image' },
+  { multiple: false, mediaType: 'image', maxSelect: 0 },
 )
 
 const emit = defineEmits<{
@@ -129,6 +159,41 @@ const uploading = ref(false)
 const assets = ref<AssetItem[]>([])
 /** 选中 URL（原始接口返回值），顺序 = 点击顺序 */
 const selectedUrls = ref<string[]>([])
+
+/* ---- 分类（2026-10-28）：弹窗与素材管理页共用同一套分组 ---- */
+const groups = ref<GroupItem[]>([])
+/** 0 = 全部；-1 = 未分组；>0 = 具体分组 */
+const groupFilter = ref(0)
+/** 上传归属：默认未分组（与素材管理页新建口径一致） */
+const uploadGroupId = ref(-1)
+const uploadTargetName = computed(() => {
+  if (uploadGroupId.value === -1) return '未分组'
+  return groups.value.find((g) => g.id === uploadGroupId.value)?.name || '未分组'
+})
+
+async function fetchGroups() {
+  try {
+    // 与素材管理页 refreshGroups 同口径：有的后端版本直接返回数组，有的包一层 records
+    const res: any = await getGroupList({ current: 1, size: 200 })
+    const list = (res.data?.records || res.data || []) as any[]
+    groups.value = list
+      .map((g: any) => ({ id: Number(g.id), name: g.name || g.groupName || '', count: Number(g.count ?? 0) }))
+      .filter((g: GroupItem) => g.id && g.name)
+    // 选中的分组被别处删掉时回落到未分组，避免上传落到不存在的组
+    if (uploadGroupId.value > 0 && !groups.value.some((g) => g.id === uploadGroupId.value)) {
+      uploadGroupId.value = -1
+    }
+    if (groupFilter.value > 0 && !groups.value.some((g) => g.id === groupFilter.value)) {
+      groupFilter.value = 0
+    }
+  } catch {
+    groups.value = []
+  }
+}
+
+function onGroupFilterChange() {
+  fetchAssets()
+}
 
 const visible = computed({
   get: () => props.modelValue,
@@ -179,9 +244,14 @@ function toggleSelect(url: string) {
     const idx = selectedUrls.value.indexOf(url)
     if (idx >= 0) {
       selectedUrls.value = selectedUrls.value.filter((u) => u !== url)
-    } else {
-      selectedUrls.value = [...selectedUrls.value, url]
+      return
     }
+    // 达到名额上限：拦下这次点击，别让用户选完提交才发现超额（2026-10-28）
+    if (props.maxSelect > 0 && selectedUrls.value.length >= props.maxSelect) {
+      ElMessage.warning(`最多还能选 ${props.maxSelect} 张（已选满）`)
+      return
+    }
+    selectedUrls.value = [...selectedUrls.value, url]
     return
   }
   selectedUrls.value = selectedUrls.value[0] === url ? [] : [url]
@@ -190,12 +260,15 @@ function toggleSelect(url: string) {
 async function fetchAssets() {
   loading.value = true
   try {
-    const res = await get<any>('/api/v1/admin/assets', {
+    const params: Record<string, any> = {
       current: 1,
       size: 100,
       type: props.mediaType,
       keyword: keyword.value || undefined,
-    })
+    }
+    // 后端约定：-1 = 未分组，不传 = 全部（2026-10-28 与素材管理页同口径）
+    if (groupFilter.value !== 0) params.groupId = groupFilter.value
+    const res = await get<any>('/api/v1/admin/assets', params)
     assets.value = (res.data?.records || []).filter((item: AssetItem) => item.url)
   } finally {
     loading.value = false
@@ -208,12 +281,25 @@ async function fetchAssets() {
  * 只上传不登记 → 素材库里选不到（下次又要重新传）；只登记不上传 → 库里是坏链。
  * ⚠️ 登记失败**不阻断**（与商品编辑页同口径）：文件已经传上去了，选中照样能用，
  * 只是它不会出现在素材库列表里；此时提示用户而不是静默。
+ *
+ * 2026-10-28 支持多选：`<el-upload multiple>` 下本函数会被**逐文件并发调用**，
+ * 用 pendingBatch 计数聚合 —— 全部结束才刷新一次列表 + 统一提示，
+ * 避免 N 张图刷 N 次列表、弹 N 条 toast。
  */
+let pendingBatch = 0
+let batchOk = 0
+let batchFail = 0
+let batchUnregistered = 0
+const batchUrls: string[] = []
+
 async function uploadToLibrary(options: { file: File }) {
-  uploading.value = true
   const file = options.file
+  pendingBatch++
+  uploading.value = true
   try {
-    const res = await uploadFile(file)
+    // 2026-10-28：上传前压缩（与商品页同口径）—— 生产带宽小，原图直传会让列表加载很慢
+    const payload = props.mediaType === 'image' ? await compressImage(file) : file
+    const res = await uploadFile(payload)
     const rawUrl: string = res?.data?.url || ''
     if (!rawUrl) throw new Error('上传返回地址为空')
 
@@ -223,28 +309,63 @@ async function uploadToLibrary(options: { file: File }) {
         name: file.name,
         type: props.mediaType,
         url: rawUrl,
-        thumbUrl: props.mediaType === 'image' ? rawUrl : '',
-        size: file.size,
+        // 后端生成缩略图时优先用它（2026-10-28），否则退回原图（旧行为）
+        thumbUrl: props.mediaType === 'image' ? res?.data?.thumbUrl || rawUrl : '',
+        size: payload.size,
+        // 归属用户选的「上传到」分类；后端 upsert 会把 groupId 补到自动登记的记录上
+        groupId: uploadGroupId.value > 0 ? uploadGroupId.value : undefined,
       })
     } catch {
       registered = false
     }
 
     // uploadFile 已 normalize 过，这里直接用；仍走一次 resolve 保证与列表同源
-    const url = resolveAssetUrl(rawUrl)
-    await fetchAssets()
-    // 自动选中：单选直接替换；多选追加到末尾
-    selectedUrls.value = props.multiple
-      ? [...selectedUrls.value.filter((u) => resolveAssetUrl(u) !== url), url]
-      : [url]
-
-    if (registered) ElMessage.success('已上传到素材库')
-    else ElMessage.warning('文件已上传，但未能登记到素材库（可在素材库管理页补登记）')
-  } catch (err: any) {
-    ElMessage.error(err?.message || '上传失败')
+    batchUrls.push(resolveAssetUrl(rawUrl))
+    batchOk++
+    if (!registered) batchUnregistered++
+  } catch {
+    batchFail++
   } finally {
-    uploading.value = false
+    pendingBatch--
+    if (pendingBatch === 0) finishBatch()
   }
+}
+
+async function finishBatch() {
+  uploading.value = false
+  const targetName = uploadTargetName.value
+  const n = batchOk + batchFail
+
+  // 若当前分类筛选会挡住新图（筛选组 ≠ 上传目标组），把筛选切到上传目标组，
+  // 保证「传完就能看见、能选中」，不让运营以为没传上
+  if (batchOk > 0 && groupFilter.value !== 0 && groupFilter.value !== uploadGroupId.value) {
+    groupFilter.value = uploadGroupId.value
+  }
+  if (batchOk > 0) await fetchAssets()
+  // 自动选中：多选把全部成功项追加（去重）；单选取最后一张
+  if (batchUrls.length) {
+    const merged = [...new Set([...selectedUrls.value, ...batchUrls])]
+    // 受名额上限约束：上传太多时只保留前 maxSelect 张，其余仍入库但不自动选中（2026-10-28）
+    selectedUrls.value =
+      props.multiple && props.maxSelect > 0 ? merged.slice(0, props.maxSelect) : props.multiple ? merged : [batchUrls[batchUrls.length - 1]]
+  }
+
+  const parts: string[] = []
+  if (batchOk > 1) parts.push(`${batchOk} 张`)
+  if (batchFail > 0) parts.push(`${batchFail} 张失败`)
+  const summary = parts.length ? `（${parts.join('，')}）` : ''
+  if (batchOk > 0 && batchFail === 0 && batchUnregistered === 0) {
+    ElMessage.success(`已上传到素材库「${targetName}」${summary}`)
+  } else if (batchOk > 0) {
+    const extra = batchUnregistered > 0 ? '，部分未登记到素材库（可在素材库管理页补登记）' : ''
+    ElMessage.warning(`上传完成${summary}${extra}`)
+  } else if (batchFail > 0) {
+    ElMessage.error('上传失败')
+  }
+  batchOk = 0
+  batchFail = 0
+  batchUnregistered = 0
+  batchUrls.length = 0
 }
 
 function confirmSelect() {
@@ -263,6 +384,8 @@ watch(
   (open) => {
     if (open) {
       selectedUrls.value = []
+      groupFilter.value = 0
+      fetchGroups()
       fetchAssets()
     }
   },
@@ -277,15 +400,39 @@ watch(
 
 .asset-toolbar {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 10px;
+}
+
+.asset-group-filter {
+  width: 130px;
+}
+
+/* 上传行：左「上传到」分类选择，右上传按钮 */
+.asset-upload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -6px;
+}
+
+.asset-upload-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #6b7b93;
+  font-size: 12px;
+}
+
+.asset-upload-target__select {
+  width: 130px;
 }
 
 /* 本地上传：与搜索框同排，靠右 */
 .asset-uploader {
   display: flex;
   justify-content: flex-end;
-  margin-top: -6px;
 }
 
 .asset-upload-note {

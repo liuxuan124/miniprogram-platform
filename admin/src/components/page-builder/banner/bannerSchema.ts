@@ -52,6 +52,8 @@ export interface BannerProps {
   /* 播放逻辑 */
   autoplay: boolean
   interval: number
+  /** 滑动过渡时长（毫秒）。2026-10-06 新增，旧数据缺失时回落 420（= 原硬编码值） */
+  duration: number
   loop: boolean
   allow_touch: boolean
 
@@ -111,6 +113,17 @@ export const BANNER_PEEK_GUTTER = { min: 15, max: 25, step: 1, fallback: 20 } as
 export const BANNER_PAGE_PADDING = { min: 12, max: 16, step: 1, fallback: 14 } as const
 export const BANNER_CUSTOM_HEIGHT = { min: 80, max: 420, step: 4, fallback: 180 } as const
 export const BANNER_RADIUS_CUSTOM = { min: 0, max: 40, step: 1, fallback: 12 } as const
+
+/**
+ * 过渡时长（滑动动画耗时）合法区间。
+ * 🔴 2026-10-06 新增：原先 admin 端硬编码 `:speed="420"`、小程序端不绑 duration
+ *    （用默认 500）—— **双端不一致且都不可配**。需求要求「支持合理的过渡时长」。
+ * 📌 克制取值：只给滑动，**不做淡入淡出**——swiper 的 fade 模式在两端表现不一致，
+ *    属于「加了可能有惊喜、没有则是坑」，不冒险。
+ * ⚠️ fallback 取 420（沿用 admin 原值），比小程序默认 500 更跟手，
+ *    但旧页面因为字段缺失会回落到 420 —— 与升级前画布表现一致，不改变旧页面外观。
+ */
+export const BANNER_DURATION = { min: 200, max: 800, step: 20, fallback: 420 } as const
 
 /** 宽高比 → (宽 / 高)。用于按容器宽度反算高度。 */
 export const BANNER_ASPECT_RATIO: Record<Exclude<BannerAspectKey, 'custom'>, number> = {
@@ -174,6 +187,7 @@ export const BANNER_DEFAULT_PROPS: BannerProps = {
 
   autoplay: true,
   interval: BANNER_INTERVAL.fallback,
+  duration: BANNER_DURATION.fallback,
   loop: true,
   allow_touch: true,
 
@@ -305,6 +319,7 @@ export function normalizeBannerProps(raw: Record<string, any> | undefined | null
     autoplay: p.autoplay === undefined ? true : !!p.autoplay,
     // 🔴 核心边界保护：0 / '' / NaN 全部夹回合法区间，渲染层不再自己算 max()
     interval: clampNumber(p.interval, BANNER_INTERVAL.min, BANNER_INTERVAL.max, BANNER_INTERVAL.step, BANNER_INTERVAL.fallback),
+    duration: clampNumber(p.duration, BANNER_DURATION.min, BANNER_DURATION.max, BANNER_DURATION.step, BANNER_DURATION.fallback),
     loop: p.loop === undefined ? (p.circular === undefined ? true : !!p.circular) : !!p.loop,
     allow_touch: p.allow_touch === undefined ? true : !!p.allow_touch,
 
@@ -392,6 +407,7 @@ export const BANNER_PROPS_SCHEMA = {
     },
     autoplay: { type: 'boolean', default: true },
     interval: { type: 'number', minimum: BANNER_INTERVAL.min, maximum: BANNER_INTERVAL.max, multipleOf: BANNER_INTERVAL.step, default: BANNER_INTERVAL.fallback },
+    duration: { type: 'number', minimum: BANNER_DURATION.min, maximum: BANNER_DURATION.max, multipleOf: BANNER_DURATION.step, default: BANNER_DURATION.fallback },
     loop: { type: 'boolean', default: true },
     allow_touch: { type: 'boolean', default: true, description: '编辑态下关闭以避免与画布拖拽冲突' },
 

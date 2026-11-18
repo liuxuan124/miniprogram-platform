@@ -64,9 +64,12 @@
         </div>
 
         <div class="afp-sec">
-          <div class="afp-sec__head"><span class="afp-sec__title">分类导航</span></div>
+          <div class="afp-sec__head">
+            <span class="afp-sec__title">分类导航</span>
+            <span class="afp-sec__hint-inline">外观在「样式」页</span>
+          </div>
           <el-form label-width="76px" size="small">
-            <el-form-item label="分类导航">
+            <el-form-item label="显示导航">
               <el-switch
                 :model-value="cfg.show_category_tabs"
                 @change="(v: boolean) => patch({ show_category_tabs: v })"
@@ -74,18 +77,29 @@
               <FieldHint text="开启后列表顶部出现分类导航，点击可切换下方文章" />
             </el-form-item>
 
+            <!--
+              🔴 2026-10-07「展示形态」从这里**迁出**到 ArticleFeedStyleProps 的
+                 「分类导航」组（stylePanelMap 登记）—— 是移动不是复制。
+                 原因：形态是**视觉**属性，和背景/字号/选中态混在内容页里
+                 既违反「内容=数据 / 样式=外观」的分工，也会让人以为
+                 「样式页看到的才是全部样式」。
+                 分类来源、顺序、「全部」开关仍留在内容页（它们是数据语义）。
+            -->
             <template v-if="cfg.show_category_tabs">
-              <el-form-item label="展示形态">
-                <BuilderSegmented
-                  :model-value="cfg.tab_style"
-                  block
-                  :options="FEED_TAB_STYLE_OPTIONS"
-                  @update:model-value="(v) => patch({ tab_style: v })"
-                />
-              </el-form-item>
               <el-form-item label="全部标签">
                 <el-switch :model-value="cfg.tab_show_all" @change="(v: boolean) => patch({ tab_show_all: v })" />
                 <FieldHint text="在导航首位展示「全部」，不选则直接显示各分类" />
+              </el-form-item>
+
+              <el-form-item label="全部名称">
+                <el-input
+                  :model-value="cfg.tab_all_label"
+                  size="small"
+                  placeholder="全部"
+                  maxlength="6"
+                  @update:model-value="(v: string) => patch({ tab_all_label: v })"
+                />
+                <FieldHint text="「全部」标签显示的文字，可改成「推荐」「不限」等" />
               </el-form-item>
             </template>
           </el-form>
@@ -438,27 +452,15 @@
               />
               <FieldHint text="「独立卡片」需要卡片圆角与内边距；「细分割线」无卡片边框" />
             </el-form-item>
-            <el-form-item v-if="cfg.divider_style === 'card'" label="卡片圆角">
-              <BuilderSegmented
-                :model-value="cfg.cover_radius"
-                block
-                :options="RADIUS_OPTIONS"
-                aria-label="卡片圆角"
-                @update:model-value="(v) => patch({ cover_radius: Number(v) })"
-              />
-            </el-form-item>
-            <el-form-item label="标题字号">
-              <NumSliderRow
-                :model-value="cfg.title_font_size"
-                :min="14"
-                :max="18"
-                :step="1"
-                @update:model-value="(v: number) => patch({ title_font_size: v })"
-              />
-            </el-form-item>
-            <el-form-item label="标题加粗">
-              <el-switch :model-value="cfg.title_bold" @change="(v: boolean) => patch({ title_bold: v })" />
-            </el-form-item>
+            <!--
+  🔴 2026-10-07 这里原来有三处错配，现已全部移除并迁到 ArticleFeedStyleProps：
+    ① 「卡片圆角」绑的是 `cover_radius` —— 面板写卡片、实际改的是**封面**圆角。
+       现拆成两个独立字段：`cover_radius` 只管封面、`card_radius` 只管卡片。
+    ② 「标题字号」区间硬编码 14–18，而 schema 的 TITLE_FONT_SIZE 是 11–24
+       → 默认值 13 在这个滑杆上**不可达**（拖到最左会跳到 14），配置被静默改写。
+    ③ 「标题加粗」与「排版与间距」组里的同名控件重复。
+  标题/卡片相关样式现在统一在「样式」页签的 ArticleFeedStyleProps 里编辑。
+-->
           </el-form>
         </div>
 

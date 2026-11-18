@@ -6,6 +6,8 @@ import type { PageRecord } from '@/types/page'
 import type { MiniappForm } from '@/types/miniapp'
 import { CONFIG_KEYS, NAV_TEMPLATES, DEFAULT_MINE_MENU, DEFAULT_THEME, DEFAULT_ORDER_QUICK_ACCESS, DEFAULT_USER_PROFILE, normalizeOrderTabLabels, resolveMineStyleKey, applyMineStylePreset, normalizeMineVisibleOn, normalizeMineThemeSource, normalizeMineHeaderStyle, normalizeMineCardStyle, resolveMineModules, DEFAULT_MINE_MODULES, DEFAULT_LOGIN_PAGE_CONFIG, resolveLoginModules, normalizeLoginThemeSource, normalizeLoginHeaderStyle, normalizeLoginCardStyle, resolveLoginPageStyleKey, applyLoginPageStylePreset } from '@/types/miniapp'
 import { suggestMenuLineIcon } from '../menuLineIcons'
+import { DEFAULT_SEARCH_PAGE_CONFIG } from '@/components/miniapp-builder/searchTemplates'
+import { DEFAULT_CONTENT_DETAIL_CONFIG } from '@/components/miniapp-builder/contentDetailTemplates'
 import { migrateTabBarIcon } from '@/components/page-builder/navIconSet'
 import { normalizeTabBarItems, tabBarSnapshot } from '@/utils/tabbar'
 import { normalizeMinipagePath, isBuiltinMinipagePath, isValidMinipageTarget, isMinipageIndexPath } from '@/utils/minipage-path'
@@ -82,6 +84,13 @@ export function useMiniappConfig() {
     },
     // 登录页配置（固定页 /pages/login/login，与 mineConfig 平行）
     loginPageConfig: { ...DEFAULT_LOGIN_PAGE_CONFIG, modules: { ...DEFAULT_LOGIN_PAGE_CONFIG.modules } },
+    // 🔴 2026-10-07 搜索页配置。默认值来自 searchTemplates，
+    //    那里有跨端测试锁住与端侧 system.js 的归一化结果**逐字一致** ——
+    //    不一致会让面板默认值与真机首屏不同（用户以为"没改也变了"）。
+    searchPageConfig: { ...DEFAULT_SEARCH_PAGE_CONFIG },
+    // 🔴 2026-10-07 详情页配置。默认值来自 contentDetailTemplates，
+    //    有跨端测试锁住与端侧 system.js 归一化结果逐字一致。
+    contentDetailConfig: { ...DEFAULT_CONTENT_DETAIL_CONFIG },
     theme: { ...DEFAULT_THEME },
     shareTitle: '',
     shareImage: '',
@@ -109,6 +118,13 @@ export function useMiniappConfig() {
       tabs: tabBarSnapshot(form.tabs),
       mineConfig: form.mineConfig,
       loginPageConfig: form.loginPageConfig,
+      // 🔴 快照必须含 searchPageConfig。漏了它 → isDirty 恒 false
+      //    → 运营改了搜索页版式，保存按钮不亮、handleSave 也跳过
+      //    →「配了没反应」且不报错。这正是「一个 it() 掩盖后面断言」的
+      //    同族病：漏一个字段整条链路静默失效。
+      searchPageConfig: form.searchPageConfig,
+      // 🔴 同上：漏了它 → 改了详情页版式不标脏、保存被跳过
+      contentDetailConfig: form.contentDetailConfig,
       theme: form.theme,
       shareTitle: form.shareTitle,
       shareImage: form.shareImage,
@@ -338,6 +354,33 @@ export function useMiniappConfig() {
         } catch { /* ignore */ }
       }
 
+      // Content detail config（同口径整对象回落：字段都是布尔/键，无「显式空串合法」的情形）
+      if (configMap[CONFIG_KEYS.CONTENT_DETAIL_CONFIG]) {
+        try {
+          const cd = typeof configMap[CONFIG_KEYS.CONTENT_DETAIL_CONFIG] === 'string'
+            ? JSON.parse(configMap[CONFIG_KEYS.CONTENT_DETAIL_CONFIG])
+            : configMap[CONFIG_KEYS.CONTENT_DETAIL_CONFIG]
+          if (cd && typeof cd === 'object') {
+            form.contentDetailConfig = { ...DEFAULT_CONTENT_DETAIL_CONFIG, ...cd }
+          }
+        } catch { /* 坏 JSON 不阻断加载：保留默认值 */ }
+      }
+
+      // Search page config（同口径白名单拷贝）
+      // ⚠️ 用「整对象回落默认」而不是逐字段 ?? —— 搜索页字段少、且**没有**
+      // 「显式空串是合法值」的字段（文案空串本来就该回落默认），
+      // 逐字段抄一遍只会抄错或抄漏。真正需要区分显式值的页面是 login/mine。
+      if (configMap[CONFIG_KEYS.SEARCH_PAGE_CONFIG]) {
+        try {
+          const search = typeof configMap[CONFIG_KEYS.SEARCH_PAGE_CONFIG] === 'string'
+            ? JSON.parse(configMap[CONFIG_KEYS.SEARCH_PAGE_CONFIG])
+            : configMap[CONFIG_KEYS.SEARCH_PAGE_CONFIG]
+          if (search && typeof search === 'object') {
+            form.searchPageConfig = { ...DEFAULT_SEARCH_PAGE_CONFIG, ...search }
+          }
+        } catch { /* 坏 JSON 不阻断加载：保留默认值 */ }
+      }
+
       // Login page config - 逐字段白名单拷贝（与上面 mine 同口径，同样是铁律）
       if (configMap[CONFIG_KEYS.LOGIN_PAGE_CONFIG]) {
         try {
@@ -483,6 +526,9 @@ export function useMiniappConfig() {
         [CONFIG_KEYS.TABBAR_ITEMS]: JSON.stringify(form.tabs),
         [CONFIG_KEYS.MINE_PAGE_CONFIG]: JSON.stringify(form.mineConfig),
         [CONFIG_KEYS.LOGIN_PAGE_CONFIG]: JSON.stringify(form.loginPageConfig),
+        // 🔴 不写这一项 = 搜索页配置永远存不进去（面板改了、刷新就没）
+        [CONFIG_KEYS.SEARCH_PAGE_CONFIG]: JSON.stringify(form.searchPageConfig),
+        [CONFIG_KEYS.CONTENT_DETAIL_CONFIG]: JSON.stringify(form.contentDetailConfig),
         [CONFIG_KEYS.THEME_CONFIG]: JSON.stringify(form.theme),
         [CONFIG_KEYS.SHARE_TITLE]: form.shareTitle || '',
         [CONFIG_KEYS.SHARE_IMAGE]: form.shareImage || '',

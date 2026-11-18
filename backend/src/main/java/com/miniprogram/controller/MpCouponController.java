@@ -24,9 +24,11 @@ public class MpCouponController {
 
     @GetMapping
     @Operation(summary = "可领取优惠券")
-    public R<PageResult<CouponVO>> listAvailableCoupons() {
+    public R<PageResult<CouponVO>> listAvailableCoupons(
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Long page_size) {
         Long userId = SecurityUtils.getCurrentUserId();
-        return R.ok(couponService.listAvailableCoupons(userId));
+        return R.ok(couponService.listAvailableCoupons(userId, page, page_size == null ? null : page_size.intValue()));
     }
 
     @PostMapping("/{id}/claim")

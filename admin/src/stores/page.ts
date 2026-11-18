@@ -228,6 +228,19 @@ export const usePageStore = defineStore('page', () => {
     canvasFocusSeq += 1
     canvasFocus.value = { token: canvasFocusSeq, key }
   }
+
+  /**
+   * 属性面板 → 画布的高亮信号（不进 DSL，纯 UI 状态，2026-10-06 新增）。
+   * 运营聚焦「上/右/下/左」某个间距输入框时，画布上轻微高亮对应那一侧的间距，
+   * 帮运营判断「我要改的是哪一边」。
+   * 🔴 只驱动 overlay 的 class，**不参与任何渲染器排版**，
+   * 真机输出与预览结果完全不受影响。
+   */
+  const spacingFocus = ref<{ kind: 'margin' | 'padding'; side: 'top' | 'right' | 'bottom' | 'left' } | null>(null)
+  /** 切换组件 / 取消聚焦时必须清空，否则高亮会挂在别的组件上 */
+  function setSpacingFocus(v: { kind: 'margin' | 'padding'; side: 'top' | 'right' | 'bottom' | 'left' } | null) {
+    spacingFocus.value = v
+  }
   /** 是否与上次成功落库的 DSL 不一致（用于离开拦截） */
   const isDirty = ref(false)
   /** 保存中 */
@@ -627,6 +640,8 @@ export const usePageStore = defineStore('page', () => {
   /** 选中组件 */
   function selectComponent(id: string | null) {
     selectedComponentId.value = id
+    // 🔴 换组件必须清掉间距高亮：否则上一个组件聚焦的「上边距」会挂在新组件上
+    spacingFocus.value = null
   }
 
   /** 更新组件 props（连续输入合并为一条历史） */
@@ -758,6 +773,8 @@ export const usePageStore = defineStore('page', () => {
     selectedComponent,
     canvasFocus,
     focusFromCanvas,
+    spacingFocus,
+    setSpacingFocus,
     components,
     pageConfig,
     globalConfig,

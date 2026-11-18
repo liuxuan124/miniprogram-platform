@@ -1,11 +1,24 @@
 /**
- * 「我的」页模板库
+ * 「我的」页**整页方案**库
  *
- * 设计口径（与 types/miniapp.ts 的分工）：
- * - **皮肤（外观）**：warm / basic / member 三套，由 applyMineStylePreset 负责写入主题色。
- * - **模板（组合）**：一套 = 默认皮肤 + 文案 + 开关 + 菜单组合。用户先挑模板，再单独微调皮肤。
- * - 菜单路径必须真实存在于 miniapp（对照 pages/mine/mine.js 的 onGoXxx 跳转），
- *   否则小程序端会 navigateTo 失败。新增种子前请先确认路由存在。
+ * ⚠️ 2026-10-07 起因：需求要求系统页必须区分三类概念，
+ *    并明令「某个预设同时包含模块、菜单和视觉设置时，应单独命名为**整页方案**，
+ *    明确应用范围，不能隐藏在『主题』操作中」。
+ *
+ * # 三个维度，各管各的（面板文案与交互都按这个分）
+ *
+ * | 维度 | 取值 | 管什么 | 换它会怎样 |
+ * |--|--|--|--|
+ * | **页面样式** | classic / simple / creator | 结构（头部形态 / 统计条 / 会员卡） | 只改结构，菜单文案原样保留 |
+ * | **视觉主题** | warm / simple / business | 颜色 + 圆角 + 字号 + 密度 | 只改视觉，**绝不碰**菜单与模块 |
+ * | **整页方案**（本文件） | 6 套成套预设 | 菜单组合 + 文案 + 开关 + 卡片样式 | **整块覆盖**，所以必须在弹窗里逐条说明范围 |
+ *
+ * 本文件只管第三类。前两类的目录分别是
+ * `minePageStyles.ts`（版式）与 `@/utils/themeCatalog.ts`（主题）。
+ *
+ * ---------------------------------------------------------------------------
+ * 🔴 菜单路径必须真实存在于 miniapp（对照 `pages/mine/mine.js` 的 `onGoXxx` 跳转），
+ *    否则小程序端会 `navigateTo` 失败。新增种子前请先确认路由存在。
  */
 
 import {
@@ -65,6 +78,13 @@ export interface MineTemplatePreset {
   loginTitle: string
   loginSubtitle: string
   loginButtonText: string
+  /**
+   * 会员卡右侧按钮文案（2026-10-29 新增）。
+   * 🔴 与 `loginButtonText` **必须解耦**：改前未登录态会员卡 CTA 直接复用
+   *   `loginButtonText`，导致顶部用户头部和下方会员卡同时出现两个一模一样的
+   *   「登录」实心胶囊（主次不分）。缺省 `去开通`，**绝不回落登录按钮文案**。
+   */
+  memberCardButtonText: string
   memberCardTitle: string
   showMemberCard: boolean
   showDecorBackground: boolean
@@ -84,6 +104,7 @@ export const MINE_TEMPLATES: MineTemplatePreset[] = [
     loginTitle: '点击登录，同步阅读偏好',
     loginSubtitle: '收藏文章、接收内容更新提醒',
     loginButtonText: '登录',
+    memberCardButtonText: '去开通',
     memberCardTitle: '会员中心',
     showMemberCard: true,
     showDecorBackground: true,
@@ -101,6 +122,7 @@ export const MINE_TEMPLATES: MineTemplatePreset[] = [
     loginTitle: '点击登录',
     loginSubtitle: '登录后查看订单、优惠券与收藏',
     loginButtonText: '立即登录',
+    memberCardButtonText: '去开通',
     memberCardTitle: '我的会员',
     showMemberCard: true,
     showDecorBackground: true,
@@ -118,6 +140,7 @@ export const MINE_TEMPLATES: MineTemplatePreset[] = [
     loginTitle: '登录查看我的会员权益',
     loginSubtitle: '专属折扣 · 积分加速 · 优先预约',
     loginButtonText: '登录 / 注册',
+    memberCardButtonText: '去开通',
     memberCardTitle: '我的会员卡',
     showMemberCard: true,
     showDecorBackground: true,
@@ -135,6 +158,7 @@ export const MINE_TEMPLATES: MineTemplatePreset[] = [
     loginTitle: '登录后查看订单与物流',
     loginSubtitle: '订单状态、优惠券、发票一站管理',
     loginButtonText: '登录',
+    memberCardButtonText: '去开通',
     memberCardTitle: '会员中心',
     showMemberCard: true,
     showDecorBackground: true,
@@ -152,6 +176,7 @@ export const MINE_TEMPLATES: MineTemplatePreset[] = [
     loginTitle: '登录后同步创作数据',
     loginSubtitle: '查看投稿、资料与粉丝互动',
     loginButtonText: '登录',
+    memberCardButtonText: '去开通',
     memberCardTitle: '创作者中心',
     showMemberCard: true,
     showDecorBackground: true,
@@ -169,6 +194,7 @@ export const MINE_TEMPLATES: MineTemplatePreset[] = [
     loginTitle: '点击登录',
     loginSubtitle: '登录后同步数据',
     loginButtonText: '登录',
+    memberCardButtonText: '去开通',
     memberCardTitle: '会员',
     showMemberCard: false,
     showDecorBackground: false,
@@ -194,6 +220,7 @@ export const TEMPLATE_OVERWRITE_FIELDS: Array<{ key: string; label: string }> = 
   { key: 'loginTitle', label: '登录区标题' },
   { key: 'loginSubtitle', label: '登录区副标题' },
   { key: 'loginButtonText', label: '登录按钮文字' },
+  { key: 'memberCardButtonText', label: '会员卡按钮文字' },
   { key: 'memberCardTitle', label: '会员卡标题' },
   { key: 'showMenuIcons', label: '菜单图标开关' },
   { key: 'showDecorBackground', label: '装饰背景开关' },
@@ -210,6 +237,10 @@ export const TEMPLATE_KEEP_FIELDS: Array<{ key: string; label: string }> = [
   { key: 'themeColor', label: '页面主色 / 辅色' },
   { key: 'pageBackgroundColor', label: '页面背景色' },
   { key: 'headerStyle', label: '头部样式' },
+  // 🔴 2026-10-07 新增两维：页面版式与已应用视觉主题。
+  //    它们与「整页方案」是**三个独立维度**，套方案不得把它们冲掉。
+  { key: 'template', label: '页面样式（版式：经典 / 简约 / 创作者）' },
+  { key: 'themeCode', label: '已应用的视觉主题' },
   { key: 'userProfile', label: '资料区细项（头像/昵称/等级/编辑资料）' },
   { key: 'preview*', label: '预览昵称/头像/手机/邮箱' },
 ]
@@ -224,6 +255,7 @@ export function buildTemplateConfig(key: string): MinePageConfig {
     loginTitle: tpl.loginTitle,
     loginSubtitle: tpl.loginSubtitle,
     loginButtonText: tpl.loginButtonText,
+    memberCardButtonText: tpl.memberCardButtonText,
     memberCardTitle: tpl.memberCardTitle,
     previewNickname: '微信用户',
     previewAvatar: '',

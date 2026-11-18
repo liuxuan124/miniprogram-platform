@@ -81,6 +81,38 @@
       </div>
     </div>
 
+    <!-- ============ 图片设置（2026-10-29 新增） ============ -->
+    <div class="pls-sfield">
+      <label class="pls-slabel">
+        图片设置
+        <FieldHint text="图片比例决定卡片封面容器的高宽；填充方式决定非标准比例时是裁切还是留白。1:1 + 完整显示能保证带标题的主图不被切掉。" />
+      </label>
+      <div class="pls-sub-label">图片比例</div>
+      <!-- 5 个选项：BuilderSegmented 在窄栏必然叠字 → 用 GridSegmented（项目既有规范） -->
+      <GridSegmented
+        :model-value="config.image_aspect_ratio"
+        :cols="2"
+        aria-label="图片比例"
+        :options="ASPECT_OPTIONS.map((o) => ({ label: o.label, value: o.value, title: o.desc }))"
+        @update:model-value="(v) => patch({ image_aspect_ratio: v as ProductImageAspect })"
+      />
+      <div class="pls-lock-note">
+        {{ aspectDesc }}
+      </div>
+
+      <div class="pls-sub-label">填充方式</div>
+      <GridSegmented
+        :model-value="config.image_fit"
+        :cols="2"
+        aria-label="图片填充方式"
+        :options="FIT_OPTIONS.map((o) => ({ label: o.label, value: o.value, title: o.desc }))"
+        @update:model-value="(v) => patch({ image_fit: v as ProductImageFit })"
+      />
+      <div class="pls-lock-note">
+        {{ fitDesc }}
+      </div>
+    </div>
+
     <!-- ============ 排版 ============ -->
     <div class="pls-sfield">
       <label class="pls-slabel">
@@ -178,6 +210,7 @@ import { computed } from 'vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
 import ColorPickerField from '../ColorPickerField.vue'
 import FieldHint from '../FieldHint.vue'
+import GridSegmented from '../GridSegmented.vue'
 // ⚠️ NumSliderRow 在 props/ 目录；写 ./NumSliderRow.vue 只在 vite build 报
 //    Could not resolve，vue-tsc 查不出来。
 // 2026-10-05 修正：路径补 ../props/，否则整个 admin 构建失败（非本文件作者）。
@@ -188,6 +221,8 @@ import {
   PRODUCT_LIST_COLUMN_OPTIONS,
   PRODUCT_LIST_DEFAULT_PROPS,
   PRODUCT_LIST_GAP,
+  PRODUCT_IMAGE_ASPECT_OPTIONS,
+  PRODUCT_IMAGE_FIT_OPTIONS,
   PRODUCT_LIST_IMAGE_RADIUS,
   PRODUCT_LIST_LAYOUT_OPTIONS,
   PRODUCT_LIST_PRICE_SIZE,
@@ -195,6 +230,8 @@ import {
   PRODUCT_LIST_TITLE_SIZE,
   layoutIgnoresColumns,
   resolveColumnCount,
+  type ProductImageAspect,
+  type ProductImageFit,
   type ProductListLayout,
   type ProductListProps,
 } from '../productList/productListSchema'
@@ -213,6 +250,8 @@ const emit = defineEmits<{ patch: [partial: Record<string, unknown>] }>()
 const LAYOUT_OPTIONS = PRODUCT_LIST_LAYOUT_OPTIONS
 const COLUMN_OPTIONS = PRODUCT_LIST_COLUMN_OPTIONS
 const SURFACE_OPTIONS = PRODUCT_LIST_CARD_STYLE_OPTIONS
+const ASPECT_OPTIONS = PRODUCT_IMAGE_ASPECT_OPTIONS
+const FIT_OPTIONS = PRODUCT_IMAGE_FIT_OPTIONS
 const GAP = PRODUCT_LIST_GAP
 const CARD_RADIUS = PRODUCT_LIST_CARD_RADIUS
 const IMAGE_RADIUS = PRODUCT_LIST_IMAGE_RADIUS
@@ -230,6 +269,15 @@ const ignoresColumns = computed(() => layoutIgnoresColumns(props.config.layout))
 const fixedColumns = computed(() => resolveColumnCount(props.config.layout, props.config.columns))
 const layoutLabel = computed(
   () => PRODUCT_LIST_LAYOUT_OPTIONS.find((o) => o.value === props.config.layout)?.label || '',
+)
+
+/** 图片比例说明（选什么 → 效果是什么，直接告诉运营） */
+const aspectDesc = computed(
+  () => PRODUCT_IMAGE_ASPECT_OPTIONS.find((o) => o.value === props.config.image_aspect_ratio)?.desc || '',
+)
+/** 填充方式说明 */
+const fitDesc = computed(
+  () => PRODUCT_IMAGE_FIT_OPTIONS.find((o) => o.value === props.config.image_fit)?.desc || '',
 )
 
 /** 布局缩略预览的格子数（宫格按实际列数取） */
@@ -272,6 +320,18 @@ const previewClass = computed(() => {
   font-size: 11px;
   line-height: 1.5;
   color: #a89c8d;
+}
+
+/* ---------- 组内二级小标题（图片设置的两个子项） ---------- */
+.pls-sub-label {
+  margin: 10px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8a7a6c;
+
+  &:first-of-type {
+    margin-top: 2px;
+  }
 }
 
 /* ---------- 布局缩略预览 ---------- */

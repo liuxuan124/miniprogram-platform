@@ -18,6 +18,16 @@
           <el-radio-button value="meta">日期行</el-radio-button>
           <el-radio-button value="cover">封面上</el-radio-button>
         </el-radio-group>
+        <!--
+          🔴 如实说明（2026-10-11 核查）：端上 `dsl-note-feed.js` / `dsl-article-feed.js`
+          只读 `show_source_tag` / `source_filter` / `source_labels`，
+          **都不读 `source_tag_position`**（grep 全端 = 0）；标签固定渲染在作者行
+          （`dsl-note-feed.wxml:163` 的 `.dsl-note-feed__author-tag`）。
+          所以本项目前只存档、不改变真机外观 —— 不写清楚就是「配了没生效」的坑。
+        -->
+        <div class="ds-hint">
+          端上暂未消费该字段：标签目前固定在作者行显示，本项先存档，等端上支持后生效。
+        </div>
       </el-form-item>
       <el-form-item label="筛选来源">
         <el-select

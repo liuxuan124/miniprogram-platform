@@ -30,8 +30,11 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -218,21 +221,100 @@ public class CouponServiceImpl implements CouponService {
     }
 
     @Override
-    public PageResult<CouponVO> listAvailableCoupons(Long userId) {
+    public PageResult<CouponVO> listAvailableCoupons(Long userId, Integer page, Integer pageSize) {
+        long current = page == null || page < 1 ? 1L : page;
+        long size = pageSize == null || pageSize < 1 ? 20L : Math.min(pageSize, 50);
         LocalDateTime now = LocalDateTime.now();
         Long levelId = resolveUserLevelId(userId);
+        try {
+            return queryAvailableCoupons(userId, levelId, now, current, size, SelectMode.FULL);
+        } catch (DataAccessException ex) {
+            if (!isUnknownColumn(ex)) {
+                throw ex;
+            }
+            // 未跑 V30/V33 的库没有 claim_* 列：降级成「不按等级过滤」，别让整个券列表 500
+            log.warn("可领券列表缺列，降级查询（不按会员等级过滤）: {}", rootMessage(ex));
+            return queryAvailableCoupons(userId, null, now, current, size, SelectMode.NO_CLAIM);
+        }
+    }
+
+    /**
+     * 可领券分页查询。
+     *
+     * 🔴 过滤条件必须落在 SQL 里，不能「先取一批再内存 filter」：
+     * ① 原实现写死 {@code new Page<>(1, 50)} → 已发布券超过 50 张时第 51 张永远取不到（假分页），
+     *    运营会以为券丢了；② 前端传的 page 被完全忽略 → 翻到第 2 页拿回的是同一批数据，
+     *    券列表里出现重复卡片。
+     */
+    private PageResult<CouponVO> queryAvailableCoupons(Long userId, Long levelId, LocalDateTime now,
+                                                       long current, long size, SelectMode mode) {
         LambdaQueryWrapper<Coupon> wrapper = new LambdaQueryWrapper<Coupon>()
                 .eq(Coupon::getStatus, "published")
                 .le(Coupon::getStartTime, now)
                 .ge(Coupon::getEndTime, now)
-                .orderByAsc(Coupon::getEndTime);
-        Page<Coupon> page = couponMapper.selectPage(new Page<>(1, 50), wrapper);
-        List<CouponVO> records = page.getRecords().stream()
-                .filter(coupon -> !isIssuedOut(coupon))
-                .filter(coupon -> canUserClaim(coupon, levelId))
-                .map(this::toCouponVO)
+                // 未领完：total_count 为空或 <=0 视为不限量（与 isIssuedOut 同口径）
+                .and(w -> w.isNull(Coupon::getTotalCount)
+                        .or().le(Coupon::getTotalCount, 0)
+                        .or().apply("COALESCE(used_count, 0) < total_count"))
+                .orderByAsc(Coupon::getEndTime)
+                .orderByAsc(Coupon::getId);
+        if (mode == SelectMode.FULL) {
+            // 领取范围与 canUserClaim 同口径：levelId 为空（非会员）时只有「全部用户」的券可见
+            // LOWER()/REPLACE() 是为了与 Java 侧 equalsIgnoreCase、parseIds(trim) 完全同口径：
+            // 老数据里出现过大小写混写、逗号后带空格的 claim_level_ids，否则真机上会「页面上看不到券」。
+            StringBuilder scope = new StringBuilder("(LOWER(COALESCE(claim_audience, '')) IN ('', 'all')");
+            if (levelId != null) {
+                scope.append(" OR LOWER(claim_audience) = 'members'")
+                        .append(" OR (LOWER(claim_audience) = 'levels'")
+                        .append(" AND FIND_IN_SET({0}, REPLACE(claim_level_ids, ' ', '')))")
+                        .append(')');
+                wrapper.apply(scope.toString(), levelId);
+            } else {
+                wrapper.apply(scope.append(')').toString());
+            }
+        }
+        applySelectMode(wrapper, mode);
+
+        Page<Coupon> paged = couponMapper.selectPage(new Page<>(current, size), wrapper);
+        Set<Long> reachedLimit = resolveReachedLimitCouponIds(userId, paged.getRecords());
+        List<CouponVO> records = paged.getRecords().stream()
+                .map(coupon -> {
+                    CouponVO vo = toCouponVO(coupon);
+                    vo.setClaimed(reachedLimit.contains(coupon.getId()));
+                    return vo;
+                })
                 .toList();
-        return new PageResult<>(records, (long) records.size(), 1L, 50L);
+        return new PageResult<>(records, paged.getTotal(), paged.getCurrent(), paged.getSize());
+    }
+
+    /**
+     * 当前用户「已经领不出来」的券 id 集合。
+     *
+     * 🔴 判定必须与 {@link #claimCoupon} 里的上限校验同口径，否则前端显示「可领」、
+     * 后端一领就报「已达到领取上限」——用户点一次失败一次。
+     * per_user_limit 为空 = 不限领（永远可再领），所以只有非空且已达上限才算 claimed。
+     */
+    private Set<Long> resolveReachedLimitCouponIds(Long userId, List<Coupon> coupons) {
+        if (userId == null || coupons == null || coupons.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> couponIds = coupons.stream().map(Coupon::getId).toList();
+        List<UserCoupon> mine = userCouponMapper.selectList(new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getUserId, userId)
+                .in(UserCoupon::getCouponId, couponIds));
+        Map<Long, Long> counts = mine.stream()
+                .collect(Collectors.groupingBy(UserCoupon::getCouponId, Collectors.counting()));
+        Set<Long> reached = new HashSet<>();
+        for (Coupon coupon : coupons) {
+            Integer limit = coupon.getPerUserLimit();
+            if (limit == null) {
+                continue;
+            }
+            if (counts.getOrDefault(coupon.getId(), 0L) >= limit) {
+                reached.add(coupon.getId());
+            }
+        }
+        return reached;
     }
 
     @Override

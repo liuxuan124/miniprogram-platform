@@ -244,7 +244,17 @@ function onConfirm() {
   }
   emit('update:modelValue', picked)
   visible.value = false
-  ElMessage.success(`已选择 ${picked.length} 张券`)
+  // 🔴 草稿/停用的券可以在这里被选中（面板不阻止：运营常常先排页面、后发布券），
+  //    但真机只会展示「已发布且在有效期内」的券。不提示的话，
+  //    运营看到的画布有券、真机没有，只会判定「优惠券组件坏了」。
+  const notPublished = rows.value.filter(
+    (r) => draft.value.has(r.id) && r.status && r.status !== 'published',
+  )
+  if (notPublished.length) {
+    ElMessage.warning(`已选 ${picked.length} 张，其中 ${notPublished.length} 张不是「已发布」状态，真机不会展示`)
+  } else {
+    ElMessage.success(`已选择 ${picked.length} 张券`)
+  }
 }
 </script>
 

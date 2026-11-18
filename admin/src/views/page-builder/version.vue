@@ -334,30 +334,60 @@ function handleViewDSL(row: VersionRecord) {
 
 /** 回滚版本 */
 async function handleRollback(row: VersionRecord) {
+  // 🔴 2026-10-07 修：原来这里是空 `catch {}`，
+  //    「接口失败」和「用户主动取消」表现完全一样 ——
+  //    用户点确定后什么都没发生，界面上也毫无提示，
+  //    只会以为按钮坏了（这是「点击没反应」家族的一个实例）。
+  //    拆成两段：确认弹窗取消静默回退，请求失败必须提示。
+  let confirmed: boolean
   try {
     await ElMessageBox.confirm(
       `确定回滚到版本 v${row.version}？回滚后页面将变为草稿状态，需要重新上线才能在小程序端生效。`,
       '版本回滚',
       { type: 'warning', confirmButtonText: '确定回滚', cancelButtonText: '取消' }
     )
-    if (!pageId.value || isNaN(pageId.value)) return
-    await rollbackVersion(pageId.value, row.version)
-    fetchVersions()
-    // 回滚后提示用户去编辑器发布
-    await ElMessageBox.confirm(
-      `已成功回滚到 v${row.version}。\n\n页面当前为草稿，需要进入装修器点击「上线」后才会在小程序端生效。`,
-      '回滚成功',
-      {
-        confirmButtonText: '去装修器上线',
-        cancelButtonText: '留在版本列表',
-        type: 'success',
-      }
-    ).then(() => {
-      router.push({ name: 'PageBuilderEditor', params: { id: pageId.value } })
-    }).catch(() => {})
+    confirmed = true
   } catch {
-    // 用户取消或请求失败
+    // 用户主动取消/关闭 —— 这是预期行为，不提示
+    return
   }
+  if (!confirmed) return
+
+  if (!pageId.value || isNaN(pageId.value)) {
+    ElMessage.error('缺少页面 ID，无法回滚')
+    return
+  }
+
+  try {
+    await rollbackVersion(pageId.value, row.version)
+  } catch (e) {
+    // 🔴 到这里才是真正的失败：网络错误 / 500 / 无权限
+    ElMessage.error(
+      e instanceof Error && e.message
+        ? `回滚失败：${e.message}`
+        : '回滚失败，请稍后重试（或检查是否有页面编辑权限）',
+    )
+    return
+  }
+
+  await fetchVersions()
+
+  // 回滚后提示用户去编辑器发布
+  await ElMessageBox.confirm(
+    `已成功回滚到 v${row.version}。\n\n页面当前为草稿，需要进入装修器点击「上线」后才会在小程序端生效。`,
+    '回滚成功',
+    {
+      confirmButtonText: '去装修器上线',
+      cancelButtonText: '留在版本列表',
+      type: 'success',
+    }
+  )
+    .then(() => {
+      router.push({ name: 'PageBuilderEditor', params: { id: pageId.value } })
+    })
+    .catch(() => {
+      // 用户选择「留在版本列表」—— 预期行为，不提示
+    })
 }
 
 /** 复制 DSL */

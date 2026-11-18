@@ -1,6 +1,7 @@
 <template>
   <div class="page-rich-text-editor" :class="{ 'is-fullscreen': fullscreen, 'is-source': sourceMode }">
-    <!-- 顶部快捷动作栏 -->
+    <!-- 顶部快捷动作栏（⚠️ 2026-10-27：原「清除样式」与工具栏第五组重复，删；
+         「⇕ 高度」不再 margin-left:auto 甩到行尾变孤儿，跟在按钮后） -->
     <div class="rt-actions">
       <button type="button" class="rt-act" :class="{ on: fullscreen }" title="全屏专注排版（左编辑右手机预览）" @click="openFullscreen">
         🖥 {{ fullscreen ? '退出全屏' : '全屏排版' }}
@@ -8,8 +9,7 @@
       <button type="button" class="rt-act" :class="{ on: sourceMode }" title="切换 HTML 源码模式" @click="toggleSource">
         &lt;/&gt; 源码
       </button>
-      <button type="button" class="rt-act" title="清除全部样式（纯文本化）" @click="doStrip">🧹 清除样式</button>
-      <button type="button" class="rt-act rt-act--size" :title="`编辑区高度 ${editorHeight}px`" @click="toggleHeight">
+      <button type="button" class="rt-act rt-act--size" :title="`编辑区高度 ${editorHeight}px（点击切换）`" @click="toggleHeight">
         ⇕ {{ editorHeight }}px
       </button>
     </div>
@@ -49,7 +49,7 @@
       <div
         ref="editorRef"
         class="editor-body"
-        :class="{ 'is-seamless': seamlessImages }"
+        :class="{ 'is-seamless': seamlessImages, 'is-auto-height': autoHeight }"
         :style="{ minHeight: `${editorHeight}px` }"
         contenteditable="true"
         data-placeholder="请输入富文本内容…"
@@ -189,6 +189,13 @@ const props = defineProps<{
   modelValue?: string
   /** 详情拼图：图片无缝衔接 */
   seamlessImages?: boolean
+  /**
+   * 自然撑高（2026-10-28）：默认编辑区 `max-height:620px + overflow-y:auto`，
+   * 长详情会在页内再开一条滚动条，与页面主滚动叠加（lx：滑动时出现多个滚动条）。
+   * 传 true 则编辑区跟随内容撑高、不内滚，只留页面唯一一条滚动条。
+   * ⚠️ 默认 false：page-builder 右栏空间有限，仍需内滚。
+   */
+  autoHeight?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -768,7 +775,6 @@ onBeforeUnmount(() => {
   }
 
   &--size {
-    margin-left: auto;
     color: #94a3b8;
   }
 }
@@ -801,6 +807,15 @@ onBeforeUnmount(() => {
 
   &.is-seamless {
     padding: 12px 16px 28px;
+  }
+
+  /*
+   * 2026-10-28（lx：滑动时出现多个滚动条）：跟随内容自然撑高、取消内滚。
+   * 商品编辑页整页本来就纵向滚动，编辑器再自开一条 = 同屏 2~3 条滚动条。
+   */
+  &.is-auto-height {
+    max-height: none;
+    overflow-y: visible;
   }
 
   &:empty::before {

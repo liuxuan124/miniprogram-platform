@@ -83,15 +83,6 @@
       >热力</button>
     </div>
 
-    <!-- 数据来源提示：降为一行极轻文字，不再抢控制条的位置 -->
-    <div class="canvas-meta">
-      <span class="canvas-meta__title">
-        {{ warmPreview.enabled ? '暖阁首页预览' : `画布预览 · ${device.width}×${device.height}` }}
-      </span>
-      <span v-if="hydrating" class="canvas-meta__device">同步预览数据…</span>
-      <span v-else class="canvas-meta__device canvas-meta__device--plain">与小程序同源数据预览</span>
-    </div>
-
     <div v-if="heatMode && heatLoaded && !heatHasData" class="heat-empty-tip">
       暂无热力数据，请上线后在「增长」模块采集后再查看。
     </div>
@@ -123,8 +114,19 @@
         :class="{ 'phone-screen--brand-header': hasBrandHeader }"
         :style="{ height: `${screenHeight}px` }"
       >
-        <div class="mini-top" v-if="!hasBrandHeader">
-          <span>{{ pageStore.pageConfig.name || '未命名页面' }}</span>
+        <!--
+          画布顶部模拟导航栏 —— 🔴 **只在页面配了「独立」导航标题时才出现**。
+          默认（nav.sync_title=true）真机标题 == 后台页面名，而那个名字已经显示在
+          编辑器顶部工具栏；画布里再画一条同名标题栏既是重复，又凭空占掉 44px、
+          让内容起始位置与真机不符。完整口径见 `./page/canvasNav.ts`。
+        -->
+        <div
+          v-if="canvasNavBar.visible"
+          class="mini-top"
+          :class="{ 'mini-top--transparent': canvasNavBar.transparent }"
+          :style="canvasNavBarStyle"
+        >
+          <span>{{ canvasNavBar.title }}</span>
         </div>
         <div
           v-if="pinnedBrandHeader"
@@ -287,6 +289,7 @@ import { isCanvasShortcutBlocked } from '@/utils/editorKeyboardGuard'
 import { useEditorDeleteUndo } from '@/composables/useEditorDeleteUndo'
 import { onEditorScrollToComponent, requestEditorScrollToComponent } from '@/utils/editorScrollBus'
 import { usePinnedBrandHeader, estimateBrandHeaderHeight } from './composables/usePinnedBrandHeader'
+import { resolveCanvasNavBar, canvasContentHeight } from './page/canvasNav'
 import { useMeasuredElementHeight } from './composables/useMeasuredElementHeight'
 import {
   PREVIEW_GROUPS,
@@ -306,7 +309,8 @@ provide(WARM_PREVIEW_VIEW_KEY, warmPreview.warmView)
 provide(WARM_PREVIEW_ENABLED_KEY, warmPreview.enabled)
 provide(WARM_PREVIEW_ON_SEG_KEY, warmPreview.onSeg)
 
-const { displayComponents, hydrating } = useCanvasHydratedPreview(
+// ⚠️ 只需 displayComponents：原先解构出的 hydrating 只被已删除的 canvas-meta 用
+const { displayComponents } = useCanvasHydratedPreview(
   computed(() => pageStore.dsl),
   computed(() => pageStore.components),
 )
@@ -412,17 +416,29 @@ function setShellMode(mode: ShellMode) {
   }
 }
 
-/** 内容区顶部固定占位：无品牌头时含 mini-top 标题条（44px），有品牌头时为 0 */
-const TOP_BAR_HEIGHT = 44
 /** 无框模式隐藏刘海区（机身只剩内容）；线条模式用状态条代替粗黑刘海 */
 const showNotch = computed(() => shellMode.value !== 'none' && device.value.notch !== 'none')
 const screenHeight = computed(() => {
   // 品牌头场景下刘海不占位，屏幕整体上移，屏高补上刘海高度保持总机身高度稳定
   return hasBrandHeader.value ? device.value.height + device.value.notchHeight * (showNotch.value ? 1 : 0) : device.value.height
 })
-const contentHeight = computed(() =>
-  Math.max(200, screenHeight.value - (hasBrandHeader.value ? 0 : TOP_BAR_HEIGHT)),
+/**
+ * 画布顶部模拟导航栏：由页面真实 nav 配置驱动。
+ * 🔴 默认（sync_title=true）**不渲染** —— 此时真机标题 == 后台页面名，而它已在
+ *    编辑器顶部工具栏显示；画布里重复画既重复信息、又凭空占 44px 抬高内容起始位置。
+ *    仅当运营显式关掉「同步页面名」并填了自定义标题时才渲染。见 ./page/canvasNav.ts
+ */
+const canvasNavBar = computed(() =>
+  resolveCanvasNavBar(pageStore.pageConfig, { hasBrandHeader: hasBrandHeader.value }),
 )
+const canvasNavBarStyle = computed(() => {
+  const nav = canvasNavBar.value
+  const style: Record<string, string> = {}
+  if (nav.bgColor) style.background = nav.bgColor
+  if (nav.tone === 'light') style.color = '#fff'
+  return style
+})
+const contentHeight = computed(() => canvasContentHeight(screenHeight.value, canvasNavBar.value))
 
 /**
  * 机身外框：宽高直接用设备逻辑像素（1:1 还原真机的 CSS 视口），
@@ -979,37 +995,6 @@ onBeforeUnmount(() => {
   border-radius: 8px;
 }
 
-.canvas-meta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  width: min(100%, 560px);
-  margin-bottom: 12px;
-  color: var(--wb-faint, #7a6a5c);
-  font-size: 11.5px;
-}
-
-.canvas-meta__title {
-  color: var(--wb-mute, #6b5b4e);
-  font-weight: 600;
-}
-
-.canvas-meta__device {
-  padding: 2px 7px;
-  background: rgb(255 255 255 / 70%);
-  border: 1px solid var(--wb-line, #e8dfd3);
-  border-radius: 999px;
-}
-
-.canvas-meta__device--plain {
-  color: var(--wb-faint, #7a6a5c);
-  background: transparent;
-  border-color: transparent;
-  padding: 0;
-}
-
 .phone-scale-wrap {
   position: relative;
   flex-shrink: 0;
@@ -1242,10 +1227,15 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
+/*
+ * 画布顶部模拟导航栏。**只在页面配了独立导航标题时渲染**（口径见 ./page/canvasNav.ts）。
+ * 🔴 高度必须与 JS 的 CANVAS_NAV_HEIGHT（44）保持一致 —— 内容区高度按它扣减。
+ */
 .mini-top {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   height: 44px;
   color: #172033;
   font-size: 14px;
@@ -1254,15 +1244,24 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid #e3e8f0;
 }
 
+/* 沉浸式 / 渐变模式：顶栏透明、无分隔线，内容从其下方穿过 */
+.mini-top--transparent {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
 .mini-content {
   display: flex;
   flex-direction: column;
   height: 566px;
   overflow-y: auto;
-
-  &::-webkit-scrollbar {
-    width: 0;
-  }
+  /* 🔴 手机预览内部隐藏可见滚动条，但**必须保留滚动能力**。
+     真机（微信 WebView）本来就没有滚动条，编辑器里凭空多一条
+     既不还原、又会挤掉内容宽度。
+     ⚠️ mixin 里同时写了 Firefox 的 `scrollbar-width:none` ——
+     只写 `::-webkit-scrollbar{width:0}` 在 Firefox 上无效，滑块照样显示。
+     ⚠️ 不影响滚轮 / 触控 / 键盘滚动：隐藏的只是「可见的那条条」，
+     overflow-y:auto 与滚动行为完全保留。 */
 }
 
 .canvas-fab-layer {

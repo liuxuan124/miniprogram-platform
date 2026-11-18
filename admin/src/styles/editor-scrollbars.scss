@@ -1,0 +1,53 @@
+/* ============================================================
+ * 装修器滚动容器 —— 全局规则（2026-10-06）
+ * ------------------------------------------------------------
+ * 🔴 为什么这段必须是**全局**而不是 scoped：
+ * 属性面板的滚动容器是 element-plus 的 `.el-tabs__content`，
+ * 它挂在 `<style scoped>` 组件（PropsPanel）内部。在 scoped 里写
+ *     .props-panel > :deep(.props-tabs .el-tabs__content) { @include slim-scrollbar }
+ * 编译后选择器虽然**匹配得上 DOM**（实测 matches() 为 true），
+ * 但这条规则**不会出现在运行时 CSSOM 里** → 样式整个不生效，
+ * 面板退回浏览器默认 6px 粗滚动条（而画布、左侧组件库都正常）。
+ * 根因见 slim-scrollbar.scss 里 slim-scrollbar-deep 的注释。
+ *
+ * ⚠️ 选择器必须写全限定（含 .props-panel / .editor-center 前缀），
+ *    绝不能只写 `.el-tabs__content` —— 那会命中全站所有 tabs 组件，
+ *    把商品列表页、弹窗里的滚动条一起改掉。
+ *
+ * 本文件由 main.ts 引入，产出的是**无 scope** 的全局样式。
+ * ============================================================ */
+
+@use './slim-scrollbar.scss' as *;
+
+/* ---------- 右侧属性面板（唯一滚动点） ---------- */
+@include slim-scrollbar-deep(
+  '.props-panel > .props-tabs > .el-tabs__content'
+);
+
+/* ---------- 画布区 ---------- */
+@include slim-scrollbar-deep(
+  '.page-editor .editor-body .editor-center'
+);
+
+/* ---------- 左侧组件库三个滚动容器 ---------- */
+@include slim-scrollbar-deep('.prototype-component-panel .component-grid');
+@include slim-scrollbar-deep('.prototype-component-panel .blocks-scroll');
+@include slim-scrollbar-deep('.prototype-component-panel .structure-list');
+
+/* ---------- 手机预览内部：隐藏可见条，保留滚轮/触控/键盘 ---------- */
+.prototype-component-panel .preview-phone .phone-content,
+.page-editor .phone-screen .mini-content {
+  @include hide-scrollbar;
+}
+
+/* ---------- 手机预览（工作台 iframe 版）----------
+   上面两条覆盖的是**装修器**里的手机框（.preview-phone / .phone-screen）；
+   工作台预览区用的是 iframe，里面是独立页面 `/h5/miniapp-preview`
+   （根类 .full-preview），不在上面范围内 →
+   iframe 内的横向卡片列表会露出浏览器默认的粗滚动条，而真机上并没有。
+   ⚠️ 又一次「滚动点选错层」：装修器已隐藏、iframe 版没隐藏，是**两套 DOM**。
+   按该页专属根类限定，隐藏滚动条但保留滚轮 / 触控 / 键盘滑动能力。 */
+.full-preview .fp-stage,
+.full-preview .fp-stage * {
+  @include hide-scrollbar;
+}

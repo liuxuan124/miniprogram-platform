@@ -38,9 +38,26 @@ export type BuildStageKey =
 
 export type StageStatus = 'done' | 'partial' | 'todo' | 'unknown'
 
+/**
+ * 问题分级（2026-10-06 从 2 档扩到 4 档）。
+ *
+ * 🔴 原来只有 blocking / warning，导致**"正常的待发布改动"和"真风险"混在一起**：
+ *   「有 5 项改动已存草稿但未发布」和「Logo 没上传」都是 warning，
+ *   运营看到一串黄字，分不清"这是正常的"还是"这个要处理"。
+ *
+ * 现在四档，判定标准写死：
+ *   blocking  真正会导致用户侧不可用 —— 不修就不能发
+ *   risk      有实际风险（发布后大概率出问题），但不必然失败
+ *   advice    优化建议（能更好，不影响可用）
+ *   info      普通状态陈述（"有 3 项待发布"属于这一档，不是风险）
+ *
+ * `canPublish` 只看 blocking 与 risk；advice/info 不阻断，也不混进风险列表。
+ */
+export type IssueLevel = 'blocking' | 'risk' | 'advice' | 'info'
+
 export type StageIssue = {
-  /** 阻断 = 不处理就不该发布；提醒 = 可以先发布 */
-  level: 'blocking' | 'warning'
+  /** 分级：blocking / risk / advice / info（含义见 IssueLevel 注释） */
+  level: IssueLevel
   text: string
   /** 直接修复入口。null 表示没有可跳转的处理入口 */
   action?: { label: string; to?: string; event?: string }
@@ -88,10 +105,10 @@ export const BUILD_STAGES: Array<{
   {
     key: 'system',
     order: 2,
-    title: '系统配置',
-    summary: '登录页、我的页、功能开关、客服与协议',
-    to: '/mini/workbench?tab=flags',
-    entryLabel: '配置系统功能',
+    title: '系统页配置',
+    summary: '我的页、登录页：页面样式、主题、模块、菜单与可见性',
+    to: '/mini/workbench?tab=system',
+    entryLabel: '配置系统页',
   },
   {
     key: 'pages',
@@ -149,6 +166,15 @@ export type BuildFacts = {
   pagesComplete: boolean
   pageTotal: number
   pendingCount: number
+  /**
+   * 其中**会随本次发布上线**的条数（站点草稿 + 被底部导航绑定的页面）。
+   *
+   * 🔴 2026-10-12 加：`pendingCount` 把"未被导航绑定的页面有未发布版本"也算进去，
+   * 而发布流程只发绑定页 —— 于是出现"工作台说有 2 项待发布、点发布却被拒
+   * （没有可发布的改动）"。判断**能不能发布**要用这个字段，`pendingCount` 只用于展示。
+   * ⚠️ 后端未返回该字段时回落成 `pendingCount`，保证前端先上不改变行为。
+   */
+  publishableCount: number
   /** 后端 preflight 拿不到时为 null，不要用空数组冒充「检查通过」 */
   preflight: { canPublish?: boolean; blocking: string[]; warnings: string[] } | null
   /**
@@ -176,6 +202,7 @@ export function emptyFacts(): BuildFacts {
     pagesComplete: false,
     pageTotal: 0,
     pendingCount: 0,
+    publishableCount: 0,
     preflight: null,
     liveReleaseNo: null,
     liveSemver: null,
@@ -279,6 +306,13 @@ export async function loadBuildFacts(): Promise<BuildFacts> {
   if (pendingRes.status === 'fulfilled') {
     const p = pendingRes.value
     facts.pendingCount = Number(p?.pendingCount ?? p?.total ?? (p?.items || []).length ?? 0) || 0
+    /*
+     * 能随发布上线的条数（后端 `publishableTotal`）。
+     * 🔴 后端未升级时该字段为 undefined → 回落到 pendingCount，行为与改造前一致；
+     *    升级后自动生效，前端不需要跟后端同批上线。
+     */
+    const pub = Number((p as { publishableTotal?: number } | null)?.publishableTotal)
+    facts.publishableCount = Number.isFinite(pub) && pub >= 0 ? pub : facts.pendingCount
   } else {
     errors.push('待发布改动读取失败')
   }
@@ -344,9 +378,36 @@ function judgeBrand(facts: BuildFacts): BuildStage {
   const issues: StageIssue[] = []
 
   const site = facts.site || {}
-  const brand = asRecord(site.brand)
   const theme = asRecord(site.theme)
   const cfg = facts.configMap || {}
+
+  /**
+   * 🔴🔴 2026-10-07 修为**单一真相源**：品牌一律以 `system_config.miniappBrandConfig` 为准。
+   *
+   * 原来这里读的是 `site.brand`，而 `mini_site` 接口返回的 brand 是
+   * `live(mp_system_config) + site_builder_draft 覆盖层` 合并后的结果 ——
+   * 覆盖层里存着一份**过期副本**，会把真实值盖掉。
+   *
+   * 生产实测（2026-10-07，证据见 docs/workbench-rework-diagnosis.md）：
+   *   miniappBrandConfig.logoUrl = "https://.../b65a7af1....png"   ← 真实
+   *   site_builder_draft -> miniappBrandConfig.logoUrl = ""        ← 过期副本
+   *   site.brand.logoUrl（合并后）        = ""
+   * 于是「工作台已配好 Logo，检查却报未上传 Logo」—— 假告警。
+   *
+   * 而且这不只是显示问题：发布时 `promoteSiteBuilderDraft()` 会把覆盖层
+   * 整份拷进真实配置，那个空 logoUrl 会**把线上 Logo 抹掉**。
+   *
+   * 所以检查必须与「工作台表单」和「端上小程序」读同一个键：
+   *   端上小程序 → /mp/system/config → miniappBrandConfig（已实测含真实 Logo）
+   *   工作台表单 → getConfigsSilent() → miniappBrandConfig
+   * 检查也走它，三边才不会再各说各话。
+   *
+   * ⚠️ `site.brand` 仅作**兜底**（兼容 miniappBrandConfig 尚未落库的历史租户）。
+   */
+  const siteBrand = asRecord(site.brand)
+  const cfgBrand = asRecord(configJson(cfg, 'miniappBrandConfig'))
+  /** 逐字段取：配置值优先，缺省回落 site.brand */
+  const pick = (k: string): string => str(cfgBrand[k]) || str(siteBrand[k])
 
   // 品牌色：theme.primaryColor，或 miniappThemeConfig 里任一色值
   const themeRaw = asRecord(configJson(cfg, 'miniappThemeConfig'))
@@ -361,8 +422,8 @@ function judgeBrand(facts: BuildFacts): BuildStage {
     })
   }
 
-  // 名称：site.name 或 brand.appName
-  const appName = str(brand.appName || site.name || cfg.miniappName)
+  // 名称：优先 miniappBrandConfig.appName，再 site.name / cfg.miniappName
+  const appName = pick('appName') || str(site.name) || str(cfg.miniappName)
   if (appName) doneItems.push(`小程序名称「${appName}」`)
   else {
     issues.push({
@@ -372,24 +433,24 @@ function judgeBrand(facts: BuildFacts): BuildStage {
     })
   }
 
-  // Logo
-  const logo = str(brand.logoUrl || brand.logo)
+  // Logo：兼容 logoUrl / logo 两种键名（历史数据两种都出现过）
+  const logo = pick('logoUrl') || pick('logo')
   if (logo) doneItems.push('已设置品牌 Logo')
   else {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: '未上传品牌 Logo，分享卡片与个人中心头部会用占位图',
       action: { label: '去上传', to: '/mini/workbench?tab=brand' },
     })
   }
 
-  // 品牌介绍 / 分享标题
-  const eyebrow = str(brand.brandEyebrow)
-  const tagline = str(brand.loginTagline)
+  // 品牌介绍 / 分享标题（brandEyebrow / eyebrow 两种键名都认）
+  const eyebrow = pick('brandEyebrow') || pick('eyebrow')
+  const tagline = pick('loginTagline')
   if (eyebrow || tagline) doneItems.push('已填写品牌文案')
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '品牌眉题与登录副标题为空，登录页缺少品牌感',
       action: { label: '去补充', to: '/mini/workbench?tab=brand' },
     })
@@ -399,7 +460,7 @@ function judgeBrand(facts: BuildFacts): BuildStage {
   if (shareTitle) doneItems.push('默认分享标题已设置')
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '未设置默认分享标题，转发时将回落到页面标题',
       action: { label: '去设置', to: '/mini/workbench?tab=brand' },
     })
@@ -435,7 +496,7 @@ function judgeSystem(facts: BuildFacts): BuildStage {
   if (hasLogin) doneItems.push('登录页文案与开关已配置')
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '登录页配置为空，将使用小程序内置默认文案',
       action: { label: '配置登录页', to: '/page-builder/login' },
     })
@@ -448,7 +509,7 @@ function judgeSystem(facts: BuildFacts): BuildStage {
   if (Object.keys(mineCfg).length > 0) doneItems.push('个人中心配置已填写')
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '个人中心配置为空',
       action: { label: '配置我的页', to: '/page-builder/mine' },
     })
@@ -465,9 +526,12 @@ function judgeSystem(facts: BuildFacts): BuildStage {
   if (flagCount > 0) doneItems.push(`功能开关 ${flagCount} 项已启用`)
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '未读取到功能开关配置，无法确认各功能是否按预期开放',
-      action: { label: '查看开关', to: '/mini/workbench?tab=flags' },
+      // 🔴 2026-10-07 第二轮：功能开关已随业务能力移入**第①步**，
+      //    再写 `?tab=flags` 只能靠老深链兜底（`flags → solution`）。
+      //    这里直接用新键，让链接自解释，不依赖兼容层。
+      action: { label: '查看业务能力', to: '/mini/workbench?tab=solution' },
     })
   }
 
@@ -477,7 +541,7 @@ function judgeSystem(facts: BuildFacts): BuildStage {
   if (hasSupport) doneItems.push('客服入口已配置')
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '未找到客服配置项。当前系统未提供客服配置入口，客服能力请在「用户管理›客服中心」维护',
       action: { label: '去客服中心', to: '/member/support' },
     })
@@ -485,7 +549,7 @@ function judgeSystem(facts: BuildFacts): BuildStage {
   if (hasProtocol) doneItems.push('协议已配置')
   else {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: '未找到用户协议/隐私政策地址。当前系统未提供协议配置入口，需在代码或微信后台维护',
     })
   }
@@ -493,18 +557,18 @@ function judgeSystem(facts: BuildFacts): BuildStage {
   return {
     key: 'system',
     order: 2,
-    title: '系统配置',
-    summary: '登录页、我的页、功能开关、客服与协议',
+    title: '能力与系统页',
+    summary: '业务能力开关（第①步）、我的页与登录页配置（第③步）',
     status: doneItems.length && !issues.some((i) => i.level === 'blocking')
       ? (issues.length ? 'partial' : 'done')
       : 'partial',
     doneItems,
     issues,
-    entry: { label: '配置系统功能', to: '/mini/workbench?tab=flags' },
+    entry: { label: '配置系统页', to: '/mini/workbench?tab=system' },
     evidence: [
       '登录页来源：系统配置 loginPageConfig',
       '我的页来源：系统配置 minePageConfig',
-      '功能开关来源：系统配置 plugins / featureFlags',
+      '功能开关来源：系统配置 plugins / featureFlags（入口在第①步「调整业务能力」）',
       '客服与协议：本系统无对应配置键，已如实标注限制',
     ],
   }
@@ -529,7 +593,7 @@ function judgePages(facts: BuildFacts): BuildStage {
       issues: [{
         level: 'blocking',
         text: `页面列表读取失败，无法确认是否存在可用页面：${facts.loadErrors.find((e) => e.includes('页面列表')) || '未知原因'}`,
-        action: { label: '重新加载', event: 'reload' },
+        action: { label: '重新检查', event: 'reload' },
       }],
       entry: { label: '管理页面', to: '/mini/pages' },
       evidence: ['页面列表接口读取失败，判定结果不可信，请先修复数据读取'],
@@ -564,6 +628,18 @@ function judgePages(facts: BuildFacts): BuildStage {
   if (pending.length) doneItems.push(`${pending.length} 个页面有未上线改动`)
   if (draft.length) doneItems.push(`${draft.length} 个页面仍是草稿`)
 
+  // 🔴 2026-10-06 修正判据：检查对象必须是「本次发布后**最终生效**的配置」。
+  //
+  // 原来这里判 `!live.length → blocking`（"所有页面都还没上线，发布后仍无内容"）。
+  // 问题是**草稿页一旦发布就会变成有内容**——判成阻断是误报：
+  // 用户看到"发布后仍无内容"，但发布完其实好好的。
+  // 反过来同样危险：如果所有页都是"草稿且没有待发布"（即发布也带不上内容），
+  // 原来 `live.length === 0` 反而会拦，掩盖了真正该拦的场景。
+  //
+  // 正确判据 = **发布后能有多少页有内容**：
+  //   可用页（未归档未下线）里，live + pending + draft
+  //   —— 因为发布会把所有草稿页一起推上线（配置发布是整站级的）。
+  const publishable = live.length + pending.length + draft.length
   if (!decorate.length) {
     issues.push({
       level: 'blocking',
@@ -572,11 +648,18 @@ function judgePages(facts: BuildFacts): BuildStage {
         : '还没有任何可用页面，小程序打开会是空白',
       action: { label: '去创建页面', to: '/mini/pages?create=1' },
     })
-  } else if (!live.length) {
+  } else if (!publishable) {
     issues.push({
       level: 'blocking',
-      text: '所有页面都还没上线，发布配置后小程序仍无内容可展示',
-      action: { label: '去发布配置', to: '/mini/versions' },
+      text: '所有页面都已下线或归档，发布后小程序仍无内容可展示',
+      action: { label: '去管理页面', to: '/mini/pages' },
+    })
+  } else if (!live.length) {
+    // 🔴 这不是风险 —— 发布就会全部上线。改成普通状态陈述。
+    issues.push({
+      level: 'info',
+      text: `当前还没有已上线页面，本次发布将把 ${publishable} 个页面一并上线`,
+      action: { label: '查看发布范围', to: '/mini/versions' },
     })
   }
 
@@ -616,7 +699,7 @@ function judgePageConfig(facts: BuildFacts): BuildStage {
   const untitled = pathOk.length - named.length
   if (untitled > 0) {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: `${untitled} 个页面缺少名称，会在导航与列表里显示为空白`,
       action: { label: '去补名称', to: '/mini/pages' },
     })
@@ -626,7 +709,7 @@ function judgePageConfig(facts: BuildFacts): BuildStage {
   if (withEntryExpire.length) doneItems.push(`${withEntryExpire.length} 个页面设置了入口到期时间`)
   if (testPages.length) {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: `${testPages.length} 个页面被标记为测试页，线上用户可能看不到`,
       action: { label: '查看测试页', to: '/mini/page-config?filter=test' },
     })
@@ -690,7 +773,7 @@ function judgeNavigation(facts: BuildFacts): BuildStage {
   const unnamed = tabs.filter((t: any) => !str(t.text))
   if (unnamed.length) {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: `${unnamed.length} 个导航没有名称，小程序 Tab 会显示空文字`,
       action: { label: '去补名称', to: '/mini/workbench?tab=nav' },
     })
@@ -735,41 +818,120 @@ function judgeNavigation(facts: BuildFacts): BuildStage {
     unverifiable = tabs.length
   }
 
+  // 🔴 2026-10-06 修正：判断依据从「页面存在」改为「**发布后点得开**」。
+  //
+  // 原 bug：导航绑到一个**已存在但从未发布**的草稿页，
+  // 路径检查通过 → 显示"全部导航绑定均指向存在的页面" → 没有阻断项，
+  // 但用户发布后点那个 Tab 打开的是**空页**（草稿页没发布就没有内容）。
+  //
+  // 正确判据：目标页必须是「发布会变成有内容」的状态，即
+  //   live（已上线）/ pending（有未发布改动，发布会生效）/ draft（草稿，发布会一起上线）
+  // 归档与下线才是真的打不开。
+  //
+  // ⚠️ 同时遵守任务书第 6 条反向要求：
+  //   **本次发布会一并解决的页不能误报** —— 草稿页本来就会被这次发布带上线，
+  //   所以它不算风险；只有「发布后仍然打不开」才报。
+  const unopenable: string[] = []
+  if (facts.pagesStatus === 'ready') {
+    for (const t of tabs as any[]) {
+      const label = str(t.text) || '未命名导航'
+      const path = pagePathKey(t.pagePath)
+      const id = str(t.pageId)
+      // 内置壳页永远打得开（走app.json 注册的内置渲染）
+      if (path.startsWith('pages/') && isBuiltinShellPath(path)) continue
+      if (!path && !id) continue // 已在上面报过「未绑定」
+
+      const hit = (facts.pages || []).find((p: any) =>
+        id ? pageKey(p.id) === id : path && pagePathKey(p.path) === path,
+      )
+      if (!hit) continue // 已在上面报过「不存在」
+
+      const st = resolvePageStatus(hit as any)
+      const openableAfterPublish = st === 'live' || st === 'pending' || st === 'draft'
+      if (!openableAfterPublish) {
+        unopenable.push(`${label}（${st === 'archived' ? '已归档' : '已下线'}）`)
+      }
+    }
+  }
+
   if (missingTargets.length) {
     issues.push({
       level: 'blocking',
       text: `${missingTargets.length} 个导航指向的页面不存在：${missingTargets.slice(0, 3).join('、')}`,
       action: { label: '去修复绑定', to: '/mini/workbench?tab=nav' },
     })
+  } else if (unopenable.length) {
+    // 🔴 这才是"发布后打开空页"的真阻断：发布也不会让它变得可访问
+    issues.push({
+      level: 'blocking',
+      text: `${unopenable.length} 个导航在发布后仍打不开（目标页已归档或下线）：${unopenable.slice(0, 3).join('、')}`,
+      action: { label: '去修复绑定', to: '/mini/workbench?tab=nav' },
+    })
   } else if (unverifiable) {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: '页面列表读取失败，暂时无法核对导航绑定是否有效',
-      action: { label: '重新加载', event: 'reload' },
+      action: { label: '重新检查', event: 'reload' },
     })
   } else {
-    doneItems.push('全部导航绑定均指向存在的页面')
+    // ⚠️ 如实说明判据，不含糊说"都正常"。
+    //   （原先这里引用了 live/pending —— 那是 judgePages 里的局部变量，
+    //    在本函数作用域根本不存在；一旦走到这条分支会抛 ReferenceError，
+    //    而且它恰好是「全部导航都正常」这个最常走到的分支。）
+    doneItems.push(`全部 ${tabs.length} 个导航发布后均可打开`)
   }
 
   // 导航页是否已上线
-  const offlineTargets = tabs.filter((t: any) => {
+  //
+  // 🔴 2026-10-06 修正判定依据（这条曾造成两个方向的错误，必须说清）：
+  //
+  // 原代码：`resolvePageStatus(hit) !== 'live'` → blocking
+  //   错误一（**误报**，任务书第 6 条点名）：导航指向一个**草稿页**时，
+  //     草稿页**会被这次发布一起推上线**，发布后 Tab 完全打得开——
+  //     却判成阻断。运营被告知"发布后打开空页"，但发布完什么事都没有。
+  //   错误二（**漏报**）：只判"是否 live"，没判"发布后是否仍不可访问"，
+  //     真正打不开的（已归档 / 已下线）反而由上面的 unopenable 兜住了，
+  //     这里重复报一次且语义不准。
+  //
+  // 正确判据：**这次发布之后能不能打开**
+  //   live     已上线                      → 能打开
+  //   pending  有未发布改动，发布会生效    → 能打开
+  //   draft    草稿，发布会一起上线        → 能打开
+  //   archived / offline                  → 仍然打不开 → 阻断
+  const unopenableAfterPublish = tabs.filter((t: any) => {
     const pid = str(t.pageId)
     if (!pid) return false
     const hit = (facts.pages || []).find((p: any) => String(p?.id) === pid)
     if (!hit) return false
-    return resolvePageStatus(hit as any) !== 'live'
+    const st = resolvePageStatus(hit as any)
+    return st === 'archived' || st === 'offline'
   })
-  if (offlineTargets.length) {
+  const willGoLive = tabs.filter((t: any) => {
+    const pid = str(t.pageId)
+    if (!pid) return false
+    const hit = (facts.pages || []).find((p: any) => String(p?.id) === pid)
+    if (!hit) return false
+    return resolvePageStatus(hit as any) === 'draft'
+  })
+
+  if (unopenableAfterPublish.length) {
     issues.push({
-      level: 'warning',
-      text: `${offlineTargets.length} 个导航指向的页面还没上线，发布后 Tab 会打开空页`,
-      action: { label: '去发布页面', to: '/mini/versions' },
+      level: 'blocking',
+      text: `${unopenableAfterPublish.length} 个导航指向的页面已归档或下线，发布后 Tab 仍会打不开`,
+      action: { label: '去修复绑定', to: '/mini/workbench?tab=nav' },
+    })
+  } else if (willGoLive.length) {
+    // ⚠️ 这**不是风险**：本次发布会把它们一起推上线。如实说明即可。
+    issues.push({
+      level: 'info',
+      text: `${willGoLive.length} 个导航指向的页面目前是草稿，将随本次发布一起上线`,
+      action: { label: '查看发布范围', to: '/mini/versions' },
     })
   }
 
   if (tabs.length < 2) {
     issues.push({
-      level: 'warning',
+      level: 'advice',
       text: `当前只有 ${tabs.length} 个导航，小程序要求 2~5 个`,
       action: { label: '去添加', to: '/mini/workbench?tab=nav' },
     })
@@ -800,7 +962,7 @@ function judgePreview(facts: BuildFacts): BuildStage {
 
   if (!pre) {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: '发布前检查接口未能返回结果，无法确认当前配置是否可发布',
       action: { label: '重试检查', to: '/mini/versions' },
     })
@@ -810,11 +972,14 @@ function judgePreview(facts: BuildFacts): BuildStage {
       issues.push({ level: 'blocking', text: b, action: { label: '去处理', to: '/mini/versions' } })
     }
     for (const w of pre.warnings || []) {
-      issues.push({ level: 'warning', text: w, action: { label: '查看', to: '/mini/versions' } })
+      // 服务端 preflight 的 warnings 是服务端判定的实际风险 → risk 档，
+      // 不再混进 advice（那会稀释它的严重性）。
+      issues.push({ level: 'risk', text: w, action: { label: '查看', to: '/mini/versions' } })
     }
     if (pre.canPublish === false && !(pre.blocking || []).length) {
       issues.push({
-        level: 'warning',
+        // 判定矛盾 → 结论不可信，属risk（需要人看一眼），不是 advice
+        level: 'risk',
         text: '后台判定不能发布但未给出阻断项，通常意味着当前没有待发布的改动',
         action: { label: '查看待发布改动', to: '/mini/versions' },
       })
@@ -828,7 +993,7 @@ function judgePreview(facts: BuildFacts): BuildStage {
   })
   if (emptyPages.length) {
     issues.push({
-      level: 'warning',
+      level: 'risk',
       text: `${emptyPages.length} 个已上线页面没有名称，用户点击后难以辨识`,
       action: { label: '去补名称', to: '/mini/pages' },
     })
@@ -861,17 +1026,20 @@ function judgePublish(facts: BuildFacts): BuildStage {
     if (facts.liveReleaseAt) doneItems.push(`发布时间 ${facts.liveReleaseAt.slice(0, 16).replace('T', ' ')}`)
   } else {
     issues.push({
-      level: 'warning',
+      level: 'info',
       text: '尚未查到线上配置发布记录',
       action: { label: '查看发布记录', to: '/mini/versions' },
     })
   }
 
+  // 🔴 2026-10-06 降级为 info。
+  // 「有改动待发布」是**正常工作状态**，不是风险 ——
+  // 放在 warning 里会让真正的风险告警被淹没，运营久了就不看了。
   if (facts.pendingCount > 0) {
     issues.push({
-      level: 'warning',
-      text: `有 ${facts.pendingCount} 项改动已存草稿但未发布到线上`,
-      action: { label: '去发布配置', to: '/mini/versions' },
+      level: 'info',
+      text: `有 ${facts.pendingCount} 项改动已存草稿，发布后生效`,
+      action: { label: '查看发布', to: '/mini/versions' },
     })
   } else {
     doneItems.push('没有待发布的草稿改动')

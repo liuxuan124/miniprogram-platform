@@ -7,6 +7,11 @@ import { COUPON_DEFAULT_PROPS, normalizeCouponProps } from './coupon/couponSchem
 import { ARTICLE_LIST_DEFAULT_PROPS } from './articleFeed/articleListSchema'
 import { FLASH_SALE_DEFAULT_PROPS, normalizeFlashSaleProps } from './flashSale/flashSaleSchema'
 import { PRODUCT_LIST_DEFAULT_PROPS, normalizeProductListProps } from './productList/productListSchema'
+import {
+  WECHAT_CHANNEL_DEFAULT_PROPS,
+  WECHAT_CHANNEL_DEFAULT_STYLE,
+  validateWeChatChannelProps,
+} from './wechatChannel/wechatChannelSchema'
 
 const W = BRAND_WARM_COMPONENT_DEFAULTS
 
@@ -122,6 +127,21 @@ export const componentRegistry = new Map<ComponentType, ComponentDefinition>([
         }
         return warnings
       },
+    },
+  ],
+  // 视频号（同主体通道）：内嵌 channel-video / 跳转 openChannelsActivity / 主页入口三模式；
+  // 🔴 feedId 只能运营从视频号助手人工复制，微信无列表 API —— 校验提示已内置引导。
+  [
+    ComponentType.WeChatChannel,
+    {
+      type: ComponentType.WeChatChannel,
+      label: '视频号',
+      icon: 'VideoCamera',
+      category: 'content',
+      categoryLabel: '内容',
+      defaultProps: WECHAT_CHANNEL_DEFAULT_PROPS,
+      defaultStyle: WECHAT_CHANNEL_DEFAULT_STYLE,
+      validate: validateWeChatChannelProps,
     },
   ],
   [
@@ -304,8 +324,11 @@ export const componentRegistry = new Map<ComponentType, ComponentDefinition>([
         // 但**不能删** —— 删了会让 dataSourceBinding 校验判为「未配置」并在端上取不到数。
         data_source: {
           type: 'coupon',
-          params: { status: 'active' },
-          query: { status: 'active' },
+          // 🔴 状态值必须是后端真实枚举（draft/published/disabled）。
+          //    原来写的是 `active` —— 后端没有这个状态，靠「C 端接口恰好不解析该参数」侥幸能出数；
+          //    一旦接口开始按 status 过滤，券组件会直接空掉，而且运营在面板里看不到这个字段、无从排查。
+          params: { status: 'published' },
+          query: { status: 'published' },
         },
       }),
       defaultStyle: () => ({ margin_left: 10, margin_right: 10, border_radius: 10 }),
@@ -455,6 +478,8 @@ export const componentRegistry = new Map<ComponentType, ComponentDefinition>([
         title_lines: 2,
         text_color: '#333333',
         meta_color: '#7b8798',
+        // 按内容类型覆盖封面（2026-10-11）：默认空 = 全部类型继承全局
+        cover_by_type: {},
         data_source: {
           type: 'content',
           params: { status: 'published', contentType: 'note' },
@@ -922,22 +947,37 @@ export const componentRegistry = new Map<ComponentType, ComponentDefinition>([
       category: 'marketing',
       categoryLabel: '营销',
       defaultProps: () => ({
-        title: '客服',
-        icon: 'service',
-        icon_emoji: '🎧',
+        /* 内容 */
+        purpose: 'service',
+        name: '悬浮按钮',
+        label: '在线客服',
+        aria_label: '在线客服',
+        icon_source: 'builtin',
+        icon_key: 'phone',
         icon_image: '',
-        color: '#002FA7',
-        action_type: 'ai',
-        link_url: '/pages/service-chat/service-chat',
+        action_type: 'service',
+        link_url: '',
+        link_name: '',
         phone: '',
-        position: 'right_bottom',
-        offset_x: 16,
-        offset_y: 100,
+        /* 样式 */
+        shape: 'pill',
         size: 52,
         opacity: 100,
-        show_text: false,
-        draggable: true,
-        edge_hide: true,
+        color: '#002FA7',
+        icon_color: '',
+        text_color: '#FFFFFF',
+        shadow: 'soft',
+        /* 交互 —— 🔴 新建默认「固定停靠」：拖动与自动收边都关，
+           避免刚放上去就被误拖 / 2 秒后自己缩边（老配置不受影响，见 floatButtonSchema 注释） */
+        dock: 'right_bottom',
+        offset_x: 16,
+        offset_y: 100,
+        avoid_nav: true,
+        draggable: false,
+        edge_hide: false,
+        edge_delay: 3000,
+        show_after_scroll: false,
+        scroll_threshold: 400,
       }),
       defaultStyle: () => ({}),
       validate: (props) => {
@@ -1421,6 +1461,8 @@ export const componentRegistry = new Map<ComponentType, ComponentDefinition>([
           active_bg: '',
           active_text: '',
           text: '',
+          // '' = 未设置（保持原外观）。显式透明用 'transparent'，两者必须能区分。
+          bar_bg: '',
           sticky: true,
         },
         cardStyle: {
@@ -1429,6 +1471,9 @@ export const componentRegistry = new Map<ComponentType, ComponentDefinition>([
           radius: 16,
           shadow: 'light',
           image_ratio: 'square',
+          // 列表容器内边距，默认 = 改动前写死在卡片 margin 里的横向 16px，
+          // 所以「新拖一个组件」与「线上旧配置」外观一致。
+          container_pad: { top: 0, right: 16, bottom: 0, left: 16 },
         },
         // 截断行数默认 0 = 不截断。给默认 3 会把线上长文动态凭空截掉，属破坏性变更。
         visibility: {

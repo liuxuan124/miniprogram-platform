@@ -9,11 +9,17 @@
           :model-value="data.greet_skin || 'classic'"
           @change="(v: string) => emit('update', { greet_skin: v })"
         >
-          <el-radio value="classic">经典暖阁</el-radio>
-          <el-radio value="plain">墨太白 plain</el-radio>
+          <!--
+            🔴 2026-10-06 文案清理：原来直接写「经典暖阁」「墨太白 plain」。
+            两个问题：① `plain` 是**枚举值**直出，用户看到的是代码里的词；
+            ② 「暖阁」「墨太白」是**租户/品牌名**写死在通用面板上，换个客户就穿帮。
+            现在只描述**视觉差异**，用户按效果选，不按名字猜。
+          -->
+          <el-radio value="classic">经典样式</el-radio>
+          <el-radio value="plain">简洁样式</el-radio>
         </el-radio-group>
         <div class="ds-hint">
-          「墨太白 plain」= 白底搜索条 + 36px 首字头像。这是总开关，选了哪个就按哪个渲染。
+          「简洁样式」= 白底搜索条 + 36px 首字头像。此处只切换顶部视觉，下面「显示搜索 / 显示导航 / 通知铃 / 会员标签」各自独立。
         </div>
       </el-form-item>
       <el-form-item label="搜索提示">
@@ -26,15 +32,35 @@
         <el-switch :model-value="data.show_nav !== false" @change="(v: boolean) => emit('update', { show_nav: v })" />
       </el-form-item>
       <el-form-item label="通知铃">
-        <el-switch :model-value="data.show_notice !== false" @change="(v: boolean) => emit('update', { show_notice: v })" />
+        <!--
+          🔴 2026-10-06 互斥可视化。
+          画布渲染是 `v-if="会员标签" / v-else-if="通知铃"`（DslWarmBlock.vue:25-36），
+          即**会员标签开启时会压制通知铃**。但面板上两个开关一直各自独立可点，
+          互斥只写在 hint 文案里 → 用户两个都开、画布只显示一个，却不知道为什么。
+          现在：① 通知铃被压制时开关置为「实际不生效」的说明态；
+               ② 明确写出当前实际生效的是哪一个。
+        -->
+        <el-switch
+          :model-value="data.show_notice !== false"
+          :disabled="data.show_member_badge === true"
+          @change="(v: boolean) => emit('update', { show_notice: v })"
+        />
+        <span v-if="data.show_member_badge === true" class="ds-inline-note">已被会员标签替代，当前不显示</span>
       </el-form-item>
       <el-form-item label="会员标签">
         <el-switch
           :model-value="data.show_member_badge === true"
           @change="(v: boolean) => emit('update', { show_member_badge: v })"
         />
-        <div class="ds-hint">开启后右侧显示会员身份标签，替代通知铃样式</div>
+        <div class="ds-hint">开启后右上角显示会员身份标签，替代通知铃的位置（两者不同时显示）。</div>
       </el-form-item>
+      <!-- 当前实际生效项：两个开关都开着时，明确告诉用户看到的是哪个 -->
+      <div v-if="data.show_member_badge === true && data.show_notice !== false" class="ds-effect-note">
+        当前实际显示：<b>会员标签</b>（通知铃已被替代，如需同时显示请先关闭会员标签）
+      </div>
+      <div v-else-if="data.show_member_badge !== true && data.show_notice === false" class="ds-effect-note is-off">
+        当前实际显示：<b>都没有</b>（右上角留空）
+      </div>
       <template v-if="data.show_member_badge === true">
         <el-form-item label="未开通文案">
           <el-input
@@ -71,7 +97,7 @@
           controls-position="right"
           @change="(v: number | undefined) => emit('update', { greet_title_font_size: v ?? 20 })"
         />
-        <div class="ds-hint">墨太白建议 15</div>
+        <div class="ds-hint">建议 14～16px；0 表示使用组件默认字号。</div>
       </el-form-item>
       <el-form-item label="副标题字号">
         <el-input-number
@@ -81,7 +107,7 @@
           controls-position="right"
           @change="(v: number | undefined) => emit('update', { greet_sub_font_size: v ?? 11 })"
         />
-        <div class="ds-hint">墨太白建议 11.5（取 11 或 12）</div>
+        <div class="ds-hint">建议 11～12px；数值偏小在真机上更易读。</div>
       </el-form-item>
 
       <el-divider content-position="left">金刚区入口</el-divider>
@@ -96,17 +122,30 @@
         <span v-if="navSyncPending" class="nav-source__sync">同步中…</span>
       </div>
       <p class="ds-hint">
-        改动即时更新画布并自动同步到小程序端，无需再点保存。建议 5 个，最多 8 个。
+        <!--
+          🔴 2026-10-06 22:45 文案按**实测行为**重写（需求 10）。
+          核实结论：
+            · 改入口 → 立刻 emit 到组件 props → **画布即时变**（走编辑器自动存草稿）
+            · 同时 600ms 节流写 `warm_home_config`（PUT /api/v1/admin/system/configs）
+              → 这才是「小程序端下次打开生效」的那份
+            · **不影响线上**：线上要等右上角「发布配置」
+          原文案「自动同步到小程序端，无需再点保存」会让人以为改完就已上线；
+          而旧版编辑器提示又写「保存草稿后才会同步」—— 两处自相矛盾。
+          现在只说能确定的事实：画布即时变 + 自动存草稿 + 上线需手动发布。
+        -->
+        改动会即时反映到画布并自动保存草稿；同时同步到小程序端的全局入口配置。需要让线上用户看到时，再点右上角「发布配置」。
       </p>
       <div class="nav-list">
         <SubItemList
           :items="navs"
-          :title-of="(nv) => nv?.label || ''"
+          :title-of="(nv) => [nv?.icon, nv?.label].filter(Boolean).join(' ') || ''"
           :key-of="(nv, i) => nv?.key || i"
           add-text="添加入口"
           placeholder="未填写入口名称"
           empty-text="还没有配置入口"
           :default-open="0"
+          :add-disabled="navAtLimit"
+          :add-disabled-reason="`已达上限 ${NAV_MAX_ITEMS} 个，请先删除一个`"
           @add="addNav"
           @remove="(i) => removeNav(i)"
           @active-change="(p) => (activeNav = p)"
@@ -174,9 +213,17 @@
                   />
                   <el-button size="small" class="nav-icon-picker__btn" @click="pickIcon(curNi)">素材库</el-button>
                 </div>
+                <!--
+                  🔴 按 key 回写而不是行号（需求 5）：弹窗期间列表可能被排序/删除，
+                     行号会漂移导致写错项。找不到对应 key 就放弃写入。
+                -->
                 <AssetPickerDialog
                   v-model="iconPickerVisible"
-                  @select="(url: string) => patchNav(pickingIndex, { icon: url })"
+                  @select="(url: string) => {
+                    const i = indexOfNavKey(pickingKey)
+                    if (i >= 0) patchNav(i, { icon: url })
+                    else ElMessage.warning('该入口已被删除，图片未写入')
+                  }"
                 />
               </div>
               <label class="nav-field">
@@ -190,36 +237,58 @@
               </label>
               <label class="nav-field nav-field--wide">
                 <span class="nav-field__label">跳转路径</span>
-                <el-input
+                <!--
+                  🔴 2026-10-06 裸 el-input → PathPickerField。
+                  原来这里只能手打路径，打错没有任何提示，是「配了不跳转」的来源。
+                  同文件下方「会员标签跳转路径」早就在用这个组件，这里复用不新增依赖。
+                -->
+                <PathPickerField
                   :model-value="curNav.url"
                   placeholder="/pages/... 或 /pkg-xxx/xxx/xxx"
-                  @input="(v: string) => patchNav(curNi, { url: v })"
+                  @update:model-value="(v: string) => patchNav(curNi, { url: v })"
                 />
               </label>
               <div class="nav-field nav-field--switch">
                 <span class="nav-field__label">打开方式</span>
-                <el-tooltip content="页 = 普通页面跳转；Tab = 切换到小程序底部 Tab 页" placement="top">
-                  <el-switch
-                    :model-value="!!curNav.tab"
-                    inline-prompt
-                    active-text="Tab"
-                    inactive-text="页"
-                    @change="(v: boolean) => patchNav(curNi, { tab: v })"
-                  />
-                </el-tooltip>
+                <!--
+                  🔴 2026-10-06 「页 / Tab」→ 明确文字。
+                  原来用 el-switch 的 inline-prompt 显示单字「页」「Tab」，
+                  是面向实现的缩写（对应字段 tab），用户要猜「页」指什么。
+                  现在用下拉写全称，且默认值说清是什么。
+                -->
+                <el-select
+                  :model-value="curNav.tab ? 'tab' : 'page'"
+                  size="small"
+                  @change="(v: string) => patchNav(curNi, { tab: v === 'tab' })"
+                >
+                  <el-option label="普通页面（当前页跳转）" value="page" />
+                  <el-option label="底部导航页（Tab）" value="tab" />
+                </el-select>
               </div>
             </div>
           </template>
         </SubItemList>
       </div>
       <div class="nav-actions">
-        <el-button size="small" :disabled="navs.length >= 8" @click="addNav">+ 入口</el-button>
+        <!--
+          🔴 2026-10-06 数量状态 + 去掉重复的「+ 入口」按钮。
+          原来 SubItemList 内部已有一个「+ 添加入口」，面板底部又有一个「+ 入口」，
+          两个功能重复；且**两处都各写一份 `>= 8`**，常量一改就漏。
+          现在：新增入口只保留 SubItemList 内那一处（带上限禁用 + 原因提示），
+          底部改成**纯状态区**，常显「3/8」，并说明还剩几个 / 为何不能加。
+        -->
+        <span class="nav-actions__count" :class="{ 'is-limit': navAtLimit }">
+          已配置 <b>{{ navCountLabel }}</b>
+        </span>
+        <span v-if="navAtLimit" class="nav-actions__tip">
+          已达上限 {{ NAV_MAX_ITEMS }} 个，删除一个后才能新增
+        </span>
+        <span v-else class="nav-actions__tip">还可新增 {{ NAV_MAX_ITEMS - navs.length }} 个</span>
         <!--
           🔴 「保存到首页配置」按钮已移除（2026-10-06）：
           它要求运营改完必须记得点，否则画布与真机都停在旧值 ——
           这是「配了没生效」的主要来源。现在 commitNavs 即时 emit + 节流写全局。
         -->
-        <span v-if="navs.length >= 8" class="nav-actions__tip">已达上限 8 个</span>
       </div>
 
       <el-alert title="连续阅读天数、头像、昵称来自当前登录用户，不能在这里填写。" type="info" :closable="false" show-icon style="margin-top: 12px" />
@@ -227,7 +296,7 @@
 
     <template v-else-if="type === 'warm_authors'">
       <el-form-item label="区块标题">
-        <el-input :model-value="data.title" placeholder="墨太白出品" @input="emit('update', { title: $event })" />
+        <el-input :model-value="data.title" placeholder="如：平台推荐" @input="emit('update', { title: $event })" />
       </el-form-item>
       <el-form-item label="更多文案">
         <el-input :model-value="data.more_text" placeholder="全部作者 ›" @input="emit('update', { more_text: $event })" />
@@ -635,9 +704,8 @@
   </el-form>
 </template>
 
-import SubItemList from '../SubItemList.vue'
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, Delete, Link } from '@element-plus/icons-vue'
 import { getConfigsSilent, updateConfigs } from '@/api/system'
@@ -647,13 +715,13 @@ import FieldHint from '../FieldHint.vue'
 import PathPickerField from '../PathPickerField.vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
 import BuilderFieldItem from '../BuilderFieldItem.vue'
+import SubItemList from '../SubItemList.vue'
 import NumSliderRow from './NumSliderRow.vue'
 import ColumnPickerModal from '../ColumnPickerModal.vue'
 import { COLUMN_SORT_OPTIONS, COLUMN_CONFIG_DEFAULTS } from '../columnConfig'
 import BrandAuthorPickerModal, { type PickedAuthor } from '../BrandAuthorPickerModal.vue'
 import { listAuthors, authorHomePath, type AuthorRecord, type AuthorAggregateItem } from '@/api/author'
-// 🔴 与画布 DslWarmBlock 用**同一个 Symbol**，保证面板与画布读同一份预览视图
-import { WARM_PREVIEW_VIEW_KEY } from '@/composables/useWarmHomePreview'
+import { fetchWarmHomeAggregate } from '@/api/warmHome'
 
 /** 小程序端作者聚合列表接口（与后端 MpAuthorController 的 GET /api/v1/mp/authors 对齐） */
 const MpAuthorListApi = '/api/v1/mp/authors'
@@ -703,6 +771,17 @@ export type WarmAuthorItem = {
 
 
 
+/**
+ * 🔴 2026-10-06 修真实 Bug（本文件 6 处 `data.value?.xxx`）。
+ *
+ * `const { props: data } = defineProps(...)` 解构出的 `data` 是**普通对象**
+ * （Vue 3.5 响应式解构），**不是 ref** → `data.value` 恒 undefined。
+ *
+ * 这一段（专栏/资料类区块的读取参数）因为用了 `?.`，**不抛错、只静默失效**：
+ * limit / fetch_mode / sort_by / column_ids / auto_hide / preview_mock
+ * 六项永远读到 undefined → 全部回退默认值 → 用户改了没反应，
+ * 且控制台一条错都没有（比 PromoBannerProps 那个直接抛错更难查）。
+ */
 const { props: data, type } = defineProps<{ props: Record<string, any>; type?: string }>()
 const emit = defineEmits<{ update: [value: Record<string, any>] }>()
 
@@ -722,17 +801,17 @@ const FETCH_MODE_OPTIONS = [
 ]
 
 const columnLimit = computed(() => {
-  const n = Number(data.value?.limit ?? data.value?.count)
+  const n = Number(data.limit ?? data.count)
   if (!Number.isFinite(n)) return COLUMN_CONFIG_DEFAULTS.limit
   return Math.min(10, Math.max(1, Math.round(n)))
 })
 
 const columnFetchMode = computed(() =>
-  data.value?.fetch_mode === 'manual' ? 'manual' : 'auto',
+  data.fetch_mode === 'manual' ? 'manual' : 'auto',
 )
 
 const columnSortBy = computed(() => {
-  const v = String(data.value?.sort_by || '')
+  const v = String(data.sort_by || '')
   return v === 'hot' || v === 'manual' ? v : 'newest'
 })
 
@@ -741,7 +820,7 @@ const sortHint = computed(
 )
 
 const columnIds = computed<number[]>(() =>
-  (Array.isArray(data.value?.column_ids) ? data.value.column_ids : []).map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x)),
+  (Array.isArray(data.column_ids) ? data.column_ids : []).map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x)),
 )
 
 const columnSummary = computed(() =>
@@ -751,11 +830,11 @@ const columnSummary = computed(() =>
 const columnPickerOpen = ref(false)
 
 const columnAutoHide = computed(() =>
-  data.value?.auto_hide_when_empty !== false,
+  data.auto_hide_when_empty !== false,
 )
 
 /** 老 DSL 没有 preview_mock 键 → 默认开启（与 columnConfig.previewMockEnabled 同口径） */
-const columnPreviewMock = computed(() => data.value?.preview_mock !== false)
+const columnPreviewMock = computed(() => data.preview_mock !== false)
 
 function onColumnFetchModeChange(v: string | number) {
   // 切到 manual 时给个明确落点：从 auto 语义下没有 column_ids，保留已有即可
@@ -772,13 +851,22 @@ function onColumnIdsConfirm(ids: number[]) {
   })
 }
 
-/**
- * 画布正在用的那份预览视图（provide/inject 同一实例）。
- * 🔴 必须与 DslWarmBlock 拿的是**同一个 Symbol key**，
- * 否则就是「面板读一份、画布读另一份」的老问题。
- * 取不到时回落 null —— navs 会退到组件 props，不影响编辑。
+/*
+ * 🔴 2026-10-06 22:30 **删掉** `inject(WARM_PREVIEW_VIEW_KEY, null)`。
+ *
+ * 上一轮我在这里「修」过一个 TypeError（`warmView.value?.navs` 报错），
+ * 但那个修复方向是错的，本轮实测确认了两件事：
+ *   ① `warmView` 本来就是 **Ref**（useWarmHomePreview 返回 `Ref<WarmPreviewView>`），
+ *      `.value` 是正确写法 —— 我改成 `warmView?.navs` 反而读不到值。
+ *   ② 更关键：provide 在 **CanvasArea.vue:305**，属性面板挂在 editor 层，
+ *      **不在 CanvasArea 子树内** → Vue 的 provide/inject 沿组件树向下，
+ *      跨兄弟子树拿不到 → 这里 `inject(...)` **恒为 null**。
+ *      所以「面板拿画布那份 warmView」这条路**从一开始就不成立**。
+ *
+ * 真正的修法是面板自己拉同一份数据（见下方 `loadGlobalNavs`），
+ * 与画布共用 `/api/v1/mp/home/warm` 这个接口。
+ * 保留 import 只为类型清晰会误导后人，故一并移除。
  */
-const warmView = inject<any>(WARM_PREVIEW_VIEW_KEY as any, null)
 
 const navDraft = ref<WarmNavItem[]>([])
 const navSaving = ref(false)
@@ -803,30 +891,66 @@ const feedStatsMode = computed(() => {
 })
 
 /**
- * 🔴🔴 2026-10-06 修「已有 8 个入口但面板空白、无法编辑」
+ * 🔴🔴 2026-10-06 22:30 修「画布有 8 个入口、面板却空白且新增被禁用」
  *
- * 根因不是渲染坏了，是**面板与画布读的不是同一份数据**：
- *   · 画布 DslWarmBlock 读 warmView（= 全局 warm_home_config.navs，
- *     再由 mergeGreetFromBlocks 用组件 props.navs 覆盖）→ 能显示 8 个
- *   · 面板原来只读组件 props.navs → 组件没配就是空数组 → 走空态分支
- *   两者之间靠「保存到首页配置」按钮手动同步 → 平时永远不同步。
+ * ### 根因（不是渲染坏了，是**面板与画布读的不是同一份数据**）
+ *   · 画布 DslWarmBlock 读 `warmView.navs`：先取全局 `/api/v1/mp/home/warm`
+ *     的 navs，再由 `mergeGreetFromBlocks` 用组件 `props.navs` 覆盖 → 有 8 条
+ *   · 面板只读 `组件 props.navs`：组件没配 navs 就是空数组 → 走空态分支
+ *   · 两者之间原本靠一个「保存到首页配置」按钮手动同步 → **平时永远不同步**
  *
- * 现在口径与 `mergeGreetFromBlocks` **完全一致**（组件 props 优先，
- * 为空回落全局配置），并用 inject 拿画布正在用的那份 warmView，
- * 保证「面板看到的 = 画布看到的 = 真机看到的」。
+ * ### 为什么原来「inject warmView」那条路走不通（本轮实测确认）
+ *   `provide(WARM_PREVIEW_VIEW_KEY, ...)` 在 **CanvasArea.vue:305**，
+ *   而属性面板挂在 editor 层，**不在 CanvasArea 的子树内** ——
+ *   Vue 的 provide/inject 只沿组件树向下，跨兄弟子树拿不到。
+ *   所以面板里 `inject(KEY, null)` **恒为 null**，
+ *   `navs` 的全局回落分支实际上从未生效过（这就是面板一直空的原因）。
+ *   ⚠️ 这也纠正了上一轮的误判：我曾把 `warmView.value?.navs` 改成
+ *      `warmView?.navs`，那是**错的** —— warmView 本来就是 Ref，
+ *      且真正的问题是 inject 根本拿不到。已改回 `.value` 语义并改为自主取数。
+ *
+ * ### 现在的做法：面板自己拉一次全局配置
+ *   与画布**同一接口、同一字段**（`/api/v1/mp/home/warm` 的 `navs`），
+ *   合并口径与 `mergeGreetFromBlocks` 完全一致：**组件 props.navs 优先，为空回落全局**。
+ *   这样「面板看到的 = 画布看到的 = 真机看到的」。
  *
  * ⚠️ 两者都为空时**保持空列表**，不回落假数据 ——
- * 凭空写 5 条 DEFAULT_NAVS 进组件会被真机渲染出来，属于污染数据。
+ *   凭空写 5 条 DEFAULT_NAVS 进组件会被真机渲染出来，属于污染数据。
  */
+
+/** 从全局配置读到的原始入口（画布同源）。null = 尚未加载 */
+const globalNavs = ref<WarmNavItem[] | null>(null)
+/** 全局读取失败提示（只提示一次，不刷屏） */
+const globalNavsError = ref(false)
+
+async function loadGlobalNavs() {
+  try {
+    const res = await fetchWarmHomeAggregate()
+    const raw = (res as { data?: unknown })?.data ?? res
+    const list = (raw as { navs?: unknown })?.navs
+    globalNavs.value = Array.isArray(list)
+      ? (list as any[]).slice(0, NAV_MAX_ITEMS).map(normalizeNav)
+      : []
+  } catch {
+    // 拉不到就退化为「只看组件 props」，不阻断编辑
+    globalNavs.value = null
+    if (!globalNavsError.value) {
+      globalNavsError.value = true
+      ElMessage.warning('未能读取全局入口配置，下面显示的是本组件自己配置的入口')
+    }
+  }
+}
+
 const navs = computed<WarmNavItem[]>(() => {
   if (navDraft.value.length) return navDraft.value
+  // ① 组件自有配置优先（与 mergeGreetFromBlocks 同口径）
   if (Array.isArray(data.navs) && data.navs.length) {
-    return data.navs.map((n: any, i: number) => normalizeNav(n, i))
+    return data.navs.slice(0, NAV_MAX_ITEMS).map((n: any, i: number) => normalizeNav(n, i))
   }
-  // 回落画布同一数据源（全局 warm_home_config）
-  const fromView = warmView.value?.navs
-  if (Array.isArray(fromView) && fromView.length) {
-    return fromView.map((n: any, i: number) => normalizeNav(n, i))
+  // ② 回落全局配置（= 画布 DslWarmBlock 读的那一份）
+  const fromGlobal = globalNavs.value
+  if (Array.isArray(fromGlobal) && fromGlobal.length) {
+    return fromGlobal.map((n, i) => normalizeNav(n, i))
   }
   return []
 })
@@ -835,21 +959,21 @@ const navs = computed<WarmNavItem[]>(() => {
 const navSourceKind = computed(() => {
   if (navDraft.value.length) return 'block'
   if (Array.isArray(data.navs) && data.navs.length) return 'block'
-  if (Array.isArray(warmView.value?.navs) && warmView.value!.navs!.length) return 'global'
+  if (Array.isArray(globalNavs.value) && globalNavs.value.length) return 'global'
   return 'none'
 })
 
 const navSourceLabel = computed(() => {
   if (navDraft.value.length) return '组件自定义'
   if (Array.isArray(data.navs) && data.navs.length) return '组件自定义'
-  if (Array.isArray(warmView.value?.navs) && warmView.value!.navs!.length) return '全局首页配置'
+  if (Array.isArray(globalNavs.value) && globalNavs.value.length) return '全局首页配置'
   return '未配置'
 })
 
 /** 金刚区图标：支持素材库图片或 emoji 二选一 */
 const iconPickerVisible = ref(false)
-/** 正在挑图的那一行索引 */
-const pickingIndex = ref(0)
+/** 正在挑图的那一条入口的稳定标识（key）—— 不用行号，见 pickIcon 注释 */
+const pickingKey = ref('')
 
 /* =====================================================================
  * warm_authors 作者区块（V122 重构）
@@ -1248,9 +1372,23 @@ function isImageIcon(icon: unknown): boolean {
   return s.startsWith('/uploads/') || /^https?:\/\//i.test(s)
 }
 
+/**
+ * 打开素材库时**记住入口的稳定标识（key）**，而不是行号。
+ *
+ * 🔴 2026-10-06 22:40 需求 5：原来存的是 `pickingIndex`（位置下标）。
+ *    素材库弹窗开着的时候，用户仍能点面板上的上移/下移/删除 ——
+ *    列表一变，**下标就指向别的入口了**，选完图会写进错误的那一行
+ *    （表现为「我给第 3 个换了图，结果变的是第 5 个」）。
+ *    用 key 绑定则无论怎么排序/删除都对得上同一条。
+ */
 function pickIcon(index: number) {
-  pickingIndex.value = index
+  pickingKey.value = String(navs.value[index]?.key || `idx_${index}`)
   iconPickerVisible.value = true
+}
+
+/** 按 key 找当前下标；找不到（该项已被删除）时返回 -1，调用方据此放弃写入 */
+function indexOfNavKey(key: string): number {
+  return navs.value.findIndex((n) => String(n.key) === key)
 }
 
 function parseWarmHomeConfig(raw: string) {
@@ -1262,6 +1400,20 @@ function parseWarmHomeConfig(raw: string) {
   }
 }
 
+/**
+ * 金刚区入口数量上限。
+ * 🔴 原来这个 8 散落在**四处**（按钮 disabled / 满额提示文案 / addNav 早退 / 建议文案），
+ *    改一处漏三处 → 上限与实际行为对不上。抽成常量，模板与逻辑共用。
+ * 📌 与 categoryNavSchema 的 CATEGORY_NAV_MAX_ITEMS 同一套模式（那里还有 slice normalize）。
+ */
+const NAV_MAX_ITEMS = 8
+
+/** 是否已达上限（新增按钮据此禁用） */
+const navAtLimit = computed(() => navs.value.length >= NAV_MAX_ITEMS)
+
+/** 数量状态徽标：「3/8」，达上限时给出原因 */
+const navCountLabel = computed(() => `${navs.value.length}/${NAV_MAX_ITEMS}`)
+
 function normalizeNav(n: any, i: number): WarmNavItem {
   return {
     key: String(n?.key || `nav_${i}`),
@@ -1270,6 +1422,17 @@ function normalizeNav(n: any, i: number): WarmNavItem {
     url: String(n?.url || ''),
     tab: !!n?.tab,
   }
+}
+
+/**
+ * 规范化整份入口列表。
+ * 🔴 补 `slice(0, NAV_MAX_ITEMS)`：原来只在 UI 层拦（addNav 早退 + 按钮 disabled），
+ *    脏数据 / 历史数据 / 接口回填都可能超过 8 条 → 面板列出 9 条却写着「最多 8 个」，
+ *    用户无从判断该删哪一条。normalize 层兜底才能保证「显示即合法」。
+ */
+function normalizeNavList(raw: any): WarmNavItem[] {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, NAV_MAX_ITEMS).map(normalizeNav)
 }
 
 /**
@@ -1338,12 +1501,21 @@ function moveNav(index: number, delta: number) {
 }
 
 function removeNav(index: number) {
-  if (navs.value.length <= 1) return
+  if (navs.value.length <= 1) {
+    // 🔴 原来静默 return：按钮可点、点了没反应、也没提示，
+    //    用户会以为按钮坏了。至少给一次明确告知。
+    ElMessage.warning('至少保留 1 个入口；如需清空，请在「显示导航」里关闭金刚区。')
+    return
+  }
   commitNavs(navs.value.filter((_, i) => i !== index))
 }
 
 function addNav() {
-  if (navs.value.length >= 8) return
+  // 用常量而不是字面量，避免「文案说 8、代码写 10」这类漂移
+  if (navAtLimit.value) {
+    ElMessage.warning(`最多 ${NAV_MAX_ITEMS} 个入口，请先删除一个再新增。`)
+    return
+  }
   commitNavs([
     ...navs.value.map((n) => ({ ...n })),
     { key: `nav_${Date.now().toString(36)}`, icon: '⭐', label: '新入口', url: '/pages/index/index', tab: false },
@@ -1375,11 +1547,22 @@ async function hydrateNavs() {
       navHydrated.value = true
       return
     }
-    const { cfg } = await loadWarmHomeHit()
-    const remote = Array.isArray(cfg.navs) ? cfg.navs as WarmNavItem[] : []
-    if (remote.length) {
-      navDraft.value = remote.map((n, i) => normalizeNav(n, i))
-      emit('update', { navs: navDraft.value.map((n) => ({ ...n })) })
+    // 🔴 2026-10-06 22:30 改用**画布同源接口** `/api/v1/mp/home/warm` 的 navs，
+    // 而不是自己解 warm_home_config。
+    //
+    // 为什么：画布 DslWarmBlock 读的是 `fetchWarmHomeAggregate()` 的 navs
+    // （经 buildWarmPreviewView + mergeGreetFromBlocks）；
+    // 面板原来读的是 `system/configs` 里裸的 warm_home_config.navs ——
+    // **两者可能不一致**（聚合层会做 label 归一、内容合并等加工），
+    // 于是出现「面板 0 条 / 画布 8 条」这类对不上的现象。
+    // 现在两边读同一个接口的同一个字段，口径必然一致。
+    await loadGlobalNavs()
+    if (Array.isArray(globalNavs.value) && globalNavs.value.length) {
+      navDraft.value = globalNavs.value.map((n, i) => normalizeNav(n, i))
+      // ⚠️ 这里**不** emit 到组件：面板展示全局入口不等于组件要接管它。
+      // 用户一旦增删改，commitNavs 才写入 props.navs（= 显式接管）。
+      // 若这里就 emit，运营只是「看了一眼」就把全局配置固化进组件，
+      // 之后全局改值本页不跟随 —— 反而制造新的不一致。
     }
     // 🔴 2026-10-06：这里**不再**回落 DEFAULT_NAVS。
     // 原来往 navDraft 塞 5 条假数据，会随下次 commit 一起写进组件 props，
@@ -1496,12 +1679,27 @@ onMounted(() => {
 }
 .nav-item__grid {
   display: grid;
-  /* 图标 / 文案 / 开关各一列，跳转路径占剩余宽度。
-     图标列给 132px：既能显示 emoji，也能放下「预览/输入 + 素材库按钮」而不换行。 */
-  grid-template-columns: 148px 84px minmax(96px, 1fr) 58px;
+  /*
+   * 🔴 2026-10-06 22:40 改两列 + 路径独占整行。
+   *
+   * 原来是 4 列 `148px 84px minmax(96px,1fr) 58px`：
+   * 在 380px 的属性面板里减去 3 个固定列 + 3 个 gap，路径只剩约 96px ——
+   * `/pkg-content/content-list/content-list` 这种真实路径
+   * **只能看到 `/pkg-cont…`**，用户无法确认自己填的是哪条路径，
+   * 也不利于横向对比多条入口。
+   *
+   * 现在：第一行「图标 + 文案」，第二行「跳转路径」整行，
+   * 第三行「打开方式」。窄面板（≤460px）退化为单列，不产生横向溢出。
+   */
+  grid-template-columns: 132px minmax(0, 1fr);
   gap: 8px;
   align-items: end;
 }
+/* 跳转路径：独占一整行（4 列布局时它只剩 ~96px，长路径看不全） */
+.nav-item__grid > .nav-field--wide {
+  grid-column: 1 / -1;
+}
+
 .nav-field {
   display: flex;
   flex-direction: column;
@@ -1864,10 +2062,10 @@ onMounted(() => {
 .nav-actions__spacer {
   flex: 1;
 }
-/* 窄侧栏：文案与图标并排、路径与开关各占整行，仍保持「一条入口一块卡片」的分组感 */
+/* 窄侧栏：退化为单列，仍保持「一条入口一块卡片」的分组感 */
 @media (max-width: 460px) {
   .nav-item__grid {
-    grid-template-columns: 148px 1fr;
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;
   }
   .nav-field--wide,
@@ -1942,12 +2140,53 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
   margin-top: 8px;
 }
 
+/* 数量状态徽标：常显「已配置 3/8」，达上限转强调色 */
+.nav-actions__count {
+  color: var(--text-secondary, #6b5b4e);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.nav-actions__count b {
+  color: var(--text, #2a1f17);
+  font-weight: 600;
+}
+.nav-actions__count.is-limit b {
+  color: var(--el-color-primary, #b4430f);
+}
+
 .nav-actions__tip {
-  color: #a89c8d;
+  color: var(--text-muted, #a1897a);
   font-size: 11px;
+}
+
+/* 行内互斥说明（跟在开关右边，不另起一行占版面） */
+.ds-inline-note {
+  margin-left: 8px;
+  color: var(--text-muted, #a1897a);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* 「当前实际显示什么」：把隐式的 v-if/v-else-if 优先级摊开给用户看 */
+.ds-effect-note {
+  margin: -4px 0 10px;
+  padding: 6px 9px;
+  color: var(--text-secondary, #6b5b4e);
+  font-size: 11.5px;
+  line-height: 1.5;
+  background: var(--wb-soft, #fbf8f4);
+  border-left: 2px solid var(--el-color-primary, #b4430f);
+  border-radius: 0 5px 5px 0;
+}
+.ds-effect-note b {
+  color: var(--text, #2a1f17);
+}
+.ds-effect-note.is-off {
+  border-left-color: var(--border-strong, #d6c8b6);
 }
 
 </style>

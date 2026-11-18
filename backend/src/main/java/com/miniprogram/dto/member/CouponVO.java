@@ -50,6 +50,13 @@ public class CouponVO {
     @Schema(description = "每人限领数量")
     private Integer perUserLimit;
 
+    /**
+     * 当前用户是否已达领取上限（perUserLimit 为空 = 不限领，恒为 false）。
+     * 前端据此把「立即领取」切成「去使用/已领取」，避免用户点了必然失败的领取。
+     */
+    @Schema(description = "当前用户是否已达领取上限")
+    private Boolean claimed;
+
     @Schema(description = "状态: draft/published/disabled")
     private String status;
 

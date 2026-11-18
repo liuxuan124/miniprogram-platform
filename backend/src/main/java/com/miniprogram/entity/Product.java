@@ -46,6 +46,9 @@ public class Product implements Serializable {
     @Schema(description = "简介")
     private String description;
 
+    @Schema(description = "卖点列表(JSON字符串数组)，渲染为详情页「你将获得」")
+    private String gains;
+
     @Schema(description = "详情(富文本)")
     private String detail;
 

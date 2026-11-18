@@ -77,21 +77,33 @@ export interface ProductRecord {
   name: string
   category_id: number
   category_name?: string
+  /**
+   * 🔴 后端 ProductDetailVO 实际返回 camelCase（2026-10-28 实测）：
+   * categoryName/mainImage/price/stock 等。两种命名都声明，读端用 helper 兜。
+   */
+  categoryName?: string
   /** 关联作者档案ID（可空） */
   authorId?: number
   author_id?: number
   /** 关联作者昵称（后台列表展示用；可空） */
   author_name?: string
+  authorName?: string
   productType?: string
   description?: string
   content?: string
   main_image: string
+  /** 后端真实字段名（camelCase），与 main_image 二选一存在 */
+  mainImage?: string
   images?: string[]
   status: ProductStatus | string
   skus: SkuItem[]
   min_price?: number
+  /** 列表接口返回的最低价（camelCase，与 min_price 二选一） */
+  minPrice?: number
   max_price?: number
   total_stock?: number
+  /** 列表接口返回的库存（camelCase） */
+  stock?: number
   sort: number
   created_at: string
   updated_at: string

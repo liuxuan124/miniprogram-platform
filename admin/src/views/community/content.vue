@@ -99,15 +99,24 @@
     </div>
     <div v-else class="post-list">
       <div v-for="p in filteredPosts" :key="p.id" class="post-card" :class="{ pinned: p.pinned, essence: p.essence, hidden: p.hidden }">
+        <!--
+          2026-10-30（lx：卡片头部作者信息居中悬空）：
+          改前 `.post-head` 是 `justify-content: space-between`，checkbox / 作者块 / 标签组
+          是三个**平级** flex 子项 —— 作者块被 space-between 推到卡片正中，左侧出现大片空白。
+          现在把 checkbox 与作者信息包进 `.post-head-left`（紧贴左侧），
+          标签组靠 `margin-left:auto` 贴右，无论标签多少都稳定贴边。
+        -->
         <div class="post-head">
-          <label class="post-check" title="选择用于批量操作" @click.stop>
-            <input type="checkbox" :checked="selectedIds.includes(p.id)" @change="toggleSelect(p.id)" />
-          </label>
-          <div class="post-author">
-            <div class="avatar">{{ (p.authorName || '?').slice(0, 1) }}</div>
-            <div>
-              <div class="post-name">{{ p.authorName || '匿名' }}</div>
-              <div class="post-time">{{ fmt(p.createTime) }}</div>
+          <div class="post-head-left">
+            <label class="post-check" title="选择用于批量操作" @click.stop>
+              <input type="checkbox" :checked="selectedIds.includes(p.id)" @change="toggleSelect(p.id)" />
+            </label>
+            <div class="post-author">
+              <div class="avatar">{{ (p.authorName || '?').slice(0, 1) }}</div>
+              <div>
+                <div class="post-name">{{ p.authorName || '匿名' }}</div>
+                <div class="post-time">{{ fmt(p.createTime) }}</div>
+              </div>
             </div>
           </div>
           <div class="post-badges">
@@ -123,8 +132,14 @@
         </div>
         <div class="post-body" @click="openDetail(p)">
           <span v-if="p.topic" class="post-topic">#{{ p.topic }}</span>
-          <span v-if="p.title" class="post-title">{{ p.title }}</span>
-          <span class="post-text">{{ shortText(p.textContent) }}</span>
+          <!--
+            2026-10-30（lx：标题与正文重复渲染）：
+            动态的 title 常是**从正文截取的前几十个字**，改前无条件同时渲染
+            `title` 与 `textContent` → 同一句话一粗一细连排两遍。
+            现在用 `showPostTitle(p)` 判定：title 为空、或 title 是正文前缀时不渲染 title。
+          -->
+          <span v-if="showPostTitle(p)" class="post-title">{{ p.title }}</span>
+          <span class="post-text" :class="{ 'post-text--own-line': showPostTitle(p) }">{{ shortText(p.textContent) }}</span>
         </div>
         <div class="post-stats">
           <span>♡ {{ p.likeCount ?? p.likes ?? 0 }}</span>
@@ -137,11 +152,16 @@
           <button class="btn-act" @click="toggleEssence(p)">{{ p.essence ? '取消精华' : '加精' }}</button>
           <button class="btn-act" @click="toggleHide(p)">{{ p.hidden ? '取消隐藏' : '隐藏' }}</button>
           <button class="btn-act" @click="togglePublish(p)">{{ p.status === 'published' ? '下架' : '上架' }}</button>
+          <!--
+            2026-10-30：社区归属下拉原来 `max-width:130px` → 社区名被截成「暖阁星球 · 内...」。
+            改 min-width:180 + width:auto，并让它独占「常规运营操作」这一组。
+          -->
           <select class="btn-act act-select" :value="p.communityId" @change="changeComm(p, ($event.target as HTMLSelectElement).value)">
             <option value="">未归属</option>
             <option v-for="c in comms" :key="c.id" :value="c.id">{{ c.emoji || '🪐' }} {{ c.name }}</option>
           </select>
-          <button class="btn-act" @click="reachAuthor(p)">联系作者</button>
+          <!-- 危险/对外操作推到右下角：margin-left:auto 与左侧常规运营操作拉开距离，防误触 -->
+          <button class="btn-act act-reach" @click="reachAuthor(p)">联系作者</button>
           <button class="btn-act btn-danger" @click="removePost(p)">删除</button>
         </div>
       </div>
@@ -281,6 +301,7 @@ import {
   listCommunityPosts, createCommunityPost, updateCommunityPost, reachUsers,
   type CommunityPost,
 } from '@/api/memberOps'
+import { shouldRenderTitle } from './postTitle'
 
 const route = useRoute()
 const router = useRouter()
@@ -416,6 +437,15 @@ function heatLabel(t: { count: number; likes: number; comments: number }) {
   return '普通'
 }
 function shortText(s?: string) { return (s || '').slice(0, 120) + ((s || '').length > 120 ? '...' : '') }
+
+/**
+ * 是否该独立渲染标题（2026-10-30）。
+ * 🔴 判定逻辑在 `postTitle.ts`（纯函数 + 单测锁定），这里只做字段适配，
+ *   ⛔ 不要在本文件里再写一份 —— 两处各写一份必然漂开。
+ */
+function showPostTitle(p: CommunityPost) {
+  return shouldRenderTitle(p.title, p.textContent)
+}
 function fmt(s?: string) {
   if (!s) return '-'
   const d = new Date(s.length === 10 ? s + 'T00:00:00' : s)
@@ -599,12 +629,21 @@ watch(() => route.params.id, (nv, ov) => { if (nv !== ov && nv) load() })
 .post-card.pinned { border-left: 3px solid #C08E6E; }
 .post-card.essence { border-left: 3px solid #EF9F27; }
 .post-card.hidden { opacity: .55; }
-.post-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.post-author { display: flex; align-items: center; gap: 8px; }
+/*
+ * 2026-10-30：改前 `justify-content: space-between` 把 checkbox / 作者块 / 标签组
+ * 当成三个平级子项 → 作者信息被推到卡片正中，左侧巨大空白。
+ * 现在只有「左侧组合」与「右侧标签组」两个子项，作者块紧贴左边。
+ */
+.post-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.post-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* 作者昵称过长时省略，不把标签组挤走 */
+.post-author { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.post-author > div:last-child { min-width: 0; }
+.post-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; background: #C08E6E; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; }
-.post-name { font-size: 13px; font-weight: 500; }
 .post-time { font-size: 11px; color: var(--color-text-tertiary, #aaa); }
-.post-badges { display: flex; gap: 4px; }
+/* 标签组始终贴右（margin-left:auto 比 space-between 更稳，标签多少都不影响作者块位置） */
+.post-badges { display: flex; gap: 4px; align-items: center; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
 .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
 .badge-pin { background: #FAEEDA; color: #854F0B; }
 .badge-ess { background: #EAF3DE; color: #3B6D11; }
@@ -617,13 +656,45 @@ watch(() => route.params.id, (nv, ov) => { if (nv !== ov && nv) load() })
 .badge-warn { background: #FCEBEB; color: #A32D2D; }
 .post-check { display: flex; align-items: center; cursor: pointer; }
 .post-check input { cursor: pointer; width: 15px; height: 15px; }
-.post-title { font-weight: 500; color: var(--color-text-primary, #222); margin-right: 6px; }
-.act-select { max-width: 130px; }
+/*
+ * 2026-10-30：标题与正文分层。
+ * · 有独立标题时：标题独立成行加粗，正文换行 + 次要色 + 最多 2 行省略
+ * · 标题被判为「正文前缀」时不渲染标题，正文单独展示（不再重复）
+ */
+.post-title {
+  display: block; font-weight: 600; font-size: 14px; color: var(--color-text-primary, #222);
+  margin-bottom: 4px; line-height: 1.45;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.post-text { color: var(--color-text-primary, #222); }
+/* 与标题同屏出现时，正文降级为次要文本色 + 2 行截断 */
+.post-text--own-line {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--color-text-secondary, #666);
+  font-size: 12.5px; line-height: 1.6;
+}
+.act-select {
+  /*
+   * 2026-10-30：原 `max-width: 130px` 把社区名截成「暖阁星球 · 内...」。
+   * 改为 min-width 180 + width auto：短名字自适应，长名字最多 200px 再省略。
+   */
+  min-width: 180px; width: auto; max-width: 200px;
+  text-overflow: ellipsis;
+}
 .post-body { font-size: 13px; color: var(--color-text-primary, #222); line-height: 1.6; margin-bottom: 8px; cursor: pointer; }
 .post-body:hover { color: #C08E6E; }
 .post-topic { color: #C08E6E; margin-right: 4px; }
 .post-stats { display: flex; gap: 16px; font-size: 12px; color: var(--color-text-tertiary, #999); margin-bottom: 8px; }
-.post-actions { display: flex; gap: 6px; }
+.post-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+/*
+ * `flex-wrap: wrap` 下 `margin-left:auto` 在换行场景会失效，
+ * 所以同时给一个稳妥的最小左边距 —— 窄屏不换行时靠 auto 顶到最右，
+ * 换行后也至少有 16px 间距，不会和「移动社区」挨在一起误触。
+ */
+.act-reach { margin-left: auto; }
+.post-actions .act-reach { padding-left: 10px; }
+.post-actions > .btn-danger { margin-left: 4px; }
 .btn-act { padding: 4px 10px; border: 1px solid var(--color-border-tertiary, #ddd); background: transparent; border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--color-text-secondary, #666); }
 .btn-act:hover { border-color: #C08E6E; color: #C08E6E; }
 .btn-danger { color: #D85A30; }

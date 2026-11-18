@@ -41,4 +41,29 @@
 .result-item .desc { margin-top: 8rpx; font-size: 22rpx; color: #727a8c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { text-align: center; padding: 100rpx 0; color: #a5abb9; font-size: 26rpx; }
 .empty .e { font-size: 64rpx; margin-bottom: 16rpx; opacity: .45; }
+/* 空状态主副文案（2026-10-07 可配）。
+   ⚠️ 主文案必须 display:block —— 原来 <text> 是 inline，
+   加了 .t 类但没改 display 的话「主+副」会挤在同一行中间断成两截。 */
+.empty .t { display: block; font-size: 26rpx; color: #727a8c; }
+.empty .h { display: block; margin-top: 10rpx; font-size: 22rpx; color: #a5abb9; }
 .pad { height: 80rpx; }
+
+/* ── 模板变体（2026-10-07）──────────────────────────────────────────
+   simple / rich 的差异**主要在 wxml 的区块有无**（结构差异），
+   这里只补"结构之外的视觉收尾"：
+     simple → 页面留白更紧、无卡片阴影（结果流贴近原生搜索）
+     rich   → 区块带左侧强调线、结果摘要放开两行
+   ⚠️ 不要在这里写"换个颜色就算新模板" —— 那是换皮不是模板。 */
+.search-page.is-simple .block { box-shadow: none; }
+.search-page.is-simple .result-item { box-shadow: none; }
+.search-page.is-simple .block { padding: 20rpx; }
+
+.search-page.is-rich .block { border-left: 6rpx solid #2f5bff; }
+.search-page.is-rich .result-item .desc {
+  /* 两行截断：WXSS 里 line-clamp 需要 display:-webkit-box */
+  display: -webkit-box;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}

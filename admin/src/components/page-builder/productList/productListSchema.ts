@@ -61,6 +61,17 @@ export type ProductPageStrategy = 'fixed' | 'stream'
 /** 角标模式 */
 export type ProductBadgeMode = 'none' | 'autoDiscount' | 'hot' | 'custom'
 
+/**
+ * 商品图宽高比（2026-10-29 新增）。
+ * 🔴 此前渲染器把网格图容器写死 `aspect-ratio: 16/9` + `object-fit: cover`，
+ *   1:1 电商主图 / 带标题的竖版海报上下被裁（lx：「商品封面图展示不全、文字被切半」）。
+ * 现在由运营在样式面板选，缺省 1:1（主流电商主图规范）。
+ */
+export type ProductImageAspect = '1:1' | '4:3' | '3:4' | '16:9' | 'auto'
+
+/** 图片填充模式（2026-10-29 新增） */
+export type ProductImageFit = 'cover' | 'contain'
+
 export interface ProductListProps {
   /* 内置标题行 */
   show_title: boolean
@@ -104,6 +115,12 @@ export interface ProductListProps {
   item_gap: number
   item_border_radius: number
   image_border_radius: number
+
+  /* 样式：图片（2026-10-29 新增） */
+  /** 图片容器宽高比；auto = 不限制，按原图比例自然撑开 */
+  image_aspect_ratio: ProductImageAspect
+  /** 图片填充方式；contain = 完整显示，cover = 裁剪铺满 */
+  image_fit: ProductImageFit
 
   /* 样式：排版 */
   title_font_size: number
@@ -202,6 +219,32 @@ export const PRODUCT_BADGE_MODE_OPTIONS: Array<{ value: ProductBadgeMode; label:
   { value: 'custom', label: '自定义', desc: '最多 4 字' },
 ]
 
+/** 图片比例选项（2026-10-29 新增） */
+export const PRODUCT_IMAGE_ASPECT_OPTIONS: Array<{ value: ProductImageAspect; label: string; desc: string }> = [
+  { value: '1:1', label: '1:1 正方形', desc: '主流电商主图，标题与图标完整可见' },
+  { value: '4:3', label: '4:3 横图', desc: '略扁的横版，常规商品图' },
+  { value: '3:4', label: '3:4 竖图', desc: '竖版海报、竖屏素材' },
+  { value: '16:9', label: '16:9 宽屏', desc: '横幅大图，适合场景图' },
+  { value: 'auto', label: '自适应原图', desc: '不限制比例，按原图自然撑开高度' },
+]
+
+/** 填充方式选项（2026-10-29 新增） */
+export const PRODUCT_IMAGE_FIT_OPTIONS: Array<{ value: ProductImageFit; label: string; desc: string }> = [
+  { value: 'contain', label: '完整显示', desc: '不裁切，非标准比例留白（推荐）' },
+  { value: 'cover', label: '裁剪铺满', desc: '填满容器，超出部分裁掉' },
+]
+
+/** CSS aspect-ratio 值（auto → 空串，表示不限制） */
+export function resolveImageAspectCss(aspect: ProductImageAspect): string {
+  switch (aspect) {
+    case '1:1': return '1 / 1'
+    case '4:3': return '4 / 3'
+    case '3:4': return '3 / 4'
+    case '16:9': return '16 / 9'
+    default: return ''
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* 默认值                                                              */
 /* ------------------------------------------------------------------ */
@@ -239,6 +282,10 @@ export const PRODUCT_LIST_DEFAULT_PROPS: ProductListProps = {
   item_gap: PRODUCT_LIST_GAP.fallback,
   item_border_radius: PRODUCT_LIST_CARD_RADIUS.fallback,
   image_border_radius: PRODUCT_LIST_IMAGE_RADIUS.fallback,
+
+  // 2026-10-29：缺省 1:1 + contain —— 保证 1:1 电商主图/带标题海报完整可见
+  image_aspect_ratio: '1:1',
+  image_fit: 'contain',
 
   title_font_size: PRODUCT_LIST_TITLE_SIZE.fallback,
   price_font_size: PRODUCT_LIST_PRICE_SIZE.fallback,
@@ -434,6 +481,19 @@ export function normalizeProductListProps(raw: Record<string, any> | undefined |
       layout === 'row' ? 10 : PRODUCT_LIST_IMAGE_RADIUS.fallback,
     ),
 
+    /*
+     * 2026-10-29 新增两条图片字段。
+     * 🔴 向后兼容：旧草稿/已发布页面**没有**这两个键 → 走缺省 1:1 + contain。
+     *   这正是本次要修的效果（原写死 16:9 + cover 会裁掉 1:1 主图上下），
+     *   所以老页面加载后图片会「变完整」，属于预期行为。
+     */
+    image_aspect_ratio: pickString(
+      p.image_aspect_ratio,
+      ['1:1', '4:3', '3:4', '16:9', 'auto'] as const,
+      '1:1',
+    ),
+    image_fit: pickString(p.image_fit, ['cover', 'contain'] as const, 'contain'),
+
     title_font_size: clampNumber(p.title_font_size, PRODUCT_LIST_TITLE_SIZE.min, PRODUCT_LIST_TITLE_SIZE.max, 1, PRODUCT_LIST_TITLE_SIZE.fallback),
     price_font_size: clampNumber(
       p.price_font_size ?? p.subtitle_font_size,
@@ -550,6 +610,19 @@ export const PRODUCT_LIST_PROPS_SCHEMA = {
     item_gap: { type: 'number', minimum: 0, maximum: 24, default: 8 },
     item_border_radius: { type: 'number', minimum: 0, maximum: 24, default: 12 },
     image_border_radius: { type: 'number', minimum: 0, maximum: 24, default: 0 },
+
+    image_aspect_ratio: {
+      type: 'string',
+      description: '图片容器宽高比；auto = 按原图自然撑开',
+      enum: PRODUCT_IMAGE_ASPECT_OPTIONS.map((o) => o.value),
+      default: '1:1',
+    },
+    image_fit: {
+      type: 'string',
+      description: '图片填充方式：contain 完整显示 / cover 裁剪铺满',
+      enum: PRODUCT_IMAGE_FIT_OPTIONS.map((o) => o.value),
+      default: 'contain',
+    },
 
     title_font_size: { type: 'number', minimum: 10, maximum: 22, default: 14 },
     price_font_size: { type: 'number', minimum: 10, maximum: 28, default: 13 },

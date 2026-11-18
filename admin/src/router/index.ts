@@ -193,6 +193,22 @@ export const asyncRoutes: RouteRecordRaw[] = [
         meta: { title: '登录页', hidden: true, roles: ['super_admin', 'content_ops'], permissions: ['page:list'] },
       },
       {
+        // 2026-10-07：搜索页版式配置（需求六「搜索页模板」）。
+        // hidden: 侧栏仍只显示四个入口（搭建工作台/页面管理/版本管理/模板管理），
+        // 搜索页从这里深链进入 —— 固定页配置不该挤占主导航。
+        path: 'search-config',
+        name: 'PageBuilderSearchConfig',
+        component: () => import('@/views/page-builder/search-config.vue'),
+        meta: { title: '搜索页', hidden: true, roles: ['super_admin', 'content_ops'], permissions: ['page:list'] },
+      },
+      {
+        // 2026-10-07：内容详情页版式配置（需求六「内容详情也要有模板」）。
+        path: 'detail-config',
+        name: 'PageBuilderDetailConfig',
+        component: () => import('@/views/page-builder/detail-config.vue'),
+        meta: { title: '内容详情页', hidden: true, roles: ['super_admin', 'content_ops'], permissions: ['page:list'] },
+      },
+      {
         path: 'templates',
         redirect: '/mini/templates',
       },

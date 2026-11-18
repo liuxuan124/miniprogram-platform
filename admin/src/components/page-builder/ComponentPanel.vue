@@ -213,40 +213,64 @@
             </div>
 
             <!--
-              分组渲染：rows 是一个扁平的 [{kind:'sub'|'item', ...}] 序列，
-              交给 v-for 一条条输出。**不要用 v-show 过滤 + v-else 分支**——
-              那样模板会重复三遍卡片结构，改样式必漏，且 v-show 仍占 grid 格子
-              （隐藏项照样撑出一列空白）。
+              分组渲染：**每个分组一个容器**（微标题 + 卡片网格）。
+
+              🔴 2026-10-10：原来是「标题、卡片、标题、卡片…」摊平进同一个网格
+              （注释里还写着"不要用 v-show 过滤"）。扁平结构下微标题的 sticky
+              **包含块是整个网格而不是它自己的分组**，滚动时会出现
+              「A 组标题钉住去盖住 B 组卡片」「多个标题叠在同一位置」。
+              拆出 `.subgroup` 后包含块 = 本分组，标题只在自己组内吸顶。
+
+              ⚠️ 卡片结构仍然只有**这一处**，别再按 v-if/v-show 分支出第二份。
             -->
-            <template v-for="(row, ri) in categoryRows(cat.value)" :key="`${cat.value}-${ri}`">
-              <div v-if="row.kind === 'sub'" class="subgroup-label">{{ row.label }}</div>
-              <ComponentHelpTip
-                v-else
-                :type="row.item.type"
-                :label="row.item.label"
-                :icon="row.item.icon"
-                :category-label="row.item.categoryLabel"
-                :category="cat.value"
-              >
-                <button
-                  class="component-card"
-                  :class="[`is-${cat.value}`, { active: pageStore.selectedComponent?.type === row.item.type }]"
-                  draggable="true"
-                  @dragstart="handleDragStart($event, row.item.type)"
-                  @click="handleAdd(row.item.type)"
+            <div
+              v-for="grp in categoryGroups(cat.value)"
+              :key="`${cat.value}-${grp.key}`"
+              class="subgroup"
+            >
+              <div v-if="grp.label" class="subgroup-label">{{ grp.label }}</div>
+              <div class="subgroup-grid">
+                <ComponentHelpTip
+                  v-for="item in grp.items"
+                  :key="item.type"
+                  :type="item.type"
+                  :label="item.label"
+                  :icon="item.icon"
+                  :category-label="item.categoryLabel"
+                  :category="cat.value"
                 >
-                  <span class="component-icon">
-                    <el-icon :size="15"><component :is="iconMap[row.item.icon]" /></el-icon>
-                  </span>
-                  <span
-                    class="component-name"
-                    :class="{ 'component-name--long': isLongLabel(row.item.label) }"
+                  <!--
+                    🔴 `active` 按 **type** 判定在本组件里是正确的（2026-10-06 核对）：
+                    组件库是「一个组件类型一张卡」，同类型在库里**只有一张卡**，
+                    不存在「同类型第 2 个实例一起高亮」的问题 ——
+                    那是画布侧才有的（画布可以摆 3 个商品列表）。
+                    画布侧的多实例区分由 BaseRenderer 的 outline 负责，两边机制不同。
+                    title/aria-label：卡片名会被 ellipsis / line-clamp 截断，
+                    没有 title 就无从查看全名（同文件的 .recent-chip / .cat-tabs__item 都有）。
+                  -->
+                  <button
+                    class="component-card"
+                    :class="[`is-${cat.value}`, { active: pageStore.selectedComponent?.type === item.type }]"
+                    :title="item.label"
+                    :aria-label="`添加${item.label}`"
+                    :aria-pressed="pageStore.selectedComponent?.type === item.type"
+                    draggable="true"
+                    @dragstart="handleDragStart($event, item.type)"
+                    @click="handleAdd(item.type)"
                   >
-                    {{ row.item.label }}
-                  </span>
-                </button>
-              </ComponentHelpTip>
-            </template>
+                    <span class="component-icon">
+                      <el-icon :size="15"><component :is="iconMap[item.icon]" /></el-icon>
+                    </span>
+                    <span
+                      class="component-name"
+                      :class="{ 'component-name--long': isLongLabel(item.label) }"
+                    >
+                      {{ item.label }}
+                    </span>
+                  </button>
+                </ComponentHelpTip>
+              </div>
+            </div>
           </template>
 
           <div v-if="searchKeyword && !hasSearchResults" class="empty-tip">未找到匹配"{{ searchKeyword }}"的组件</div>
@@ -713,41 +737,48 @@ function isLongLabel(label: string): boolean {
 }
 
 /**
- * 某分类的渲染行序列：[微标题, 卡片, 微标题, 卡片 …]。
+ * 某分类的**分组序列**：每组 = 可选微标题 + 该组卡片。
  *
- * 之所以在脚本里摊平而不是模板里 v-show 过滤：
- *  - v-show 隐藏的项**仍占 grid 格子**，会撑出整列空白；
- *  - 模板里分组要写三遍卡片结构，改一次样式漏两处。
- * 摊平成一个数组后模板只有一处卡片渲染，密度与分组逻辑解耦。
+ * 🔴 2026-10-10 从「扁平行序列」改成「分组容器」—— 修的是吸顶标题遮挡卡片。
+ *
+ * 原来的实现把所有东西摊平成一维数组塞进**同一个** CSS Grid，微标题是
+ * `.subgroup-label { position: sticky; top: 0 }` 的**网格项**。实测（真实编辑页 +
+ * 滚动扫描）发现：扁平结构下 sticky 的包含块是整个网格而**不是它自己的分组**，
+ * 于是滚动时会出现两种错位：
+ *   ① 一个分组的标题钉在顶部，去盖住**别的分组**的卡片（181 个采样位里 147 个中招）；
+ *   ② 多个分组的标题叠在同一个位置（实测 scrollTop=120/180/240 时「媒体展示」与
+ *      「信息流」rect.top 完全相同）。
+ * 再叠上原来那层 `linear-gradient(#fff 62%, transparent)` 半透明底，卡片就从标题
+ * 下面"穿"出来，看起来像首排卡片被横向截断。
+ *
+ * 拆出 `.subgroup` 包裹层后，sticky 的包含块 = 本分组 → 标题只在**自己组内**吸顶，
+ * 不会跨组遮挡，也不会互相堆叠。
  */
-type CategoryRow =
-  | { kind: 'sub'; label: string; key: string }
-  | { kind: 'item'; item: ComponentDefinition; key: string }
+interface CategoryGroup {
+  key: string
+  /** 空串 = 不渲染微标题（该分类未启用次级分组） */
+  label: string
+  items: ComponentDefinition[]
+}
 
-function categoryRows(category: string): CategoryRow[] {
+function categoryGroups(category: string): CategoryGroup[] {
   const items = filteredComponentsByCategory(category)
   if (!items.length) return []
   const groups = SUB_GROUPS[category as PanelCategory]
-  // 未配分组、或数量不足阈值 → 不拆，直接平铺
+  // 未配分组、或数量不足阈值 → 不拆，单组无标题
   if (!groups || items.length < SUBGROUP_MIN_COUNT) {
-    return items.map((item) => ({ kind: 'item', item, key: item.type }))
+    return [{ key: 'flat', label: '', items }]
   }
-  const rows: CategoryRow[] = []
+  const out: CategoryGroup[] = []
   for (const g of groups) {
     const bucket = items.filter((it) => g.types.includes(String(it.type)))
     if (!bucket.length) continue
-    rows.push({ kind: 'sub', label: g.label, key: `sub-${g.key}` })
-    for (const item of bucket) rows.push({ kind: 'item', item, key: `${g.key}-${item.type}` })
+    out.push({ key: g.key, label: g.label, items: bucket })
   }
   // 未被任何分组收录的兜底进「其它」，**不能静默丢组件** —— 丢了运营就找不到它
-  const rest = items.filter(
-    (it) => !groups.some((g) => g.types.includes(String(it.type))),
-  )
-  if (rest.length) {
-    rows.push({ kind: 'sub', label: '其它', key: 'sub-rest' })
-    for (const item of rest) rows.push({ kind: 'item', item, key: `rest-${item.type}` })
-  }
-  return rows
+  const rest = items.filter((it) => !groups.some((g) => g.types.includes(String(it.type))))
+  if (rest.length) out.push({ key: 'rest', label: '其它', items: rest })
+  return out
 }
 
 /**
@@ -812,7 +843,8 @@ onMounted(() => {
   window.addEventListener('pagebuilder:my-blocks-changed', reloadMyBlocks)
   loadRecentTypes()
   if (!featureModulesStore.loaded) {
-    featureModulesStore.load()
+    // ensureLoaded：已就绪/飞行中/刚失败过都直接返回，避免每次开面板都重打配置接口
+    void featureModulesStore.ensureLoaded()
   }
 })
 
@@ -822,6 +854,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/slim-scrollbar.scss' as *;
+
 .prototype-component-panel {
   /* 装修器已整体切到暖阁配色，面板内部不再沿用旧蓝色 */
   --pc-acc: var(--el-color-primary);
@@ -853,6 +887,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow-y: auto;
   padding: 10px 10px 20px;
+  @include slim-scrollbar;
 }
 
 .block-group {
@@ -1288,8 +1323,33 @@ onBeforeUnmount(() => {
   min-height: 0;
   gap: 5px;
   overflow-y: auto;
+  /*
+   * 🔴 2026-10-10：`padding-top` 保持原来的 7px。
+   * （中途为「吸顶标题上方不留缝」把顶部内边距改成 0；后来决定不做吸顶，
+   * 这里恢复原值，保证与改前的顶部留白一致。）
+   */
   padding: 7px 7px 14px;
   scroll-behavior: smooth;
+}
+
+/* ---------------------------------------------------------------- *
+ * 分组容器：整行占据，作为吸顶微标题的「约束盒」
+ *
+ * 🔴 sticky 的包含块就是它 —— 这是修「标题遮挡卡片」的关键。
+ * 摊平成扁平网格时包含块是整个网格，标题会跨组吸顶并互相堆叠。
+ * ---------------------------------------------------------------- */
+.subgroup {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* 组内仍是 3 列网格，与 .component-grid 同参数，保证跨组列宽一致 */
+.subgroup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
 }
 .category-label {
   display: flex;
@@ -1321,18 +1381,37 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 次级微标题：极细，吸顶时留出模糊底避免文字与卡片叠在一起 */
+/*
+ * 次级微标题：**普通文档流分隔条，不做吸顶**。
+ *
+ * 🔴 2026-10-10 取舍记录（别凭直觉改回去）：
+ *
+ * 原来它是 `position: sticky; top: 0`，且底色是 `linear-gradient(#fff 62%, transparent)`。
+ * 实测（真实编辑页 + 181 个滚动采样位）有两个叠加缺陷：
+ *   ① **包含块是整个网格而不是本分组** —— 扁平结构下标题会跨组吸顶，
+ *      实测 147 个采样位里「A 组标题盖住 B 组卡片」，且多个标题叠在同一位置；
+ *   ② 半透明渐变底 → 卡片从标题下半截"穿"出来，看起来像首排卡片被横向截断。
+ *
+ * 已把结构改成「每组一个 `.subgroup` 容器」（sticky 包含块=本分组），① 已消除。
+ * 但 ② 消不掉：**吸顶的语义就是"标题压住滚上来的卡片"**，实测分组内仍有
+ * 整条标题高度的遮挡（本组卡片被完整盖住，视觉上等于标题下面少了内容）。
+ * 这与需求「标题栏必须严格位于该组第一排卡片上方，不得遮挡任何卡片」
+ * 「确保第一排卡片完整显示」直接冲突，所以**这里选择不做吸顶**：
+ * 牺牲"滚动时常驻组名"，换"任何时刻都不遮挡卡片"。
+ *
+ * 若将来要求恢复吸顶：把 `position: sticky; top: 0; z-index: 2;` 加回来即可 ——
+ * `.subgroup` 包裹层已经在，包含块天然正确，不会再有跨组遮挡；
+ * 但底色必须保持**不透明**（否则卡片会从标题下面穿出来）。
+ */
 .subgroup-label {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  grid-column: 1 / -1;
-  padding: 4px 2px 2px;
+  padding: 5px 2px 2px;
+  margin-bottom: 4px;
   font-size: 10px;
   font-weight: 600;
   color: #b9ab9c;
   letter-spacing: 0.4px;
-  background: linear-gradient(#fff 62%, rgb(255 255 255 / 0));
+  /* 与面板同色，不可见；留给「将来恢复吸顶」时兜底，避免半透明 */
+  background: #fff;
 }
 
 .category-all {
@@ -1374,28 +1453,33 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   transition: 0.15s;
 
-  &:hover,
+  /*
+   * 🔴 2026-10-06 hover 与 active 彻底分开。
+   * 原来 `&:hover, &.active` 共用一组声明（字重/字色/底色/边框色完全相同），
+   * 唯一差异是 active 多一层 inset 阴影 —— 代码注释写着「必须与 hover 明显区分」，
+   * 实现却几乎没区分。在 249px 的密集网格里两者几乎看不出来。
+   * 现在按「弱 → 强」分级：
+   *   hover  = 仅字色加深 + 浅底（**不动边框**，避免整片网格都在闪）
+   *   active = 主色实边 + 主色浅底 + 2px 内描边 + 左侧色条（明确的「正在编辑」）
+   */
+  &:hover {
+    color: var(--cat-icon, var(--pc-acc, #c08e6e));
+    background: color-mix(in srgb, var(--cat-icon, var(--pc-acc, #c08e6e)) 8%, #fff);
+  }
+
+  /*
+   * 当前选中 = 画布上正在编辑的那个组件。
+   * ⚠️ 用 `active` 类而不是「类型相同即高亮」—— 见模板处的注释。
+   */
   &.active {
     font-weight: 700;
     color: var(--cat-icon, var(--pc-acc, #c08e6e));
     background: var(--cat-bg, var(--pc-acc-soft, #f7efe7));
     border-color: var(--cat-icon, var(--pc-acc, #c08e6e));
-  }
-
-  /*
-   * 当前选中 = 画布上正在编辑的那个组件。
-   * 必须与 hover 明显区分：hover 是「鼠标在这」，active 是「你正在改这个」。
-   * 之前两者同一样式，导致选中后看不出到底命中了哪张卡。
-   */
-  &.active {
     box-shadow: inset 0 0 0 2px var(--cat-icon, var(--pc-acc, #c08e6e));
   }
 
-  /* 选中态是语义状态，别被 hover 的边框色盖掉 */
-  &:hover:not(.active) {
-    border-style: dashed;
-  }
-
+  /* 选中卡的按下反馈：轻微缩放，和 hover 不会混 */
   &:active {
     transform: scale(0.96);
   }
@@ -1502,6 +1586,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow-y: auto;
   padding: 8px;
+  @include slim-scrollbar;
 }
 
 .structure-row {

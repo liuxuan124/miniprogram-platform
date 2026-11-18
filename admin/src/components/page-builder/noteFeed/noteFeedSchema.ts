@@ -18,6 +18,17 @@ export type NoteFilterType = 'all' | 'category' | 'tag' | 'ids'
 export type NoteSort = 'new' | 'hot' | 'oldest'
 export type NoteContentType = 'note' | 'article' | 'moment' | 'product'
 export type NoteTabActive = 'bar' | 'fill' | 'ink'
+/**
+ * 封面显示方式（2026-10-07 新增）。
+ * 🔴 需求「带文字的封面存在明显裁切」：竖长信息图（图文带字）在
+ *    固定 4:5 容器 + object-fit:cover 下必然被切掉文字。
+ * · cover   = 裁切铺满（与升级前一致，旧页面外观不变）
+ * · contain = 完整显示整张图，上下留白
+ * · auto    = 按原图比例完整显示（竖长图不裁），容器高度由比例决定
+ */
+export type NoteCoverFit = 'cover' | 'contain' | 'auto'
+/** 封面比例预设；'auto' = 按原图比例 */
+export type NoteCoverAspect = '4:5' | '1:1' | '3:4' | '16:9' | 'auto'
 export type NoteGalleryBadge = 'plain' | 'xhs' | 'none'
 /** 互动数据展示 */
 export type NoteMetric = 'like' | 'view' | 'collect' | 'none'
@@ -57,6 +68,28 @@ export interface NoteTypeTab {
   /** 本页版式覆盖：'' = 跟随全局 */
   layout: NotePageLayout
 }
+
+export type NoteSourceTagPosition = 'title' | 'meta' | 'cover'
+
+/**
+ * 单内容类型的封面覆盖项（2026-10-11 新增）。
+ *
+ * 🔴 「未覆盖」的表达方式（与 repo 既有「三态字段」口径一致）：
+ *    · 枚举字段用**空串** `''` 表示「继承全局」（枚举本身没有空成员）
+ *    · 数值字段（裁切焦点）用 **null** 表示「继承全局」
+ *      —— 不能用 0 当哨兵：0 是合法焦点（贴左/贴上）
+ * 归一化后四项全为「未覆盖」时该类型**不落库**（`normalizeCoverByType` 会跳过），
+ * 这样「旧页面有没有配过类型级封面」可以直接用「cover_by_type 里有没有这个键」判定。
+ */
+export interface NoteCoverTypeOverride {
+  cover_aspect: '' | NoteCoverAspect
+  cover_fit: '' | NoteCoverFit
+  cover_focus_x: number | null
+  cover_focus_y: number | null
+}
+
+/** 按内容类型覆盖封面：键缺失 = 该类型完全继承全局 */
+export type NoteCoverByType = Partial<Record<NoteContentType, NoteCoverTypeOverride>>
 
 export interface NoteFeedProps {
   /* ---- 全局版式 ---- */
@@ -137,6 +170,21 @@ export interface NoteFeedProps {
   show_source_badge: boolean
   show_author: boolean
 
+  /* ---- 来源标签与筛选（2026-10-11 补进 Schema） ----
+     🔴 这 4 个字段此前**只在属性面板与端上存在**（\`SourceTagFields.vue\` 写、
+     \`miniapp/components/dsl-note-feed/dsl-note-feed.js:14/17\` 读），Schema 里一个都没有 →
+     \`normalizeNoteFeedProps()\` 是**白名单式重建**，会把它们静默丢掉，
+     任何读 \`cfg.xxx\` 的地方都拿不到（与 ArticleFeed / ArticleList 的 Schema 不一致）。
+     字段名与端上逐字一致；默认值 = 「关 + 不筛选 + 用内置文案 + 日期行」。 */
+  /** 是否按内容来源显示小标签（端上真消费：关=不打标也不筛） */
+  show_source_tag: boolean
+  /** 只展示这些来源；空数组 = 不限 */
+  source_filter: string[]
+  /** 来源 → 自定义文案；缺省用 \`dsl-source-tag\` 的内置默认 */
+  source_labels: Record<string, string>
+  /** 标签位置；⚠️ 端上当前**未消费**该字段（固定在作者行），仅存档 */
+  source_tag_position: NoteSourceTagPosition
+
   /* ---- 样式（原本混在内容 Tab 的「视觉微调」） ---- */
   item_gap: number
   item_border_radius: number
@@ -150,6 +198,37 @@ export interface NoteFeedProps {
   title_lines: NoteTitleLines
   text_color: string
   meta_color: string
+
+  /* ---- 封面（2026-10-07 新增） ---- */
+  /**
+   * 封面比例。
+   * ⚠️ 默认 '4:5' —— 与升级前渲染器硬编码的 `padding-top: 125%`（=1/0.8=1.25，即 4:5）
+   *    逐字等价，旧页面外观不变。
+   */
+  cover_aspect: NoteCoverAspect
+  /**
+   * 封面裁切方式。
+   * ⚠️ 默认 'cover' —— 与升级前 `object-fit: cover` 一致。
+   *    选 'auto' 时按原图比例完整显示，运营的竖长图文封面不再被切。
+   */
+  cover_fit: NoteCoverFit
+  /**
+   * 裁切焦点（仅 cover/contain 有意义）：0~1，0.5 = 居中。
+   * 帮运营保留人物、商品等主体。默认 0.5 = 居中，与 object-position 默认一致。
+   */
+  cover_focus_x: number
+  cover_focus_y: number
+  /**
+   * 按内容类型覆盖封面（2026-10-11 新增）。
+   *
+   * 需求：笔记 / 长文 / 动态 / 好物混在一个「全部」页签时，
+   * 竖版笔记与横版文章的封面比例互相牵制 —— 只能全局设一套。
+   * 现在每种类型可独立覆盖「比例 / 显示方式 / 裁切焦点」，未覆盖的字段继承全局。
+   *
+   * ⚠️ 解析必须**按每张卡片自身的内容类型**，而不是「当前页签的类型」：
+   *    混合页签里各卡各算（见 `resolveNoteCover`）。
+   */
+  cover_by_type: NoteCoverByType
 }
 
 /* ------------------------------------------------------------------ */
@@ -306,6 +385,10 @@ export const NOTE_FEED_DEFAULT_PROPS: NoteFeedProps = {
   card_metric: 'like',
   show_source_badge: false,
   show_author: true,
+  show_source_tag: false,
+  source_filter: [],
+  source_labels: {},
+  source_tag_position: 'meta',
 
   item_gap: ITEM_GAP.fallback,
   item_border_radius: ITEM_RADIUS.fallback,
@@ -316,6 +399,13 @@ export const NOTE_FEED_DEFAULT_PROPS: NoteFeedProps = {
   title_lines: 2,
   text_color: '#333333',
   meta_color: '#7b8798',
+  // ⚠️ 封面默认值 = 升级前渲染器硬编码（padding-top:125% + object-fit:cover）→ 旧页面外观不变
+  cover_aspect: '4:5',
+  cover_fit: 'cover',
+  cover_focus_x: 0.5,
+  cover_focus_y: 0.5,
+  // 默认不覆盖任何类型 → 所有卡片走全局配置 = 旧页面零变化
+  cover_by_type: {},
 }
 
 /* ------------------------------------------------------------------ */
@@ -536,6 +626,24 @@ export function normalizeNoteFeedProps(raw: Record<string, any> | undefined | nu
     show_source_badge: p.show_source_badge === undefined ? false : !!p.show_source_badge,
     show_author: p.show_author === undefined ? true : !!p.show_author,
 
+    // 来源标签与筛选（2026-10-11 补入白名单，见类型处的说明）
+    show_source_tag: p.show_source_tag === undefined ? false : !!p.show_source_tag,
+    // ⚠️ 先剔 null/undefined/空串**再** String()：否则 null 会变成字面量 'null' 混进筛选键
+    source_filter: Array.isArray(p.source_filter)
+      ? p.source_filter
+        .map((v: unknown) => (v == null ? '' : String(v)).trim())
+        .filter(Boolean)
+      : [],
+    // 文案表只收「非空字符串」；非法结构一律回落空对象，不产出 NaN/undefined 值
+    source_labels: p.source_labels && typeof p.source_labels === 'object' && !Array.isArray(p.source_labels)
+      ? Object.fromEntries(
+        Object.entries(p.source_labels as Record<string, unknown>)
+          .map(([k, v]) => [String(k), String(v ?? '')] as const)
+          .filter(([, v]) => v !== ''),
+      )
+      : {},
+    source_tag_position: pickEnum(p.source_tag_position, ['title', 'meta', 'cover'] as const, 'meta'),
+
     item_gap: clampNoteNumber(p.item_gap, ITEM_GAP.min, ITEM_GAP.max, 1, ITEM_GAP.fallback),
     item_border_radius: clampNoteNumber(p.item_border_radius, ITEM_RADIUS.min, ITEM_RADIUS.max, 1, ITEM_RADIUS.fallback),
     page_gutter: clampNoteNumber(p.page_gutter, PAGE_GUTTER.min, PAGE_GUTTER.max, 1, PAGE_GUTTER.fallback),
@@ -546,12 +654,221 @@ export function normalizeNoteFeedProps(raw: Record<string, any> | undefined | nu
     title_lines: pickEnum(Number(p.title_lines), [1, 2, 0] as const, 2),
     text_color: String(p.text_color || '#333333'),
     meta_color: String(p.meta_color || '#7b8798'),
+
+    // ---- 封面（2026-10-07）----
+    // ⚠️ 非法值一律回落到默认，**不产出 NaN**（与本文件其它枚举字段同一口径）
+    cover_aspect: pickEnum(p.cover_aspect, ['4:5', '1:1', '3:4', '16:9', 'auto'] as const, '4:5'),
+    cover_fit: pickEnum(p.cover_fit, ['cover', 'contain', 'auto'] as const, 'cover'),
+    // ⚠️ 焦点夹在 0~1；`Number('')===0` 会把空串变成「靠左对齐」，故先判空
+    cover_focus_x: clamp01(p.cover_focus_x, 0.5),
+    cover_focus_y: clamp01(p.cover_focus_y, 0.5),
+    // ---- 按内容类型覆盖（2026-10-11）----
+    // 白名单重建：只收 4 个合法键，非法结构/全继承项直接跳过 → 旧配置拿到 {} → 完全走全局
+    cover_by_type: normalizeCoverByType(p.cover_by_type),
   }
 }
+
+/** 夹到 0~1；空/脏值回落 fallback（不能用 `Number(x)||fb`，空串会变 0） */
+function clamp01(v: unknown, fallback: number): number {
+  if (v === undefined || v === null || v === '') return fallback
+  const n = Number(v)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(1, Math.max(0, n))
+}
+
+/* ------------------------------------------------------------------ */
+/* 按内容类型覆盖封面（2026-10-11 新增）                                 */
+/* ------------------------------------------------------------------ */
+
+const COVER_ASPECTS: NoteCoverAspect[] = ['4:5', '1:1', '3:4', '16:9', 'auto']
+const COVER_FITS: NoteCoverFit[] = ['cover', 'contain', 'auto']
+
+/**
+ * 焦点归一：空/null/脏值 → `null`（= 继承全局）。
+ * 🔴 与全局字段的 `clamp01(..., 0.5)` **口径不同**：全局缺省要回落 0.5，
+ *    而类型级缺省必须是「未覆盖」（null），否则「没配过」会被当成「配了居中」。
+ */
+function normalizeFocusOrNull(v: unknown): number | null {
+  if (v === undefined || v === null || v === '') return null
+  const n = Number(v)
+  if (!Number.isFinite(n)) return null
+  return Math.min(1, Math.max(0, n))
+}
+
+/** 单类型覆盖项归一（非法枚举回落空串 = 未覆盖，不产出脏值） */
+export function normalizeNoteCoverType(raw: unknown): NoteCoverTypeOverride {
+  const o = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>
+  const aspect = String(o.cover_aspect == null ? '' : o.cover_aspect).trim()
+  const fit = String(o.cover_fit == null ? '' : o.cover_fit).trim()
+  return {
+    cover_aspect: (COVER_ASPECTS as string[]).includes(aspect) ? (aspect as NoteCoverAspect) : '',
+    cover_fit: (COVER_FITS as string[]).includes(fit) ? (fit as NoteCoverFit) : '',
+    cover_focus_x: normalizeFocusOrNull(o.cover_focus_x),
+    cover_focus_y: normalizeFocusOrNull(o.cover_focus_y),
+  }
+}
+
+/** 四项全为「未覆盖」→ 该类型不落库（配置保持干净、也便于判「旧页面」） */
+export function isCoverOverrideEmpty(o: NoteCoverTypeOverride): boolean {
+  return !o.cover_aspect && !o.cover_fit && o.cover_focus_x === null && o.cover_focus_y === null
+}
+
+/** 按内容类型覆盖表归一：只收 4 个合法键；结构非法/全继承的条目直接丢掉 */
+export function normalizeCoverByType(raw: unknown): NoteCoverByType {
+  const src = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>
+  const out: NoteCoverByType = {}
+  for (const t of CONTENT_TYPES) {
+    const entry = src[t]
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const norm = normalizeNoteCoverType(entry)
+    if (isCoverOverrideEmpty(norm)) continue
+    out[t] = norm
+  }
+  return out
+}
+
+/** 卡片内容类型 → 归一化键；未知/空 → ''（只走全局） */
+export function normalizeNoteContentTypeKey(raw: unknown): NoteContentType | '' {
+  const t = String(raw == null ? '' : raw).trim().toLowerCase()
+  return (CONTENT_TYPES as string[]).includes(t) ? (t as NoteContentType) : ''
+}
+
+/** 一张卡片最终生效的封面配置 */
+export interface NoteCoverConfig {
+  cover_aspect: NoteCoverAspect
+  cover_fit: NoteCoverFit
+  cover_focus_x: number
+  cover_focus_y: number
+}
+
+/**
+ * 解析一张卡片的**生效封面配置**。
+ *
+ * 🔴 优先级：**类型级覆盖（按卡片自身内容类型） > 组件全局**。
+ *    字段级独立继承 —— 只覆盖「比例」时，显示方式与焦点仍取全局。
+ * ⚠️ 页签级当前**只覆盖版式（layout）**，不参与封面解析；
+ *    混合页签（如「全部」）里每张卡按**自身类型**取值，不套用当前页签的类型。
+ */
+export function resolveNoteCover(props: NoteFeedProps, contentType: unknown): NoteCoverConfig {
+  const key = normalizeNoteContentTypeKey(contentType)
+  const ov = key ? props.cover_by_type?.[key] : undefined
+  return {
+    cover_aspect: (ov?.cover_aspect || props.cover_aspect) as NoteCoverAspect,
+    cover_fit: (ov?.cover_fit || props.cover_fit) as NoteCoverFit,
+    cover_focus_x: ov?.cover_focus_x ?? props.cover_focus_x,
+    cover_focus_y: ov?.cover_focus_y ?? props.cover_focus_y,
+  }
+}
+
+/**
+ * 生效封面 → 容器（比例盒）样式。两端同一规则。
+ * · auto → 容器不撑高，交给图片自身比例
+ * · 其它 → `padding-top` 百分比撑高（不用 aspect-ratio：旧 WebView 支持不稳）
+ */
+export function noteCoverBoxStyle(c: NoteCoverConfig): Record<string, string> {
+  return c.cover_fit === 'auto'
+    ? { paddingTop: '0', height: 'auto' }
+    : { paddingTop: coverAspectCss(c.cover_aspect) }
+}
+
+/** 生效封面 → 图片样式。两端同一规则。 */
+export function noteCoverImgStyle(c: NoteCoverConfig): Record<string, string> {
+  if (c.cover_fit === 'auto') {
+    // 按原图比例完整显示：position 回到 static 让图片自然撑高
+    return { position: 'static', height: 'auto', objectFit: 'contain', width: '100%' }
+  }
+  return {
+    objectFit: c.cover_fit === 'contain' ? 'contain' : 'cover',
+    // 裁切焦点：帮运营保留人物/商品主体（默认 0.5/0.5 = 居中）
+    objectPosition: `${Math.round(c.cover_focus_x * 100)}% ${Math.round(c.cover_focus_y * 100)}%`,
+  }
+}
+
+/** 界面与文案共用的优先级说明（避免两处写岔） */
+export const NOTE_COVER_PRIORITY_TEXT =
+  '封面按「内容类型覆盖 > 组件全局」解析；混合页签（如「全部」）里每张卡片按自身内容类型取值。'
+  + '页签级目前只覆盖版式，不影响封面比例。'
+
 
 /* ------------------------------------------------------------------ */
 /* 渲染侧派生                                                          */
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* 封面（2026-10-07 新增）                                                */
+/* ------------------------------------------------------------------ */
+
+export const NOTE_COVER_ASPECT_OPTIONS: Array<{ value: NoteCoverAspect; label: string }> = [
+  { value: '4:5', label: '4:5 竖图' },
+  { value: '1:1', label: '1:1 方图' },
+  { value: '3:4', label: '3:4 高竖图' },
+  { value: '16:9', label: '16:9 横图' },
+  { value: 'auto', label: '按原图比例' },
+]
+
+export const NOTE_COVER_FIT_OPTIONS: Array<{ value: NoteCoverFit; label: string; desc: string }> = [
+  { value: 'cover', label: '裁切铺满', desc: '填满容器不留边，超出部分被裁掉（默认）' },
+  { value: 'contain', label: '完整显示', desc: '整张图完整露出，高低不平时上下留白' },
+  { value: 'auto', label: '按原图比例', desc: '容器跟随原图比例，竖长图文封面不被裁' },
+]
+
+/* ---- 类型级覆盖的下拉/分段选项（含「继承全局」空项） ---- */
+
+export const NOTE_COVER_FIT_OVERRIDE_OPTS: Array<{ value: '' | NoteCoverFit; label: string }> = [
+  { value: '', label: '继承全局' },
+  { value: 'cover', label: '裁切铺满' },
+  { value: 'contain', label: '完整显示' },
+  { value: 'auto', label: '按原图比例' },
+]
+
+export const NOTE_COVER_ASPECT_OVERRIDE_OPTS: Array<{ value: '' | NoteCoverAspect; label: string }> = [
+  { value: '', label: '继承全局' },
+  ...NOTE_COVER_ASPECT_OPTIONS,
+]
+
+/**
+ * 类型级覆盖的折叠摘要（未展开也能看出这个类型配了什么）。
+ * 全继承 → 「全部继承全局」。
+ */
+export function coverTypeSummary(
+  ov: NoteCoverTypeOverride | undefined,
+  globalProps: NoteFeedProps,
+): string {
+  if (!ov || isCoverOverrideEmpty(ov)) return '全部继承全局'
+  const parts: string[] = []
+  if (ov.cover_fit) {
+    parts.push(NOTE_COVER_FIT_OPTIONS.find((o) => o.value === ov.cover_fit)?.label || ov.cover_fit)
+  }
+  if (ov.cover_aspect) {
+    parts.push(NOTE_COVER_ASPECT_OPTIONS.find((o) => o.value === ov.cover_aspect)?.label || ov.cover_aspect)
+  }
+  if (ov.cover_focus_x !== null || ov.cover_focus_y !== null) {
+    const x = ov.cover_focus_x ?? globalProps.cover_focus_x
+    const y = ov.cover_focus_y ?? globalProps.cover_focus_y
+    parts.push(`焦点 ${Math.round(x * 100)}/${Math.round(y * 100)}`)
+  }
+  return parts.length ? parts.join(' · ') : '全部继承全局'
+}
+
+
+/**
+ * 比例 → CSS `padding-top` 百分比（容器高度技巧）。
+ *
+ * 🔴 为什么用 padding-top 而不用 `aspect-ratio`：
+ *    `aspect-ratio` 在旧 WebView 支持不稳，而 padding-top 是百分比撑高，
+ *    与升级前渲染器的写法**完全一致** → 旧页面外观零风险。
+ * ⚠️ 'auto' 返回 '0'，配合渲染器的「图片按原比例撑开」分支使用。
+ */
+export function coverAspectCss(aspect: NoteCoverAspect): string {
+  const map: Record<Exclude<NoteCoverAspect, 'auto'>, string> = {
+    '4:5': '125%',
+    '1:1': '100%',
+    '3:4': '133.3333%',
+    '16:9': '56.25%',
+  }
+  if (aspect === 'auto') return '0'
+  return map[aspect] ?? '125%'
+}
 
 /** 某页签最终生效的版式：优先本页覆盖，否则跟随全局 */
 export function resolvePageLayout(tab: NoteTypeTab | undefined, global: NoteGlobalLayout): NotePageLayout {
@@ -560,6 +877,23 @@ export function resolvePageLayout(tab: NoteTypeTab | undefined, global: NoteGlob
 }
 
 /** 折叠态摘要文案 */
+/**
+ * 页签的**生效版式**文案（2026-10-07 新增）。
+ *
+ * 🔴 需求「页签摘要显示有效版式，避免用户需要展开后猜测」。
+ * 此前 `tabSummary()` 只输出筛选与排序，完全不含版式 →
+ * 折叠状态下看不出这个页签到底是双列还是横滑，只能逐个展开。
+ *
+ * @param tab  页签配置
+ * @param globalLayout 组件级版式（页签未覆盖时生效的那个）
+ */
+export function tabLayoutSummary(t: NoteTypeTab, globalLayout: NoteGlobalLayout): string {
+  const effective = resolvePageLayout(t, globalLayout)
+  const label = PAGE_LAYOUT_OPTS.find((o) => o.value === effective)?.label || effective
+  // 有覆盖时明确标出「本页已覆盖」，避免与「跟随全局」混淆
+  return t.layout ? `本页已覆盖：${label}` : `跟随全局：${label}`
+}
+
 export function tabSummary(t: NoteTypeTab): string {
   const types = t.content_types.length
     ? t.content_types.map((v) => CONTENT_TYPE_OPTS.find((o) => o.value === v)?.label || v).join('/')

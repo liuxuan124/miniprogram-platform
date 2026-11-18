@@ -194,7 +194,7 @@ Component({
         const shellStyle = { ...rawStyle }
         delete shellStyle.border_radius
         const radius = rawStyle.border_radius
-        props._shellStyle = parseStyle(shellStyle)
+        props._shellStyle = parseStyle(shellStyle, { type })
         props._cardStyle = parseStyle({
           border_radius: radius === undefined || radius === null ? 10 : Number(radius),
         })
@@ -230,7 +230,7 @@ Component({
         const shellStyle = { ...rawStyle }
         delete shellStyle.border_radius
         const radius = rawStyle.border_radius
-        props._shellStyle = parseStyle(shellStyle)
+        props._shellStyle = parseStyle(shellStyle, { type })
         props._cardStyle = parseStyle({
           border_radius: radius === undefined || radius === null ? 10 : Number(radius),
         })
@@ -265,7 +265,7 @@ Component({
         const shellStyle = { ...rawStyle }
         delete shellStyle.border_radius
         const radius = rawStyle.border_radius
-        props._shellStyle = parseStyle(shellStyle)
+        props._shellStyle = parseStyle(shellStyle, { type })
         props._cardStyle = props._styleType === 'card'
           ? parseStyle({
               border_radius: radius === undefined || radius === null ? 10 : Number(radius),
@@ -283,7 +283,7 @@ Component({
         const shellStyle = { ...rawStyle }
         delete shellStyle.border_radius
         const radius = rawStyle.border_radius
-        props._shellStyle = parseStyle(shellStyle)
+        props._shellStyle = parseStyle(shellStyle, { type })
         props._cardStyle = parseStyle({
           border_radius: radius === undefined || radius === null ? 10 : Number(radius),
         })
@@ -305,7 +305,7 @@ Component({
         const shellStyle = { ...rawStyle }
         delete shellStyle.border_radius
         const radius = rawStyle.border_radius
-        props._shellStyle = parseStyle(shellStyle)
+        props._shellStyle = parseStyle(shellStyle, { type })
         props._cardStyle = props._styleType === 'card'
           ? parseStyle({
               border_radius: radius === undefined || radius === null ? 10 : Number(radius),
@@ -332,7 +332,7 @@ Component({
           }
         }
         component.style = shellStyle
-        component.styleString = parseStyle(shellStyle)
+        component.styleString = parseStyle(shellStyle, { type })
       }
 
       if (type === 'brand_header') {
@@ -345,7 +345,7 @@ Component({
         delete shellStyle.border_radius
         delete shellStyle.background_color
         component.style = shellStyle
-        component.styleString = parseStyle(shellStyle)
+        component.styleString = parseStyle(shellStyle, { type })
       }
 
       if (type === 'join_group') {
@@ -357,7 +357,7 @@ Component({
           border_radius: radius === undefined || radius === null ? 12 : Number(radius),
         })
         component.style = shellStyle
-        component.styleString = parseStyle(shellStyle)
+        component.styleString = parseStyle(shellStyle, { type })
       }
 
       if (type === 'member_card') {
@@ -368,7 +368,7 @@ Component({
         delete shellStyle.background_color
         delete shellStyle.text_color
         delete shellStyle.color
-        props._shellStyle = parseStyle(shellStyle)
+        props._shellStyle = parseStyle(shellStyle, { type })
         props._styleTextColor = rawStyle.text_color || rawStyle.color || ''
         props._styleBgColor = rawStyle.background_color || ''
         if (rawStyle.border_radius !== undefined && rawStyle.border_radius !== null) {
@@ -445,7 +445,7 @@ Component({
         delete warmShell.background_color
         delete warmShell.border_radius
         component.style = warmShell
-        component.styleString = parseStyle(warmShell)
+        component.styleString = parseStyle(warmShell, { type })
 
         if (type === 'layout_sticky_wrapper') {
           // position:fixed 会脱离文档流、左右撑满视口，把外壳左右外边距补成内边距，
@@ -479,7 +479,8 @@ Component({
     /** 处理组件数据 */
     _processComponent(component) {
       const normalized = this._normalizeByType(component)
-      let styleString = normalized.styleString || parseStyle(normalized.style || component.style || {})
+      // 传 type 只为阴影门禁（shadow_* 仅对 SHADOW_TYPES 生效，与后台同口径）
+      let styleString = normalized.styleString || parseStyle(normalized.style || component.style || {}, { type: normalized.type })
       if (normalized.type === 'nav' || normalized.type === 'product_list' || normalized.type === 'hot_news') {
         styleString = appendNavStackStyle(styleString)
       }

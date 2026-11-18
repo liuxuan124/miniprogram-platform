@@ -1,12 +1,16 @@
-<!--components/dsl-float-button/dsl-float-button.wxml — 圆形可拖动悬浮按钮-->
+<!--components/dsl-float-button/dsl-float-button.wxml — 圆形 / 图标＋文字胶囊-->
+<!-- 滚动出现（show_after_scroll）开启时，未达阈值前整块不渲染 -->
 <view
-  class="dsl-float-button {{dragging ? 'is-dragging' : ''}} {{docked ? 'is-docked' : ''}}"
+  wx:if="{{!hidden}}"
+  class="dsl-float-button {{dragging ? 'is-dragging' : ''}} {{docked ? 'is-docked' : ''}} {{isPill ? 'is-pill' : ''}}"
   style="{{floatButtonStyle}}"
   catchtap="onTap"
   catchtouchstart="onTouchStart"
   catchtouchmove="onTouchMove"
   catchtouchend="onTouchEnd"
   catchtouchcancel="onTouchEnd"
+  aria-role="button"
+  aria-label="{{config.aria_label || labelText || '悬浮按钮'}}"
 >
   <image
     wx:if="{{iconSrc}}"
@@ -14,5 +18,15 @@
     src="{{iconSrc}}"
     mode="aspectFit"
   />
-  <text wx:else class="dsl-float-button__emoji">{{displayEmoji}}</text>
+  <text
+    wx:elif="{{displayEmoji}}"
+    class="dsl-float-button__emoji"
+    style="{{config.icon_color ? 'color:' + config.icon_color : ''}}"
+  >{{displayEmoji}}</text>
+  <!-- 胶囊形态的展示文案；圆形形态下 isPill 恒 false -->
+  <text
+    wx:if="{{isPill}}"
+    class="dsl-float-button__label"
+    style="color:{{config.text_color || '#FFFFFF'}}"
+  >{{labelText}}</text>
 </view>

@@ -3,7 +3,7 @@
      stickyTop 由 JS 实测上方顶栏高度得出，避免与星球顶栏/通知公告层叠穿透 -->
   <scroll-view
     class="pl-segs pl-segs--{{tabStyle.variant}} {{tabStyle.sticky ? 'pl-segs--sticky' : ''}} {{stickyTop > 0 ? 'pl-segs--offset' : ''}}"
-    style="{{stickyTop > 0 ? 'top:' + stickyTop + 'px' : ''}}"
+    style="{{segsStyle}}"
     scroll-x
     enhanced
     show-scrollbar="{{false}}"
@@ -20,7 +20,7 @@
     </view>
   </scroll-view>
 
-  <view class="pl-feed-wrap">
+  <view class="pl-feed-wrap" style="{{feedStyle}}">
   <block wx:for="{{list}}" wx:key="uid">
     <view
       class="pl-fd {{item.top ? 'pl-fd--top' : ''}}"

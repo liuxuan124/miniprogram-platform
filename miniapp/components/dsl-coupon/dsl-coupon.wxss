@@ -44,6 +44,31 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* 🔴 双列时每张券只有 ~345rpx 宽，横排「左侧 160rpx 面额 + 右侧文字 + 按钮 ~110rpx」
+   留给券名的宽度不到 40rpx → 券名/条件整条被挤成省略号（「字压在一起看不见」）。
+   双列下改成竖排：面额 → 券名/条件 → 按钮。 */
+.dsl-coupon--grid .dsl-coupon__item {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.dsl-coupon--grid .dsl-coupon__item-left {
+  width: auto;
+  min-height: 0;
+  padding: 16rpx 20rpx 4rpx;
+  align-items: flex-start;
+  border-right: 0;
+  border-bottom: 1rpx dashed rgba(0, 0, 0, 0.08);
+}
+
+.dsl-coupon--grid .dsl-coupon__item-right {
+  padding: 12rpx 20rpx 4rpx;
+}
+
+.dsl-coupon--grid .dsl-coupon__item-action {
+  padding: 0 20rpx 16rpx 20rpx;
+}
+
 .dsl-coupon--stack .dsl-coupon__list {
   flex-direction: column;
 }
@@ -60,8 +85,10 @@
   min-width: 0;
   min-height: 108rpx;
   overflow: hidden;
-  background-color: #fff6f6;
-  border: 1rpx solid #ffd6d6;
+  /* 🔴 底色由 dsl-coupon.js 的 cardStyle 行内注入（券背景 bg_color），
+     这里只留透明兜底 + 中性描边，别写死粉色（会让自定义券背景显得脏） */
+  background-color: transparent;
+  border: 1rpx solid rgba(0, 0, 0, 0.06);
 }
 
 /* 已领取 / 已抢光：整体弱化；按钮与金额的灰度由行内 style 给 */
@@ -77,7 +104,7 @@
   flex-shrink: 0;
   width: 160rpx;
   min-height: 108rpx;
-  border-right: 1rpx dashed #ffd6d6;
+  border-right: 1rpx dashed rgba(0, 0, 0, 0.1);
 }
 
 .dsl-coupon__item-amount {
@@ -134,21 +161,20 @@
 }
 
 /* ---------- 票券风格三档 ---------- */
-/* 经典锯齿撕边：右侧打一排半圆缺口 */
-.dsl-coupon--theme-tear .dsl-coupon__item {
-  border-radius: 12rpx;
-}
-
+/* 经典锯齿撕边：右缘一排密集半圆缺口。
+   🔴 原来用 radial-gradient 里的 #fff 画一条 8rpx 宽的白色竖条 —— 券底一旦不是白色
+   （默认 #FFF5F5，或运营自定义暖米色）就会露出一条白边，缺口反而看不见。
+   改成半透明深色缺口，任何底色都成立（与「打孔」同一画法，只是更密更小）。 */
 .dsl-coupon--theme-tear .dsl-coupon__item::after {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 8rpx;
+  width: 10rpx;
   content: '';
-  background-image: radial-gradient(circle at 100% 50%, transparent 6rpx, #fff 6rpx);
-  background-size: 8rpx 24rpx;
+  background-image: radial-gradient(circle at 100% 50%, rgba(0, 0, 0, 0.16) 4rpx, transparent 4.5rpx);
   background-repeat: repeat-y;
+  background-size: 10rpx 20rpx;
 }
 
 /* 内凹打孔：左右两侧半圆缺口 */
@@ -164,7 +190,8 @@
   width: 20rpx;
   height: 40rpx;
   content: '';
-  background: #fff;
+  /* 🔴 打孔缺口：原来写死 #fff，浅色券底上看不见；改半透明深色，任何底色都可见 */
+  background: rgba(0, 0, 0, 0.14);
   border-radius: 50%;
   transform: translateY(-50%);
 }

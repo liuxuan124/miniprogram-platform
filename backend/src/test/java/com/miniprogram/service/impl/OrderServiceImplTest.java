@@ -23,6 +23,7 @@ import com.miniprogram.service.RefundService;
 import com.miniprogram.service.SubscribeMessageService;
 import com.miniprogram.service.UserNoticeService;
 import com.miniprogram.compliance.IosVirtualPayPolicyService;
+import com.miniprogram.service.ImEventBridgeService;
 import com.miniprogram.compliance.CommerceVirtualRefundService;
 import com.miniprogram.support.FeatureModuleGuard;
 import org.junit.jupiter.api.Test;
@@ -150,7 +151,8 @@ class OrderServiceImplTest {
                 featureModuleGuard,
                 membershipAccessService,
                 mock(IosVirtualPayPolicyService.class),
-                mock(CommerceVirtualRefundService.class)
+                mock(CommerceVirtualRefundService.class),
+                mock(ImEventBridgeService.class)
         );
         ReflectionTestUtils.setField(service, "baseMapper", orderMapper);
         return new Fixture(service, orderMapper, orderItemMapper, productMapper);

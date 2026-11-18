@@ -55,17 +55,23 @@
       <div v-for="p in list" :key="p.id" class="crow" :class="{ testrow: isTest(p) }">
         <div
           class="cthumb"
-          :style="{ width: '44px', height: '44px', background: p.main_image ? '#FCEBDD' : 'var(--rs)', color: p.main_image ? '' : 'var(--r)' }"
+          :style="{ width: '44px', height: '44px', background: mainImageOf(p) ? '#FCEBDD' : 'var(--rs)', color: mainImageOf(p) ? '' : 'var(--r)' }"
         >
-          <MiniIcon :name="p.main_image ? typeIcon(p) : 'img'" :size="18" />
+          <img
+            v-if="mainImageOf(p)"
+            :src="thumbOf(p)"
+            style="width:100%;height:100%;object-fit:cover;border-radius:6px"
+            @error="onThumbErr($event, p)"
+          />
+          <MiniIcon v-else name="img" :size="18" />
         </div>
         <div class="cmain">
           <button type="button" class="ctitle" @click="goEdit(p.id)">{{ p.name }}</button>
           <div class="cmeta">
             <span>{{ typeLabel(p) }}</span>
-            <span v-if="p.category_name">{{ p.category_name }}</span>
+            <span v-if="p.categoryName || p.category_name">{{ p.categoryName || p.category_name }}</span>
             <span v-if="authorNameOf(p)">{{ authorNameOf(p) }}</span>
-            <span v-if="!p.main_image" class="tag t-err">缺图</span>
+            <span v-if="!mainImageOf(p)" class="tag t-err">缺图</span>
             <span v-if="isTest(p)" class="tag t-err">测试</span>
             <span v-if="p.status === 'draft'" class="tag t-draft">草稿</span>
           </div>
@@ -73,8 +79,8 @@
         <div class="c-price">
           <b>{{ priceText(p) }}</b>
         </div>
-        <div class="c-num">{{ p.total_stock == null ? '—' : p.total_stock }}</div>
-        <div style="display:flex;gap:6px;align-items:center;width:140px">
+        <div class="c-num">{{ stockText(p) }}</div>
+        <div style="display:flex;gap:6px;align-items:center;width:184px">
           <label class="switch" :title="onSale(p) ? '下架' : '上架'">
             <input type="checkbox" :checked="onSale(p)" @change="toggleShelf(p)" />
             <span />
@@ -82,6 +88,10 @@
           <button type="button" class="btn soft sm" @click="goEdit(p.id)">编辑</button>
           <button type="button" class="iconbtn" :title="isTest(p) ? '取消测试' : '标为测试'" @click="toggleTest(p)">
             <MiniIcon name="flask" :size="14" />
+          </button>
+          <!-- 删除：必须二次确认（2026-10-29 lx 要求「删除时用户需要点击提醒」） -->
+          <button type="button" class="iconbtn iconbtn--danger" title="删除商品" @click="confirmDelete(p)">
+            <MiniIcon name="trash" :size="14" />
           </button>
         </div>
       </div>
@@ -98,9 +108,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import MiniIcon from '@/components/mini/MiniIcon.vue'
-import { getProductList, onSaleProduct, offSaleProduct } from '@/api/product'
+import { getProductList, onSaleProduct, offSaleProduct, deleteProduct } from '@/api/product'
 import { setProductTestFlag } from '@/api/commerceOps'
 import { listAuthors, type AuthorRecord } from '@/api/author'
 import type { ProductRecord } from '@/types/product'
@@ -154,12 +164,46 @@ const typeTabs = [
 ]
 
 const missingImageHint = computed(() => {
-  const n = list.value.filter((p) => !p.main_image && !isTest(p)).length
+  const n = list.value.filter((p) => !mainImageOf(p) && !isTest(p)).length
   return n ? `${n} 个商品缺少主图` : ''
 })
 
 function isTest(p: any) {
   return !!(p?.isTest ?? p?.is_test ?? p?.test)
+}
+
+/*
+ * 🔴 字段兼容（2026-10-28）：后端 ProductDetailVO 是 camelCase（mainImage/price/stock），
+ * 旧代码读 snake_case（main_image/min_price/total_stock）→ 全部 undefined：
+ * 缩略图恒走「缺图」分支、¥99 显示成「免费」、库存恒「—」。两种写法都兜。
+ */
+function mainImageOf(p: any): string {
+  return p?.mainImage || p?.main_image || ''
+}
+
+/** 列表缩略图：自有 /uploads/ 图用 480px 缩略图（列表 44px 足够），失败回落原图 */
+const thumbErrFallback = new Set<string>()
+function thumbOf(p: any): string {
+  const u = mainImageOf(p)
+  if (!u || thumbErrFallback.has(u) || !u.includes('/uploads/')) return u
+  return `${u}.thumb.jpg`
+}
+function onThumbErr(e: Event, p: any) {
+  const u = mainImageOf(p)
+  if (thumbErrFallback.has(u)) return
+  thumbErrFallback.add(u)
+  const el = e.target as HTMLImageElement
+  el.src = u
+}
+
+function priceText(p: any) {
+  const n = Number(p?.minPrice ?? p?.min_price ?? p?.price ?? 0)
+  return n ? `¥${n}` : '免费'
+}
+
+function stockText(p: any) {
+  const n = p?.totalStock ?? p?.total_stock ?? p?.stock
+  return n == null ? '—' : n
 }
 
 function onSale(p: ProductRecord) {
@@ -182,11 +226,6 @@ function typeIcon(p: ProductRecord) {
   if (t.includes('service')) return 'chat'
   if (t.includes('course')) return 'doc'
   return 'box'
-}
-
-function priceText(p: ProductRecord) {
-  const n = Number(p.min_price ?? 0)
-  return n ? `¥${n}` : '免费'
 }
 
 function goCreate() {
@@ -257,6 +296,49 @@ async function toggleTest(p: ProductRecord) {
   } catch (e: any) {
     ElMessage.error(e?.message || '标记失败（commerce-ops 可能未上线）')
   }
+}
+
+/**
+ * 删除商品（2026-10-29 lx：删除时必须点击提醒确认）。
+ * ⚠️ 不可逆：后端会连同 SKU 一起删除，因此二次确认必须显示商品名，
+ * 并额外提示「已售/在售」风险；确认后刷新列表。
+ */
+async function confirmDelete(p: ProductRecord) {
+  const name = p.name || `#${p.id}`
+  const selling = onSale(p)
+  try {
+    await ElMessageBox.confirm(
+      `<div style="line-height:1.7">
+        <div>确定删除商品「<b>${escapeHtml(name)}</b>」吗？</div>
+        <div style="margin-top:8px;color:#b42318">删除后不可恢复，该商品的规格与详情将一并移除。</div>
+        ${selling ? '<div style="margin-top:8px;color:#b42318">⚠️ 该商品当前<b>在售中</b>，删除后用户将无法再访问。</div>' : ''}
+      </div>`,
+      '删除确认',
+      {
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: '确认删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        confirmButtonClass: 'el-button--danger',
+      },
+    )
+  } catch {
+    return // 用户取消
+  }
+  try {
+    await deleteProduct(p.id)
+    ElMessage.success(`已删除「${name}」`)
+    // 删除后当前页可能空，回退一页
+    if (list.value.length === 1 && page.value > 1) page.value -= 1
+    await fetchList()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '删除失败')
+  }
+}
+
+/** 确认框里要拼商品名：转义 HTML，防名称里的尖括号破坏结构 */
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 }
 
 onMounted(async () => {

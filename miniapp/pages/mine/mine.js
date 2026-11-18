@@ -12,6 +12,8 @@ const {
   isTempLocalAvatar,
 } = require('../../utils/image-fallback')
 const { getWindowInfo } = require('../../utils/system-info')
+// 自定义导航路由的顶栏避让（状态栏 + 导航栏带），与 dsl-tab-page 同口径
+const { getNavLayout } = require('../../utils/nav-layout')
 
 const EMPTY_STATS = [
   { value: '—', label: '收藏' },
@@ -75,6 +77,7 @@ const MENU_ICON_EMOJI = {
   'line:shield': '🛡',
   'line:grid': '🧩',
   'line:books': '🗂',
+  'line:book': '📘',
   'line:mail': '📮',
   'line:ticket': '🎟',
 }
@@ -97,6 +100,45 @@ function resolveMenuIconText(icon) {
   if (!raw) return MENU_ICON_FALLBACK
   if (raw.indexOf('line:') === 0) return MENU_ICON_EMOJI[raw] || MENU_ICON_FALLBACK
   return raw
+}
+
+/**
+ * 「我的页」图标 key —— **单一图标表**（2026-10-11）。
+ *
+ * 🔴 改前快捷四宫格在 mine.wxml 里**写死 emoji**（⭐️/🕘/📘💬），
+ *    与菜单图标（走 MENU_ICON_EMOJI 映射）来源不同、字号不同、视觉重量参差。
+ *    现在全部取这里的 key，统一经 resolveMenuIconText 降级 + 统一图标容器。
+ *
+ * ⚠️ 与 admin/src/components/miniapp-builder/minePalette.ts 的 `MINE_ICON_KEYS`
+ *    **必须逐字一致**，门禁 scripts/qa/check-mine-palette.js 会比对。
+ */
+const MINE_ICON_KEYS = {
+  quickFavorite: 'line:star',
+  quickHistory: 'line:list',
+  quickLibrary: 'line:book',
+  quickNotice: 'line:chat',
+  settings: 'line:gear',
+  memberCard: 'line:coupon',
+  planet: 'line:sun',
+}
+
+/** 快捷四宫格：入口顺序/文案/图标/跳转集中一处（wxml 只负责渲染） */
+function buildQuickItems() {
+  return [
+    { key: 'fav', label: '我的收藏', icon: resolveMenuIconText(MINE_ICON_KEYS.quickFavorite), handler: 'onGoFavorites' },
+    { key: 'hist', label: '浏览历史', icon: resolveMenuIconText(MINE_ICON_KEYS.quickHistory), handler: 'onGoHistory' },
+    { key: 'lib', label: '已购内容', icon: resolveMenuIconText(MINE_ICON_KEYS.quickLibrary), handler: 'onGoLibrary' },
+    { key: 'notice', label: '消息', icon: resolveMenuIconText(MINE_ICON_KEYS.quickNotice), handler: 'onNoticeTap', badge: true },
+  ]
+}
+
+/** 页面内所有非菜单图标的统一取值（设置 / 会员卡 / 星球） */
+function buildMineIcons() {
+  return {
+    settings: resolveMenuIconText(MINE_ICON_KEYS.settings),
+    memberCard: resolveMenuIconText(MINE_ICON_KEYS.memberCard),
+    planet: resolveMenuIconText(MINE_ICON_KEYS.planet),
+  }
 }
 
 /**
@@ -159,7 +201,8 @@ function guestState() {
     joinDays: 0,
     noticeUnread: 0,
     vipDesc: '登录后查看会员与学习记录',
-    vipCta: '去登录',
+    /* 2026-10-29：会员卡 CTA 缺省「去开通」（原「去登录」会与顶部登录按钮重复，主次不分） */
+    vipCta: '去开通',
     memberActive: false,
     planetMemberActive: false,
     stats: EMPTY_STATS,
@@ -177,6 +220,13 @@ Page({
   data: {
     ...TAB_DSL_INITIAL,
     statusBarHeight: 20,
+    /**
+     * 顶部避让（px）：状态栏 + 导航栏带（胶囊所在）。
+     * 🔴 `pages/mine/mine` 是 navigationStyle:"custom"，胶囊浮在页面上，
+     *    只留 statusBarHeight 会让第一行内容被胶囊压住。
+     *    实测值在 onLoad 里由 getNavLayout().totalHeight 给出（= dsl-tab-page 同口径）。
+     */
+    navTopPadPx: 64,
     styleKey: 'warm',
     displayAvatarUrl: DEFAULT_AVATAR,
     avatarBroken: false,
@@ -184,9 +234,15 @@ Page({
     planetTitle: '暖阁星球',
     // 后台可改文案（minePageConfig）；此处仅作首屏兜底，拉到配置后覆盖
     mineText: {
-      loginTitle: '点击登录',
-      loginSubtitle: '登录后同步收藏、会员与学习记录',
+      loginTitle: '登录后同步阅读记录',
+      loginSubtitle: '',
     },
+    /** 未登录态的登录按钮文案（= minePageConfig.loginButtonText） */
+    loginCtaText: '登录',
+    /** 统一图标表（设置 / 会员卡 / 星球） */
+    icons: buildMineIcons(),
+    /** 快捷四宫格（统一图标来源） */
+    quickItems: buildQuickItems(),
     // 后台开关（固定模板 + 开关模式，开放菜单编排后菜单结构由 menuGroups 决定）
     mineToggles: {
       showMemberCard: true,
@@ -196,6 +252,10 @@ Page({
     },
     // 6 个内容模块的显隐（1.30）；缺省全显示 = 线上现状
     modules: { ...DEFAULT_MODULES },
+    // 🔴 2026-10-07 需求六：我的页模板键。缺省 classic = 改造前线上结构
+    mineTemplate: 'classic',
+    // 该模板下不可隐藏的模块及原因 {moduleKey: reason}
+    mineFixedModules: {},
     // 头部配色 gradient | solid（1.30）
     headerStyle: 'gradient',
     // 卡片样式 shadow | flat | outline（1.30）
@@ -219,7 +279,13 @@ Page({
   onLoad() {
     try {
       const win = getWindowInfo()
-      this.setData({ statusBarHeight: win.statusBarHeight || 20 })
+      // 顶栏避让：状态栏 + 导航栏带（胶囊所在）。nav-layout 已把 pages/mine/mine
+      // 登记为自定义导航路由；实测 totalHeight 而非只取 statusBarHeight。
+      const layout = getNavLayout()
+      this.setData({
+        statusBarHeight: win.statusBarHeight || layout.statusBarHeight || 20,
+        navTopPadPx: Math.max(layout.totalHeight || 0, (win.statusBarHeight || 20) + 8),
+      })
     } catch (e) { /* ignore */ }
     loadTabBoundDslPage(this, '/pages/mine/mine').then(() => {})
     const SystemService = require('../../services/system')
@@ -244,7 +310,12 @@ Page({
     const cfg = this._mineCfg || {}
     const next = { ...state }
     if (cfg.memberCardDesc) next.vipDesc = cfg.memberCardDesc
-    if (cfg.loginButtonText) next.vipCta = cfg.loginButtonText
+    /*
+     * 2026-10-29（lx：未登录态出现两个一模一样的「登录」按钮）：
+     * 改前 `vipCta` 直接吃 `loginButtonText`（顶部用户头部的主登录按钮文案），
+     * 上下相邻渲染出两个同款按钮。现在只读会员卡自己的字段，缺省「去开通」。
+     */
+    if (cfg.memberCardButtonText) next.vipCta = cfg.memberCardButtonText
     return next
   },
 
@@ -259,9 +330,11 @@ Page({
       : { ...DEFAULT_MODULES }
     const patch = {
       mineText: {
-        loginTitle: cfg.loginTitle || '点击登录',
-        loginSubtitle: cfg.loginSubtitle || '登录后同步收藏、会员与学习记录',
+        loginTitle: cfg.loginTitle || '登录后同步阅读记录',
+        loginSubtitle: cfg.loginSubtitle || '',
       },
+      // 未登录态「独立登录按钮」的文案（改前这个字段只用在会员卡的 CTA 上）
+      loginCtaText: cfg.loginButtonText || '登录',
       modules,
       mineToggles: {
         // 会员卡显隐 = modules.memberCard && 老字段 showMemberCard（双口径兼容）
@@ -274,6 +347,11 @@ Page({
     if (cfg.styleKey) patch.styleKey = cfg.styleKey
     if (cfg.headerStyle) patch.headerStyle = cfg.headerStyle
     if (cfg.cardStyle) patch.cardStyle = cfg.cardStyle
+    // 🔴 2026-10-07 需求六：系统页模板键下发到 data，wxml 按它渲染三种真实结构。
+    //    system.js 已归一化（缺省 classic），这里只做透传，不再重复判断。
+    patch.mineTemplate = cfg.template || 'classic'
+    // 该模板下不可隐藏的模块（面板与端侧共用同一份原因文案）
+    patch.mineFixedModules = cfg.fixedModules || {}
     if (cfg.memberCardTitle) patch.vipTitle = cfg.memberCardTitle
     if (cfg.pageBackgroundColor) patch.minePageBg = cfg.pageBackgroundColor
     // 主题色：system.js 已算好最终生效值（inherit→全局色 / page→页面色）。
@@ -291,8 +369,9 @@ Page({
     if (cfg.memberCardDesc && !AuthUtil.isLoggedIn()) {
       patch.vipDesc = cfg.memberCardDesc
     }
-    if (cfg.loginButtonText && !AuthUtil.isLoggedIn()) {
-      patch.vipCta = cfg.loginButtonText
+    // 2026-10-29：vipCta 只读会员卡自己的按钮文案，⛔ 不再回退 loginButtonText（那是顶部主 CTA）
+    if (!AuthUtil.isLoggedIn()) {
+      patch.vipCta = (cfg.memberCardButtonText || '').trim() || '去开通'
     }
     const menuGroups = this._menuGroupsFromConfig(cfg)
     if (menuGroups.length) patch.menuGroups = menuGroups

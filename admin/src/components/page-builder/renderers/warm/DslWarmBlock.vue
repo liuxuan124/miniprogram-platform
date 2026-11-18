@@ -151,9 +151,10 @@
     </template>
     <!-- warm_planet_rec -->
     <template v-else-if="blockType === 'warm_planet_rec'">
-      <div class="wh-hd">
-        <span class="wh-hd__t serif">{{ config.title || '我的星球' }}</span>
-        <span class="wh-hd__a wh-clickable" @click.stop="onMoreClick">{{ config.more_text || '进入 ›' }}</span>
+      <!-- 两段文案都为空则不渲染头部：不留 55px 占位（见 hdTitle / showHd 的注释） -->
+      <div v-if="showHd" class="wh-hd" :class="{ 'wh-hd--only-more': !hdTitle }">
+        <span v-if="hdTitle" class="wh-hd__t serif">{{ hdTitle }}</span>
+        <span v-if="hdMore" class="wh-hd__a wh-clickable" @click.stop="onMoreClick">{{ hdMore }}</span>
       </div>
 
       <!--
@@ -682,6 +683,29 @@ type PlanetCard = {
  * 其余（过滤/截断/单卡挑主星球）必须与端上完全一致，否则运营在后台看到的
  * 和线上不一样，发布后就是「预览与真机不符」的事故。
  */
+/**
+ * 区块头（`.wh-hd`）两段文案。
+ *
+ * 🔴 与旧行为的**唯一差别**：运营把输入框**清空**（显式空串）视为"不要这一段"，
+ * 而字段压根没配（`undefined`）才用默认文案。
+ *
+ * 为什么必须区分：原来 `.wh-hd` 无条件渲染 + `|| 默认值`，运营把标题清空后
+ * 头部仍占 55px 高、里面空无一字，看到的就是"组件顶部一大片死白且关不掉"
+ * （2026-10-10 需求：未配置标题时容器不应强行撑开高度）。
+ */
+const hdTitle = computed(() => {
+  const raw = (config.value as Record<string, unknown>).title
+  if (raw === undefined || raw === null) return '我的星球'
+  return String(raw).trim()
+})
+const hdMore = computed(() => {
+  const raw = (config.value as Record<string, unknown>).more_text
+  if (raw === undefined || raw === null) return '进入 ›'
+  return String(raw).trim()
+})
+/** 两段都为空 → 整个区块头不渲染，不留占位 */
+const showHd = computed(() => !!hdTitle.value || !!hdMore.value)
+
 const planetCards = computed<PlanetCard[]>(() => {
   const cfg = config.value
   const all = (Array.isArray(warm.value.planets) && warm.value.planets.length

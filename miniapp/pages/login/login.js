@@ -65,6 +65,10 @@ Page({
     showBackButton: true,
     // 7 个内容模块显隐；缺省全显示 = 线上现状
     modules: { ...DEFAULT_LOGIN_MODULES },
+    // 🔴 2026-10-07 需求六：登录页模板键。缺省 brand = 改造前线上结构
+    loginTemplate: 'brand',
+    // 不可隐藏的模块及原因 {moduleKey: reason}
+    loginFixedModules: {},
     // 顶部样式 gradient | solid
     headerStyle: 'gradient',
     // 卡片样式 shadow | flat | outline
@@ -124,6 +128,10 @@ Page({
         : { ...DEFAULT_LOGIN_MODULES }
       this.setData({
         loginPageConfig: cfg,
+        // 🔴 2026-10-07 需求六：登录页模板键。system.js 已归一化（缺省 brand）
+        loginTemplate: cfg.template || 'brand',
+        // 该模板下不可隐藏的模块及原因（表单/协议属合规必需）
+        loginFixedModules: cfg.fixedModules || {},
         styleKey: cfg.styleKey || 'warm',
         heroTitle: cfg.heroTitle || '欢迎回来',
         heroSubtitle: cfg.heroSubtitle || '',

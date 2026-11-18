@@ -56,7 +56,70 @@
 }
 
 .dsl-article-feed__tab.is-active {
-  /* 文字色与浅底由 activeTabStyle 内联注入（跟随主题色） */
+  /* 文字色与浅底由 activeTabStyle 内联注入（跟随主题色或面板指定色） */
+}
+
+/* =====================================================================
+ * 三种导航形态（2026-10-07 补齐 underline / segmented）
+ * ---------------------------------------------------------------------
+ * 🔴 原来端上只有「胶囊」一种外观 —— 后台把 tab_style 选成下划线或分段，
+ *    真机也永远是胶囊。现按 tabStyleClass 切换。
+ * ⚠️ 默认形态的样式**逐字沿用原值**，未配置时旧页面外观不变。
+ * ===================================================================== */
+
+/* 极简下划线：透明底 + 选中项下方一条指示线 */
+.dsl-article-feed__tabs-bar--underline {
+  background: transparent;
+  border-bottom: 0;
+}
+
+.dsl-article-feed__tabs-bar--underline .dsl-article-feed__tabs {
+  border-bottom: 0;
+}
+
+.dsl-article-feed__tabs-bar--underline .dsl-article-feed__tabs-inner {
+  padding: 16rpx 24rpx;
+}
+
+.dsl-article-feed__tabs-bar--underline .dsl-article-feed__tab {
+  margin-right: 28rpx;
+  padding: 12rpx 4rpx;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: inset 0 -2px 0 0 transparent;
+}
+
+.dsl-article-feed__tabs-bar--underline .dsl-article-feed__tab.is-active {
+  /* 指示线跟随选中文字色（activeTabStyle 注入 color） */
+  box-shadow: inset 0 -2px 0 0 currentColor;
+}
+
+/* 分段选择器：整条浅底凹槽 + 选中项白色块 */
+.dsl-article-feed__tabs-bar--segmented {
+  background: #f1f5f9;
+  padding: 8rpx;
+  border-radius: 18rpx;
+}
+
+.dsl-article-feed__tabs-bar--segmented .dsl-article-feed__tabs {
+  border-bottom: 0;
+}
+
+.dsl-article-feed__tabs-bar--segmented .dsl-article-feed__tabs-inner {
+  display: flex;
+  padding: 0;
+}
+
+.dsl-article-feed__tabs-bar--segmented .dsl-article-feed__tab {
+  flex: 1;
+  margin-right: 0;
+  padding: 12rpx 16rpx;
+  text-align: center;
+}
+
+.dsl-article-feed__tabs-bar--segmented .dsl-article-feed__tab.is-active {
+  background: #fff;
+  box-shadow: 0 1rpx 3rpx rgba(15, 23, 42, 0.1);
 }
 
 .dsl-article-feed__list,

@@ -575,44 +575,73 @@
 
 .mini-wb .tpl-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  /*
+   * 🔴 2026-10-09：列数改成**按主内容区实际宽度**算，不再跟视口断点走。
+   *
+   * 原来写死 `repeat(3)` + 1399/899 两个媒体查询，两个问题：
+   *   · 侧栏折叠/展开时内容区宽度变了，列数却不动（媒体查询只看视口）；
+   *   · 1399 断点以下一律 2 列，宽屏内容区里卡片被拉得过宽，信息显得稀疏。
+   *
+   * 阈值取 **260px**（不是 280）：侧栏展开时 1440 视口的主内容区≈1172px，
+   * 4 列需要卡宽 ≥(1172-60)/4=278px —— 280 会把它压成 3 列，正好差一点。
+   * 260 对应的分界是 内容区 1100→4 列 / 820→3 列 / 540→2 列 / 更窄→1 列，
+   * 折算到视口（侧栏展开）约为 1370 / 1090 / 810，与需求给的 1200 / 900 / 600 同档。
+   * 注意：`.tpl-layout.has-panel` 时右侧占 340px，grid 变窄会自动减列。
+   */
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
 }
 
-@media (max-width: 1399px) {
+/*
+ * 🔴 超宽屏封顶 4 列。
+ * 需求只定义到「≥1200 → 4 列」，而 auto-fill 在 1920 视口（内容区≈1650px）
+ * 会排出 5 列 —— 卡片反而过窄、名称频繁折行。这里直接锁 4 列。
+ * 1500 以下交给 auto-fill（那一档的列数本来就 ≤4）。
+ */
+@media (min-width: 1500px) {
   .mini-wb .tpl-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 899px) {
-  .mini-wb .tpl-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .mini-wb .tpl {
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  &.using { border: 2px solid var(--acc); }
-  &.picked { box-shadow: 0 0 0 3px var(--accsoft); }
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  &:hover {
+    border-color: var(--line2);
+    box-shadow: 0 2px 10px rgba(42, 31, 23, 0.06);
+  }
+  /*
+   * 🔴 2026-10-09：「使用中」原来写的是 `border: 2px`。
+   * 边框从 1px 变 2px 会**改变盒尺寸** → 同一行里这张卡比邻居高/宽 2px，
+   * 网格看起来就是不齐的（尤其 4 列时很明显）。
+   * 改用 inset 阴影：视觉上一样能标出来，但完全不占布局。
+   */
+  &.using {
+    border-color: var(--acc);
+    box-shadow: inset 0 0 0 1px var(--acc);
+  }
+  &.picked {
+    box-shadow: 0 0 0 3px var(--accsoft);
+  }
 }
 
+/*
+ * 🔴 2026-10-09：这里原来也写了一份封面尺寸（`aspect-ratio: 16/9` + 背景渐变），
+ * 与 `views/mini/templates.vue` 的 scoped 那份（16/10 + saas-sunken）**同选择器
+ * 同在 (0,2,0) 特异性** —— 谁赢只看样式注入顺序，属于"改了一处不生效"的隐患。
+ * 现在尺寸与背景统一由 templates.vue 管，本文件只负责**子元素**（线框块）样式。
+ */
 .mini-wb .tpl-art {
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  min-height: 0;
-  height: auto;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 8px;
-  padding-top: 0;
-  background: linear-gradient(160deg, var(--wb-soft), var(--wb-line));
   div {
     width: 60px;
     border-radius: 10px 10px 0 0;
@@ -635,6 +664,13 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /*
+   * 🔴 2026-10-09：吃掉剩余高度。
+   * 网格里同一行卡片会被拉成等高，而内容少的卡片原本只占内容高度 ——
+   * 底部空一截、操作按钮悬在中间。配合 `.tpl-actions { margin-top: auto }`
+   * 把操作区压到卡片底部，多张卡片的按钮才会横向对齐。
+   */
+  flex: 1 1 auto;
 
   b, .tpl-title {
     font-weight: 600;

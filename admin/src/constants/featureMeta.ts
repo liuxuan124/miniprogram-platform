@@ -25,8 +25,21 @@ export type FeatureMeta = {
   desc: string
   /** 未在 plugins 配置里出现时的默认态。与 feature-modules.ts 对齐 */
   defaultEnabled: boolean
-  /** 该开关实际影响什么能力，用于说明文案 */
+  /**
+   * 该开关**真正控制的能力**（不是入口）。
+   *
+   * 🔴 2026-10-07 文案修正：原来写成「开启后底部导航出现会员入口」——
+   *    把「能力是否可用」和「是否自动加导航入口」混为一谈。
+   *    实际开关**不会**自动增删导航入口（导航由第④步「配导航」自己选）。
+   *    这种文案会让用户以为"开了会员就自动有入口"，
+   *    开了发现导航没变，又去别处找原因。
+   */
   effect: string
+  /**
+   * 该功能对应的入口**在哪里配**（讲清归属，避免用户在这里找入口）。
+   * 这是文案层的分工说明，不参与任何逻辑判断。
+   */
+  entryHint?: string
 }
 
 export const FEATURE_META: FeatureMeta[] = [
@@ -35,70 +48,79 @@ export const FEATURE_META: FeatureMeta[] = [
     label: '内容',
     desc: '长文、笔记等内容的投稿与展示',
     defaultEnabled: true,
-    effect: '关闭后小程序内容入口隐藏',
+    effect: '关闭后内容类页面与内容组件不可用',
+    entryHint: '首页/内容入口在「配导航」里选，本开关不自动增删',
   },
   {
     key: 'comment',
     label: '评论',
     desc: '内容与动态下的评论互动',
     defaultEnabled: true,
-    effect: '关闭后不显示评论区',
+    effect: '关闭后内容与动态下不再显示评论区',
   },
   {
     key: 'activity',
     label: '活动',
     desc: '活动与专题页的展示入口',
     defaultEnabled: true,
-    effect: '关闭后活动入口隐藏',
+    effect: '关闭后活动与专题页不可用',
+    entryHint: '活动入口在「配导航」或首页组件里放',
   },
   {
     key: 'appointment',
     label: '预约',
     desc: '可预约时段与预约记录',
     defaultEnabled: true,
-    effect: '关闭后预约入口隐藏',
+    effect: '关闭后预约能力不可用',
+    entryHint: '预约入口在「配导航」里选',
   },
   {
     key: 'agent',
     label: 'AI 助手',
     desc: '小程序内的智能问答能力',
     defaultEnabled: true,
-    effect: '关闭后 AI 入口隐藏',
+    effect: '关闭后智能问答能力不可用',
+    entryHint: 'AI 入口在「配导航」里选',
   },
   {
     key: 'member',
     label: '会员',
     desc: '会员中心与会员权益',
     defaultEnabled: false,
-    effect: '开启后底部导航出现会员入口',
+    effect: '开启后会员中心与会员权益可用',
+    entryHint: '会员入口需自行加到「配导航」；本开关不会自动加',
   },
   {
     key: 'planet',
     label: '星球',
     desc: '知识星球社区（圈子/帖子）',
     defaultEnabled: false,
-    effect: '开启后底部导航出现星球入口',
+    effect: '开启后星球社区（圈子/帖子）可用',
+    entryHint: '星球入口需自行加到「配导航」；本开关不会自动加',
   },
   {
     key: 'product',
     label: '商品',
     desc: '商品与知识商城的交易能力',
     defaultEnabled: false,
-    effect: '开启后底部导航出现商城入口',
+    effect: '开启后商品与知识商城交易能力可用',
+    entryHint: '商城入口需自行加到「配导航」；本开关不会自动加',
   },
   {
     key: 'order',
     label: '订单',
     desc: '下单与订单管理',
     defaultEnabled: false,
-    effect: '开启后个人中心出现订单入口',
+    effect: '开启后下单与订单管理可用',
+    entryHint: '订单入口在「我的页」的快捷入口里配，或加到「配导航」',
   },
   {
     key: 'coupon',
     label: '卡券',
     desc: '优惠券领取与核销',
     defaultEnabled: false,
-    effect: '开启后个人中心出现卡券入口',
+    effect: '开启后卡券领取与核销可用',
+    entryHint: '卡券入口在「我的页」的功能菜单里配',
   },
   {
     key: 'form',
@@ -132,6 +154,11 @@ export type ParsedFeature = {
   label: string
   desc: string
   effect: string
+  /**
+   * 该功能对应入口**在哪里配**。
+   * 与 effect 分开：effect 讲"能力"，entryHint 讲"入口归属"。
+   */
+  entryHint?: string
   on: boolean
   /** true = 配置里显式出现过；false = 用的默认态 */
   explicit: boolean
@@ -147,21 +174,39 @@ export type ParsedFeature = {
  * 认不出来时返回 null，让页面显示「读不到」，**不返回空数组冒充成功**。
  */
 export function parseFeatureFlags(raw: unknown): ParsedFeature[] | null {
-  // 形态 3：纯字符串数组
+  // 形态 1/3：数组（纯字符串 或 [{key,enabled}] / [{key,on}]）
   if (Array.isArray(raw)) {
-    const keys = raw
-      .map((k) => (typeof k === 'string' ? k : (k as any)?.key))
-      .filter((k): k is string => typeof k === 'string' && !!k)
-    if (!keys.length) return null
-    return keys.map((k) => {
+    /*
+     * 🔴 2026-10-07 修复：原来这里**只取 key、硬编码 `on: true`**，
+     *    完全忽略条目上的显式状态。
+     *
+     * 生产实测的后果（`mp_system_config.plugins` 真实值）：
+     *   `[{"key":"product","enabled":true},{"key":"member","enabled":false},…]`
+     *   → `member` / `form` 明明已关闭，后台却显示为**已开启**；
+     *   → 用户在工作台关掉某个能力后重新进入，开关又变回开启
+     *     （写回的是 `{key,on:false}`，读的时候又被无条件当成 true）——
+     *     等于**能力开关整体失效**，用户改不动。
+     *
+     * 现在两种字段名都认：`on`（工作台/本文件写回时用的）与 `enabled`
+     * （历史与端上用的）。两者都缺省时才按 true 处理
+     * —— 保持"纯字符串数组 = 全部开启"的老语义不变。
+     */
+    const items = raw
+      .map((k) => (typeof k === 'string' ? { key: k } : (k as Record<string, unknown> | null)))
+      .filter((o): o is Record<string, unknown> => !!o && typeof o.key === 'string' && !!o.key)
+    if (!items.length) return null
+    return items.map((o) => {
+      const k = String(o.key)
       const meta = featureMeta(k)
+      const rawState = o.on !== undefined ? o.on : o.enabled
       return {
         key: k,
         label: meta?.label || k,
         desc: meta?.desc || '未登记的功能开关',
         effect: meta?.effect || '（缺少元数据，实际影响未知）',
-        on: true,
-        explicit: true,
+        entryHint: meta?.entryHint,
+        on: rawState === undefined ? true : rawState !== false,
+        explicit: rawState !== undefined,
       }
     })
   }
@@ -178,6 +223,7 @@ export function parseFeatureFlags(raw: unknown): ParsedFeature[] | null {
         label: meta?.label || k,
         desc: meta?.desc || '未登记的功能开关',
         effect: meta?.effect || '（缺少元数据，实际影响未知）',
+        entryHint: meta?.entryHint,
         on,
         explicit: true,
       }

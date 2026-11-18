@@ -189,6 +189,12 @@ export interface MinePageConfig {
   loginTitle: string
   loginSubtitle: string
   loginButtonText: string
+  /**
+   * 会员卡右侧按钮文案（2026-10-29 新增）。
+   * 🔴 与 `loginButtonText` 解耦：未登录态两者分别渲染在「用户头部」和「会员中心」，
+   *   复用同一个字段会让上下出现两个一模一样的按钮。缺省 `去开通`。
+   */
+  memberCardButtonText?: string
   memberCardTitle: string
   /** 预览已登录态昵称（仅管理端预览用），默认「微信用户」 */
   previewNickname?: string
@@ -209,6 +215,23 @@ export interface MinePageConfig {
   userProfile: UserProfileConfig
   /** 模板风格 key：warm | basic | member（旧值 standard/premium/minimal/dark 会归一化） */
   templateStyle?: string
+  /**
+   * 系统页**版式键**（页面样式，2026-10-07 新增）。
+   * `classic | simple | creator`，缺省 = classic（改造前线上结构）。
+   *
+   * 🔴 与 `templateStyle` **不是一回事**，两者不能互相覆盖：
+   *    · `template`      → **结构**（头部形态 / 统计条 / 会员卡形态）
+   *    · `templateStyle` → **配色皮肤**（warm / basic / member）
+   * 端上 `mine.wxml` 按 `template` 走三个真实分支；目录见 `components/miniapp-builder/minePageStyles.ts`。
+   */
+  template?: string
+  /**
+   * 已应用的**视觉主题编码**（`mp_global_theme.code`，如 warm / simple / business）。
+   *
+   * 只用于面板标识「当前主题」与判断「已自定义」；端上不读它 ——
+   * 应用主题时颜色与装饰已经写进 `themeColor` / `headerStyle` / `cardStyle`。
+   */
+  themeCode?: string
   /** 卡片样式：gradient | outline（outline 为已删除的简约版，加载时回退） */
   style?: string
   themeColor?: string
@@ -351,6 +374,81 @@ export function resolveMineStyleKey(mine?: {
   ) return 'member'
   if (tc === '#5b7fea' || tc === '#7ba3f7' || tc === '#002fa7' || tc === '#315efb') return 'basic'
   return 'warm'
+}
+
+/** 皮肤名（面板文案用；与 `MINE_STYLE_TEMPLATES` 同源，不另起一份表） */
+export function getMineStyleName(key: MineStyleKey): string {
+  return MINE_STYLE_TEMPLATES.find((t) => t.key === key)?.name || key
+}
+
+/** 面板该把哪张卡当作「使用中」，以及这个判断有多可信 */
+export type MineSkinSource = 'explicit' | 'inferred' | 'default'
+
+export interface MineSkinSelection {
+  /** 要高亮的卡；`null` = 一张都不预选（不替用户宣称一个他没做过的选择） */
+  key: MineStyleKey | null
+  /** 端上**实际**生效的皮肤（`templateStyle` 缺失时端上无条件回落 warm） */
+  effective: MineStyleKey
+  /**
+   * - `explicit`：配置里有显式 `templateStyle` —— 与端上是**同一判据**（端上只认这个字段）
+   * - `inferred`：没有 `templateStyle`，只有颜色线索。**仅后台能推断**，端上不会这么判
+   *   ⇒ 不高亮任何卡，否则会误导成「选过」
+   * - `default` ：连颜色线索都没有，端上按 warm 渲染，但用户从未选过
+   */
+  source: MineSkinSource
+  label: string
+}
+
+/**
+ * 「已经选了哪套皮肤」的**可信判定**。
+ *
+ * 🔴 为什么不能直接用 `resolveMineStyleKey`：它对任何输入都返回一个 key（兜底 `warm`），
+ *    于是「从没配过」的页面也会把「暖阁纸感」高亮成使用中 —— 那是替用户宣称了一个
+ *    他没做过的选择。本函数把「显式选过」「只能猜」「没记录」分开。
+ *
+ * 🔴 与端上口径对齐：`miniapp/services/system.js` 的 `resolveMineStyleKey` **只认
+ *    `templateStyle`**，明确注释「不再根据 themeColor 十六进制自动切蓝/金」。
+ *    所以 admin 这里也只在有 `templateStyle` 时算 explicit；颜色反推归入 `inferred`。
+ */
+export function resolveMineSkinSelection(mine?: {
+  templateStyle?: string
+  style?: string
+  themeColor?: string
+} | null): MineSkinSelection {
+  const rawTemplate = String(mine?.templateStyle ?? '').trim()
+
+  // ① 显式选择过 —— 复用 resolveMineStyleKey 做别名映射（nuange→warm、minimal/dark→basic），
+  //    ⛔ 不在这里另写一份映射表，否则将来加别名又要改两处。
+  if (rawTemplate) {
+    const effective = resolveMineStyleKey({ templateStyle: rawTemplate })
+    return {
+      key: effective,
+      effective,
+      source: 'explicit',
+      label: `当前使用：${getMineStyleName(effective)}`,
+    }
+  }
+
+  // ② 没 templateStyle：端上无条件按 warm 渲染。颜色线索只能算「后台推断」。
+  const hasColorClue = !!String(mine?.themeColor ?? '').trim() || mine?.style === 'outline'
+  if (hasColorClue) {
+    const guessed = resolveMineStyleKey(mine)
+    return {
+      key: null,
+      effective: 'warm',
+      source: 'inferred',
+      label: guessed === 'warm'
+        ? `端上按${getMineStyleName('warm')}渲染（配置里只有颜色值，没有皮肤记录）`
+        : `端上按${getMineStyleName('warm')}渲染；配置里的颜色接近「${getMineStyleName(guessed)}」，但没有皮肤记录`,
+    }
+  }
+
+  return {
+    key: null,
+    effective: 'warm',
+    source: 'default',
+    label: `端上按${getMineStyleName('warm')}渲染（配置里没有皮肤记录）`,
+  }
 }
 
 /** 写入风格预设；对已删除风格强制回退到 basic/warm */
@@ -764,6 +862,28 @@ export interface MiniappForm {
    * 但草稿键是同一个 site_builder_draft，所以必须挂在同一个 form 上一起存。
    */
   loginPageConfig: LoginPageConfig
+  /**
+   * 搜索页配置（固定页 /pages/search/search）。
+   *
+   * 🔴 2026-10-07 新增。搜索页是**硬编码原生页**（没有 DSL），
+   *    所以它的版式只能靠这个配置下发 —— 与 mine/login 同一套机制。
+   *    content-list 不在这里：它生产走 DSL，布局本来就是配置出来的，
+   *    再加一层模板键就是两个真相源。
+   *
+   * 类型定义在 `@/components/miniapp-builder/searchTemplates`
+   * （那边有跨端一致性测试锁住与端侧 system.js 的字段一致）。
+   */
+  searchPageConfig: import('@/components/miniapp-builder/searchTemplates').SearchPageConfig
+  /**
+   * 内容详情页配置（固定页 /pkg-content/content-detail/content-detail）。
+   *
+   * 🔴 2026-10-07 新增。详情页是**硬编码原生页**（1540 行 JS），
+   *    版式只能靠配置下发。与 search 同套机制。
+   *
+   * ⚠️ **刻意没有 showComment**：评论由全局功能开关控制
+   *    （`getCommentEnabledSync()`），本页再加一个就是两个真相源。
+   */
+  contentDetailConfig: import('@/components/miniapp-builder/contentDetailTemplates').ContentDetailConfig
   theme: ThemeConfig
   shareTitle: string
   shareImage: string
@@ -777,6 +897,8 @@ export const CONFIG_KEYS = {
   TABBAR_ITEMS: 'tabbarItems',
   MINE_PAGE_CONFIG: 'minePageConfig',
   LOGIN_PAGE_CONFIG: 'loginPageConfig',
+  SEARCH_PAGE_CONFIG: 'searchPageConfig',
+  CONTENT_DETAIL_CONFIG: 'contentDetailConfig',
   THEME_CONFIG: 'miniappThemeConfig',
   SHARE_TITLE: 'miniappShareTitle',
   SHARE_IMAGE: 'miniappShareImage',

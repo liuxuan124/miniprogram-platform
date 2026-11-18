@@ -20,10 +20,11 @@
  *    不是全量页面快照。写"所有页面"是虚假承诺。
  */
 import { formatDateTimeFull } from '@/utils/datetime'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MiniIcon from '@/components/mini/MiniIcon.vue'
+import { usePreviewCheck } from '@/composables/usePreviewCheck'
 import { useBuildWorkbench, type StageIssue } from '@/composables/useBuildWorkbench'
 import { getMiniSite, publishMiniSite, type MiniSiteVO } from '@/api/miniSite'
 import { refreshMiniPending } from '@/composables/useMiniPending'
@@ -181,12 +182,61 @@ onMounted(load)
 const liveNo = computed(() => Number(site.value.liveReleaseNo ?? 0) || null)
 const liveAt = computed(() => (site.value.liveReleaseAt ? String(site.value.liveReleaseAt) : ''))
 
-/** 线上已稳定运行天数 */
-const stableDays = computed(() => {
+/**
+ * 距上次发布的时长。
+ *
+ * 🔴 2026-10-06 原来叫「已稳定运行 N 天」，那个说法**没有监控依据** ——
+ *   系统只知道"上次发布时间"，不知道期间是否出过故障、重启过、回滚过。
+ *   写"稳定运行"是替用户下了结论。改成中性的事实陈述。
+ */
+const liveForDays = computed(() => {
   if (!liveAt.value) return null
   const t = new Date(String(liveAt.value).replace(/-/g, '/')).getTime()
   if (Number.isNaN(t)) return null
   return Math.max(0, Math.floor((Date.now() - t) / 86400000))
+})
+
+/** 操作人：后端有 livePublisherName 才显示，没有就说没有 */
+const livePublisher = computed(() => {
+  const n = String((site.value as any)?.livePublisherName || '').trim()
+  return n || null
+})
+
+/* ── 历史快照：搜索 / 筛选 / 分页（任务书第四部分）───────────────
+ * 原来 47 条快照一次性平铺拉长，且没有任何检索入口 ——
+ * 想找某次发布只能肉眼翻。现在：
+ *   · 关键词（配置版本号 / 快照 ID / 发布说明）
+ *   · 只看当前线上 / 只看含指定操作人的
+ *   · 每页 10 条 + 页码
+ */
+const snapKeyword = ref('')
+const snapOnlyLive = ref(false)
+const snapPage = ref(1)
+const SNAP_PAGE_SIZE = 10
+
+const filteredReleases = computed(() => {
+  const kw = snapKeyword.value.trim().toLowerCase()
+  return (releases.value || []).filter((r: any) => {
+    if (snapOnlyLive.value && !r.currentLive) return false
+    if (!kw) return true
+    return [r.semver, String(r.id), r.note, r.publisherName, r.message]
+      .map((x: unknown) => String(x ?? '').toLowerCase())
+      .some((s: string) => s.includes(kw))
+  })
+})
+
+const snapTotalPages = computed(() =>
+  Math.max(1, Math.ceil(filteredReleases.value.length / SNAP_PAGE_SIZE)),
+)
+
+const pagedReleases = computed(() => {
+  const start = (snapPage.value - 1) * SNAP_PAGE_SIZE
+  return filteredReleases.value.slice(start, start + SNAP_PAGE_SIZE)
+})
+
+/** 筛选变化时回到第一页，否则会停在不存在的页码上显示空列表 */
+watch([snapKeyword, snapOnlyLive], () => {
+  snapPage.value = 1
 })
 
 /**
@@ -216,74 +266,162 @@ const liveRelease = computed(
  * 🔴 两者都要：后端 preflight 不校验跨表依赖（比如导航指向的页面是否真的存在），
  *    只看它会出现"检查通过但点发布就失败"。
  */
-const blockers = computed<StageIssue[]>(() => {
-  const chain = wb.stages.value.flatMap((s) => s.issues).filter((i) => i.level === 'blocking')
-  const pre = wb.facts.value.preflight?.blocking || []
-  return [
-    ...chain.map((i) => ({ ...i, stage: '搭建配置' })),
-    ...pre.map((t) => ({ level: 'blocking' as const, text: t, stage: '服务端检查' })),
-  ]
-})
+/**
+ * 检查结论 —— **统一走 `usePreviewCheck`，不再自己算一套**。
+ *
+ * 🔴 2026-10-06 消除「两处各算一套」。
+ *   原来这个文件自己写了一遍 blockers / warnings（按 level==='warning' 过滤），
+ *   而搭建工作台用的是 `usePreviewCheck` —— 两处独立计算。
+ *   后果（都是今天被用户指出的真实症状）：
+ *     · 判定升级到四档后，这里只认 'warning'，
+ *       **risk / advice / info 全部从版本管理页消失**；
+ *     · 工作台显示"有风险"，版本管理页显示"没提醒" —— 同一屏两个结论。
+ *   现在单一数据源，改一次两边同时生效。
+ *
+ * 额外合并：服务端 preflight 的结果也并进来（同样只在这一处合并）。
+ */
+const check = usePreviewCheck()
 
-const warnings = computed<StageIssue[]>(() => {
-  const chain = wb.stages.value.flatMap((s) => s.issues).filter((i) => i.level === 'warning')
-  const pre = wb.facts.value.preflight?.warnings || []
-  return [
-    ...chain.map((i) => ({ ...i, stage: '搭建配置' })),
-    ...pre.map((t) => ({ level: 'warning' as const, text: t, stage: '服务端检查' })),
-  ]
-})
+const blockers = computed<StageIssue[]>(() => check.blockers.value)
+const risks = computed<StageIssue[]>(() => check.risks.value)
+const advices = computed<StageIssue[]>(() => check.advices.value)
+const statusNotices = computed<StageIssue[]>(() => check.statusNotices.value)
+const warnings = computed<StageIssue[]>(() => check.warnings.value)
 
 /** preflight 拿不到时不能显示"0 阻断"——那是在骗人 */
-const preflightKnown = computed(() => wb.facts.value.preflight != null)
+const preflightKnown = computed(() => check.preflightKnown.value)
+const dataComplete = computed(() => check.dataComplete.value)
 
-const canPublish = computed(() => blockers.value.length === 0 && preflightKnown.value)
+const canPublish = computed(() => check.canPublish.value)
 
 const publishHint = computed(() => {
-  if (!preflightKnown.value) return '发布前检查服务暂时不可用，无法确认是否可发布'
+  if (!preflightKnown.value) return '发布前检查服务暂时不可用，点「重新检查」重试'
+  if (!dataComplete.value.ok) {
+    return `检查未完成（${dataComplete.value.problems.join('、')} 未读取成功），不能发布`
+  }
   if (blockers.value.length) return `先处理 ${blockers.value.length} 个阻断项才能发布`
+  if (risks.value.length) return `可以发布，但有 ${risks.value.length} 项风险建议先看一眼`
   if (!pendingCount.value) return '当前没有待发布的改动'
-  return `将发布 ${pendingCount.value} 项改动并生成一份快照`
+  // 🔴 如实说清发布范围：系统只支持整站配置发布，没有"只发某一页"
+  return `将发布 ${scopePages.value} 个页面 + ${scopeSite.value ? '站点配置' : '（无站点配置改动）'}，并生成一份快照`
 })
+
+/**
+ * 发布范围（任务书第三部分）。
+ *
+ * 🔴 原来只显示一个 pendingCount 数字，7 项里6 个是页面、1 项是站点配置，
+ *   混在一起 → 运营以为"要发 7 个页面"，点进去只有 6 个，数对不上就不敢信。
+ * 现在拆开：
+ *   scopePages = 待发布里的**页面级**条目数
+ *   scopeSite  = 是否包含站点配置（导航 / 品牌 / 主题等非页面项）
+ */
+const scopePages = computed(
+  () => pending.value.filter((p: any) => p?.pageId).length,
+)
+const scopeSite = computed(() => pending.value.some((p: any) => !p?.pageId))
+
+/**
+ * 是否支持部分发布 —— 按**真实能力**说明，不能假装支持。
+ *
+ * 核查结论：后端发布接口是整站级的（一次发布把页面 DSL + 系统配置
+ * 一起做成快照），**没有单页发布端点**。
+ * 所以这里明确写"整站发布"，并把范围逐项列出，
+ * 绝不显示"仅发布当前页"这种做不到的按钮。
+ */
+const publishScopeNote = computed(
+  () =>
+    `本系统只支持「整站配置发布」（没有单页发布），本次发布会同时包含 ${
+      scopePages.value
+    } 个页面${scopeSite.value ? '与站点配置（导航 / 品牌 / 主题）' : ''}。`,
+)
 
 /* ─────────────────────────── 变更清单 ─────────────────────────── */
 
 type DiffKind = 'site' | 'page'
 
-const diffRows = computed(() => {
-  const rows: Array<{
-    key: string
-    kind: DiffKind
-    badge: string
-    tone: string
-    title: string
-    detail: string
-  }> = []
+/**
+ * 配置键 → 业务可读说明。
+ *
+ * 🔴 不能直接把 `miniappBrandConfig` 丢给运营看，但也不能只藏起来 ——
+ *    业务说明在前，原始键名附在括号里（高级详情里还会再列一次）。
+ */
+function translateConfigKey(key: string): string {
+  const map: Record<string, string> = {
+    tabbarItems: '底部导航（入口名称、图标、顺序、绑定页面）',
+    miniappBrandConfig: '品牌信息（名称 / Logo / 品牌色 / 品牌文案）',
+    miniappThemeConfig: '主题色',
+    miniappShareTitle: '默认分享标题',
+    miniappShareImage: '默认分享图',
+    loginPageConfig: '登录页配置',
+    minePageConfig: '我的页配置',
+    plugins: '功能开关',
+    featureFlags: '功能开关',
+    miniappName: '小程序名称',
+    site_name: '站点名称',
+    site_logo: '站点 Logo',
+    planet_config: '星球社区配置',
+  }
+  return map[key] ? `${map[key]}（键名 ${key}）` : `配置项 ${key}`
+}
+
+/** 变更行的结构（详情区依赖 changes / rawKeys / pageId） */
+type DiffRow = {
+  key: string
+  kind: DiffKind
+  badge: string
+  tone: string
+  title: string
+  detail: string
+  /** 业务可读的差异条目 */
+  changes: string[]
+  /** 原始配置键（高级详情） */
+  rawKeys: string[]
+  pageId?: number
+}
+
+/**
+ * 变更清单（2026-10-06 补真实差异）。
+ *
+ * 🔴 原来展开后只有一行静态文字：站点配置恒为"底部导航、品牌与主题色"、
+ *    页面恒为"内容有改动" —— 点了等于没点，运营无法判断这次发布到底改了什么。
+ * 现在用后端给的 `changedKeys`（草稿里真正被改的配置键）翻译成业务说明。
+ */
+const diffRows = computed<DiffRow[]>(() => {
+  const rows: DiffRow[] = []
 
   // 站点级（导航 / 品牌 / 主题）
-  const siteItems = pending.value.filter((p: any) => !p.pageId)
-  if (siteItems.length) {
+  const siteItem = pending.value.find((p: any) => !p.pageId)
+  if (siteItem) {
+    const keys = Array.isArray(siteItem.changedKeys) ? (siteItem.changedKeys as string[]) : []
     rows.push({
       key: 'site',
       kind: 'site',
       badge: '修改',
       tone: 'info',
       title: '站点配置',
-      detail: '底部导航、品牌与主题色',
+      detail: keys.length ? `${keys.length} 项配置有改动` : '底部导航、品牌与主题色',
+      changes: keys.length ? keys.map(translateConfigKey) : [],
+      rawKeys: keys,
     })
   }
 
   // 页面级
   for (const p of pending.value) {
     if (!p.pageId) continue
-    const status = p.status || p.type || '更新'
+    const status = String(p.status || p.type || '更新')
+    const isNew = status.includes('新增') || status.includes('new')
+    const summary = String(p.summary || p.changeType || '')
     rows.push({
       key: `page-${p.pageId}`,
       kind: 'page',
-      badge: String(status).includes('新增') || String(status).includes('new') ? '新增' : '更新',
-      tone: String(status).includes('新增') ? 'success' : 'warn',
+      badge: isNew ? '新增' : '更新',
+      tone: isNew ? 'success' : 'warn',
       title: String(p.name || p.pageName || `页面 #${p.pageId}`),
-      detail: String(p.summary || p.changeType || '内容有改动'),
+      // ⚠️ 没有 summary 就说没有，不编造"内容有改动"
+      detail: summary || (isNew ? '新建页面，发布后可用' : '后端未提供差异摘要'),
+      changes: summary ? [summary] : [],
+      rawKeys: Array.isArray(p.changedKeys) ? (p.changedKeys as string[]) : [],
+      pageId: Number(p.pageId),
     })
   }
   return rows
@@ -302,34 +440,112 @@ function rowDetail(item: any) {
 
 /* ─────────────────────────── 发布 ─────────────────────────── */
 
+/**
+ * 发布（2026-10-06 重写确认流程）。
+ *
+ * 🔴 原确认弹窗只有一句「将把 7 项改动写入线上」——
+ *   7 项里 6 个页面 + 1 项站点配置，运营无从知道要发什么、影响谁。
+ *   现在确认页逐条列出：发布对象 / 范围 / 提醒 / 发布说明。
+ *
+ * 🔴 三条防呆：
+ *   1. **重复提交**：`publishing` 期间按钮禁用，且函数入口再判一次。
+ *      原来只在 finally 置false，快速双击会发两次 —— 配置发布是全局动作，
+ *      发两次会多出一份无意义的快照，把版本历史搞脏。
+ *   2. **发布期间草稿变化**：进入确认弹窗时记下 pendingCount，
+ *      确认时若已变化则提示重新确认（说明有人同时在改）。
+ *   3. **失败不报成功**：只有 await 返回后才提示成功；
+ *      任何异常都明确说"线上配置未改变"。
+ */
 async function doPublish() {
+  // 防呆 1：入口再判一次（按钮禁用可能被绕过：快捷键 / 程序调用）
+  if (publishing.value) {
+    ElMessage.info('发布正在进行中，请勿重复提交')
+    return
+  }
+  // 🔴 2026-10-31 修复：preflight / 数据未就绪时按钮被 disabled，首次点击无反馈。
+  //    这里先主动刷新一次检查，拿到结论再决定是否继续 —— 消除「点发布没反应」。
+  if (!preflightKnown.value || !dataComplete.value.ok || !check.loaded.value) {
+    await check.load()
+  }
   if (blockers.value.length) {
-    ElMessage.error('存在阻断项，请先处理后再发布')
+    ElMessage.error(`存在 ${blockers.value.length} 个阻断项，请先处理后再发布`)
     return
   }
   if (!pendingCount.value) {
     ElMessage.info('当前没有待发布的改动')
     return
   }
+
+  // 防呆 2：记录进入确认时的待发布数
+  const countAtConfirm = pendingCount.value
+
+  // 确认页内容：把「发什么」讲清楚
+  const scopeLines: string[] = []
+  scopeLines.push(`发布范围：${scopePages.value} 个页面${scopeSite.value ? ' + 站点配置（导航 / 品牌 / 主题）' : ''}`)
+  scopeLines.push(publishScopeNote.value)
+  scopeLines.push('')
+  scopeLines.push('本次将发布的页面：')
+  const pageRows = diffRows.value.filter((r) => r.kind === 'page')
+  for (const r of pageRows.slice(0, 8)) {
+    scopeLines.push(`  · [${r.badge}] ${r.title}`)
+  }
+  if (pageRows.length > 8) scopeLines.push(`  …等共 ${pageRows.length} 个页面`)
+  if (scopeSite.value) {
+    scopeLines.push(`  · [修改] 站点配置`)
+  }
+
+  if (risks.value.length) {
+    scopeLines.push('')
+    scopeLines.push(`发布后需留意（${risks.value.length} 项）：`)
+    for (const r of risks.value.slice(0, 5)) scopeLines.push(`  · ${r.text}`)
+    if (risks.value.length > 5) scopeLines.push(`  …等共 ${risks.value.length} 项`)
+  }
+
+  if (advices.value.length) {
+    scopeLines.push('')
+    scopeLines.push(`优化建议（${advices.value.length} 项，不影响发布）：`)
+    for (const a of advices.value.slice(0, 3)) scopeLines.push(`  · ${a.text}`)
+  }
+
+  if (noteInput.value.trim()) {
+    scopeLines.push('')
+    scopeLines.push(`发布说明：${noteInput.value.trim()}`)
+  }
+
   try {
-    await ElMessageBox.confirm(
-      `将把 ${pendingCount.value} 项改动写入线上，并生成一份可回滚的版本快照。`,
-      '确认发布',
-      { confirmButtonText: '发布', cancelButtonText: '取消', type: 'warning' },
-    )
+    await ElMessageBox.confirm(scopeLines.join('\n'), `确认发布（${countAtConfirm} 项改动）`, {
+      confirmButtonText: '确认发布',
+      cancelButtonText: '取消',
+      type: 'warning',
+      customClass: 'rl-confirm',
+    })
   } catch {
+    return
+  }
+
+  // 🔴 防呆 2（后半）：确认期间有人改了草稿 → 数字对不上，重新走一遍
+  if (pendingCount.value !== countAtConfirm) {
+    ElMessage.warning(
+      `待发布改动在你确认期间从 ${countAtConfirm} 项变成 ${pendingCount.value} 项，` +
+        '为避免发布与你预期不一致的内容，请重新点发布并核对范围',
+    )
+    await load()
     return
   }
 
   publishing.value = true
   try {
     await publishMiniSite({ includeSite: true, notes: noteInput.value.trim() || undefined })
+    // 🔴 只有真的返回成功才提示成功 + 清空说明
     noteInput.value = ''
     void refreshMiniPending(true)
     await load()
     ElMessage.success('已发布到线上，并生成了版本快照')
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '发布失败，线上配置未改变')
+    // 🔴 防呆 3：失败必须说清"线上没变"，不能只报一个错误文案
+    ElMessage.error(
+      (e instanceof Error ? e.message : '发布失败') + ' —— 线上配置未改变，可检查原因后重试',
+    )
   } finally {
     publishing.value = false
   }
@@ -533,9 +749,19 @@ const formatTime = formatDateTimeFull
       <div class="rl-ver">
         <span class="rl-ver__label">当前线上</span>
         <span class="rl-ver__no">{{ liveVersionLabel }}</span>
-        <span v-if="liveAt" class="saas-cap">发布于 {{ formatTime(liveAt) }}</span>
-        <span v-if="stableDays != null" class="saas-pill saas-pill--success">
-          已稳定运行 {{ stableDays }} 天
+        <!-- 🔴 2026-10-06 补齐"谁发的 / 什么时候发的 / 距今多久"：
+             这三项是判断"现在线上跑的是哪一版"的必要依据。
+             livePublisher 为空时**不说"未知"也不编造**，直接不显示这一项
+             （表里没有 publisher 字段时后台拿不到名字）。 -->
+        <span v-if="liveAt" class="saas-cap">
+          发布于 {{ formatTime(liveAt) }}
+          <template v-if="livePublisher">· 操作人 {{ livePublisher }}</template>
+        </span>
+        <span v-if="liveForDays != null" class="saas-cap">
+          距上次发布 {{ liveForDays }} 天
+        </span>
+        <span v-if="!livePublisher && liveAt" class="saas-cap" title="快照表未记录发布人，取不到真实姓名">
+          （该版本未记录发布人）
         </span>
       </div>
 
@@ -553,10 +779,13 @@ const formatTime = formatDateTimeFull
              并排显示会让人以为"第 34 次"是快照列表里该有的下一条，而它并不对应任何记录。
              改成明确的「下一批改动」语义，不再伪造版本号。 -->
         <span class="rl-ver__no">{{ pendingCount ? '下一批改动' : '暂无待发布' }}</span>
-        <span class="saas-pill" :class="pendingCount ? 'saas-pill--warn' : ''">
-          <span v-if="pendingCount" class="saas-dot saas-dot--pulse" />
-          {{ pendingCount ? `${pendingCount} 项改动` : '无改动' }}
+        <!-- 🔴 拆开显示：7 项里 6 个是页面、1 项是站点配置，
+             混成一个数字会让人以为"要发 7 个页面"。 -->
+        <span v-if="pendingCount" class="saas-pill saas-pill--warn">
+          <span class="saas-dot saas-dot--pulse" />
+          {{ scopePages }} 个页面{{ scopeSite ? ' + 站点配置' : '' }}
         </span>
+        <span v-else class="saas-cap">无改动</span>
       </div>
 
       <!-- CTA -->
@@ -600,12 +829,83 @@ const formatTime = formatDateTimeFull
               <span class="saas-pill rl-diff__badge" :class="`saas-pill--${r.tone}`">
                 {{ r.badge }}
               </span>
-              <button type="button" class="rl-diff__main" @click="toggleRow(r.key)">
+              <button
+                type="button"
+                class="rl-diff__main"
+                :aria-expanded="expanded.has(r.key)"
+                @click="toggleRow(r.key)"
+              >
                 <span class="rl-diff__title">{{ r.title }}</span>
                 <span class="saas-cap">{{ r.detail }}</span>
               </button>
               <MiniIcon :name="expanded.has(r.key) ? 'chev' : 'down'" :size="13" />
+            <!--
+              🔴 2026-10-06 补变更详情（原来点了只有标题变个箭头，什么都没展开 ——
+                 任务书说的"点击后没有可读详情"就是这个）。
+              内容用**真实数据**：
+                · changes  = 后端 changedKeys 翻译出的业务可读差异
+                · rawKeys  = 原始配置键（放进「高级详情」，不默认占版面）
+                · 入口     = 编辑该页 / 预览
+              后端没给差异时**如实说明**，不编造内容。
+            -->
+            <div v-if="expanded.has(r.key)" class="rl-diff__body">
+              <template v-if="r.changes && r.changes.length">
+                <div class="rl-diff__lbl">本次改动</div>
+                <ul class="rl-diff__list">
+                  <li v-for="(c, ci) in r.changes" :key="'c' + ci">{{ c }}</li>
+                </ul>
+              </template>
+              <p v-else class="saas-cap">
+                后端未提供该项的差异明细（<code>summary</code> 为空）——
+                下面给出可自行核对的方式。
+              </p>
+
+              <!-- 入口 -->
+              <div class="rl-diff__acts">
+                <button
+                  v-if="r.pageId"
+                  type="button"
+                  class="saas-btn saas-btn--sm"
+                  @click="router.push(`/page-builder/editor/${r.pageId}`)"
+                >
+                  编辑该页
+                </button>
+                <button
+                  v-if="r.pageId"
+                  type="button"
+                  class="saas-btn saas-btn--sm saas-btn--ghost"
+                  @click="router.push({ path: '/mini/pages', query: { open: String(r.pageId) } })"
+                >
+                  在页面管理中查看
+                </button>
+                <button
+                  v-if="r.kind === 'site'"
+                  type="button"
+                  class="saas-btn saas-btn--sm saas-btn--ghost"
+                  @click="router.push('/mini/workbench?tab=nav')"
+                >
+                  检查导航配置
+                </button>
+                <button
+                  v-if="r.kind === 'site'"
+                  type="button"
+                  class="saas-btn saas-btn--sm saas-btn--ghost"
+                  @click="router.push('/mini/workbench?tab=brand')"
+                >
+                  检查品牌配置
+                </button>
+              </div>
+
+              <!-- 高级详情：原始配置键 -->
+              <details v-if="r.rawKeys && r.rawKeys.length" class="rl-diff__adv">
+                <summary class="saas-cap">高级详情 · 原始配置键（{{ r.rawKeys.length }}）</summary>
+                <ul class="rl-diff__raw">
+                  <li v-for="(k, ki) in r.rawKeys" :key="'k' + ki"><code>{{ k }}</code></li>
+                </ul>
+              </details>
             </div>
+            </div>
+
           </div>
 
           <div v-else class="saas-empty">
@@ -662,8 +962,33 @@ const formatTime = formatDateTimeFull
             </div>
           </div>
 
-          <ol v-if="releases.length" class="rl-timeline">
-            <li v-for="row in releases" :key="String(row.id)" class="rl-tl">
+          <!-- 🔴 2026-10-06 检索与分页：原来 47 条一次性平铺，只能肉眼翻 -->
+          <div class="rl-snapbar">
+            <label class="rl-snapsearch">
+              <MiniIcon name="search" :size="13" />
+              <input
+                v-model.trim="snapKeyword"
+                type="search"
+                placeholder="搜索配置版本 / 快照 ID / 发布说明 / 操作人"
+                aria-label="搜索历史快照"
+              />
+            </label>
+            <button
+              type="button"
+              class="pg-chip"
+              :class="{ 'is-on': snapOnlyLive }"
+              :aria-pressed="snapOnlyLive"
+              @click="snapOnlyLive = !snapOnlyLive"
+            >
+              只看当前线上
+            </button>
+            <span class="saas-cap">
+              {{ filteredReleases.length }} / {{ releases.length }} 条
+            </span>
+          </div>
+
+          <ol v-if="pagedReleases.length" class="rl-timeline">
+            <li v-for="row in pagedReleases" :key="String(row.id)" class="rl-tl">
               <span class="rl-tl__dot" :class="{ 'is-live': row.currentLive }" />
               <div class="rl-tl__body">
                 <div class="rl-tl__hd">
@@ -675,13 +1000,46 @@ const formatTime = formatDateTimeFull
                   <span v-if="row.currentLive" class="saas-pill saas-pill--success">当前线上</span>
                   <span v-if="row.pageCount" class="saas-cap">{{ row.pageCount }} 个页面</span>
                 </div>
-                <div class="saas-cap">
-                  {{ formatTime(row.publishedAt) }}
-                  <!-- 🔴 操作人：后端 VO 没有该字段，原来直接渲染 id → 「操作人：1」。
-                       拿不到名字就不显示，**绝不用 id 冒充人名**。 -->
-                  <template v-if="row.publisherName"> · {{ row.publisherName }}</template>
+                <!--
+                  🔴 2026-10-06 补齐可追溯字段。
+                  任务书要求「明确显示配置版本、快照 ID、发布时间、操作人、发布说明和范围」，
+                  原来只有「semver + 时间 + 页数」，快照 ID 与收录范围完全不显示 ——
+                  同一个semver 可能对应多条记录（不同 mode），没有 ID 无法区分。
+                -->
+                <div class="saas-cap rl-tl__meta">
+                  <span>快照 ID {{ row.id }}</span>
+                  <span>· 发布于 {{ formatTime(row.publishedAt) }}</span>
+                  <!-- 操作人：拿不到真实名字就不显示，绝不用 id 冒充人名 -->
+                  <template v-if="row.publisherName">
+                    <span>· 操作人 {{ row.publisherName }}</span>
+                  </template>
+                  <template v-else>
+                    <span class="is-weak" title="该记录未存储发布人字段，取不到真实姓名">
+                      · 未记录发布人
+                    </span>
+                  </template>
                 </div>
-                <p v-if="row.note" class="rl-tl__note">{{ row.note }}</p>
+
+                <!--
+                  收录范围：**快照收录数量 ≠ 本次改动数量**。
+                  原来只显示 pageCount，容易被当成"这次改了几个页面"。
+                -->
+                <div class="saas-cap">
+                  本次改动 {{ pendingCount }} 项
+                  <span class="is-weak">（快照实际收录 {{ row.pageCount ?? 0 }} 个页面）</span>
+                  <!-- 快照不完整时如实标注，不伪装成完整恢复点 -->
+                  <span
+                    v-if="row.pageCount != null && Number(row.pageCount) === 0"
+                    class="rl-warn-inline"
+                    title="该快照没有收录任何页面内容，可能只包含站点配置；不能作为页面内容的完整恢复点"
+                  >
+                    ⚠ 未收录页面内容
+                  </span>
+                </div>
+
+                <p v-if="row.note" class="rl-tl__note">
+                  <b class="saas-cap">发布说明</b> {{ row.note }}
+                </p>
                 <div class="rl-tl__ops">
                   <button
                     type="button"
@@ -719,6 +1077,27 @@ const formatTime = formatDateTimeFull
             </li>
           </ol>
 
+          <!-- 🔴 2026-10-06 分页：47 条一次性平铺无法检索 -->
+          <nav v-if="snapTotalPages > 1" class="rl-pager" aria-label="历史快照分页">
+            <button
+              type="button"
+              class="saas-btn saas-btn--sm"
+              :disabled="snapPage <= 1"
+              @click="snapPage = Math.max(1, snapPage - 1)"
+            >
+              上一页
+            </button>
+            <span class="saas-cap">第 {{ snapPage }} / {{ snapTotalPages }} 页</span>
+            <button
+              type="button"
+              class="saas-btn saas-btn--sm"
+              :disabled="snapPage >= snapTotalPages"
+              @click="snapPage = Math.min(snapTotalPages, snapPage + 1)"
+            >
+              下一页
+            </button>
+          </nav>
+
           <div v-else class="saas-empty">
             <span class="saas-empty__icon"><MiniIcon name="doc" :size="22" /></span>
             <span class="saas-empty__title">还没有发布记录</span>
@@ -738,10 +1117,83 @@ const formatTime = formatDateTimeFull
           </div>
 
           <div class="saas-panel__bd rl-check">
+            <!-- 🔴 数据没读全 → 结论不可信 → 不能显示"检查通过" -->
+            <div v-if="!dataComplete.ok" class="saas-note saas-note--warn">
+              <MiniIcon name="warn" :size="15" />
+              <span>
+                检查未完成：<b>{{ dataComplete.problems.join('、') }}</b> 本次未读取成功。
+                <br />此时不能判断是否可发布，请先解决读取问题再点「重新检查」。
+              </span>
+            </div>
+
             <!-- 无法确认：不能显示 0 阻断 -->
             <div v-if="!preflightKnown" class="saas-note saas-note--warn">
               <MiniIcon name="warn" :size="15" />
-              <span>发布前检查服务暂时不可用，<b>无法确认</b>是否可以发布。请稍后重试。</span>
+              <span>发布前检查服务暂时不可用，<b>无法确认</b>是否可以发布。请点「重新检查」。</span>
+            </div>
+
+            <!--
+              🔴 2026-10-06 四档分类展示（原来只有「阻断」与「提醒」两组，
+              而「有 5 项改动待发布」这种正常状态也混在提醒里，
+              真告警被淹没 —— 用户明确指出过这个问题）。
+              现在：阻断 / 风险 / 建议 / 状态 分开，各自计数。
+            -->
+            <div v-if="statusNotices.length" class="rl-grp">
+              <div class="rl-grp__hd">
+                <span class="rl-grp__n is-info">{{ statusNotices.length }}</span> 项状态
+                <span class="saas-cap">说明当前情况，不是问题</span>
+              </div>
+              <div v-for="(n, i) in statusNotices" :key="`n${i}`" class="rl-issue is-info">
+                <MiniIcon name="check" :size="13" />
+                <div class="saas-grow">
+                  <p class="saas-body" style="margin: 0">{{ n.text }}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 风险（可发布但建议看一眼） -->
+            <div v-if="risks.length" class="rl-grp">
+              <div class="rl-grp__hd">
+                <span class="rl-grp__n is-warn">{{ risks.length }}</span> 项风险
+                <span class="saas-cap">不阻断发布，但建议先处理</span>
+              </div>
+<!-- ⚠️ 循环变量不能叫 r：变更清单的 v-for 也用 r，同名会让模板编译器的作用域解析出歧义 -->
+              <div v-for="(rk, ri) in risks" :key="`rk${ri}`" class="rl-issue is-warn">
+                <MiniIcon name="warn" :size="13" />
+                <div class="saas-grow">
+                  <p class="saas-body" style="margin: 0">{{ rk.text }}</p>
+                </div>
+                <button
+                  v-if="rk.action?.to"
+                  type="button"
+                  class="saas-btn saas-btn--sm"
+                  @click="router.push(rk.action.to)"
+                >
+                  {{ rk.action.label }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 优化建议 -->
+            <div v-if="advices.length" class="rl-grp">
+              <div class="rl-grp__hd">
+                <span class="rl-grp__n is-advice">{{ advices.length }}</span> 条建议
+                <span class="saas-cap">不影响本次发布</span>
+              </div>
+              <div v-for="(a, i) in advices" :key="`a${i}`" class="rl-issue is-advice">
+                <MiniIcon name="check" :size="13" />
+                <div class="saas-grow">
+                  <p class="saas-body" style="margin: 0">{{ a.text }}</p>
+                </div>
+                <button
+                  v-if="a.action?.to"
+                  type="button"
+                  class="saas-btn saas-btn--sm saas-btn--ghost"
+                  @click="router.push(a.action.to)"
+                >
+                  {{ a.action.label }}
+                </button>
+              </div>
             </div>
 
             <!-- 阻断 -->
@@ -1034,6 +1486,107 @@ const formatTime = formatDateTimeFull
 
 /* ── 时间轴 ────────────────────────────────────────────────────────────── */
 .rl-timeline { list-style: none; margin: 0; padding: 12px 16px; }
+
+/* ── 变更详情（2026-10-06）────────────────────────────────────── */
+.rl-diff__body {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--saas-border);
+  background: var(--saas-sunken);
+}
+.rl-diff__lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--saas-ink-2);
+  margin-bottom: 4px;
+}
+.rl-diff__list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--saas-ink);
+}
+.rl-diff__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.rl-diff__adv {
+  margin-top: 10px;
+}
+.rl-diff__adv summary {
+  cursor: pointer;
+  user-select: none;
+}
+.rl-diff__raw {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.rl-diff__raw code {
+  font-family: var(--saas-mono);
+  word-break: break-all;
+}
+
+/* ── 2026-10-06 新增：检索栏 / 分页 / 快照元信息 ────────────────── */
+.rl-snapbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--saas-border);
+  flex-wrap: wrap;
+}
+.rl-snapsearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--saas-border);
+  border-radius: 14px;
+  background: var(--saas-surface);
+}
+.rl-snapsearch input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 12px;
+  color: inherit;
+}
+.rl-tl__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.is-weak {
+  color: var(--saas-ink-3);
+}
+.rl-warn-inline {
+  margin-left: 6px;
+  color: var(--saas-warn, #b45309);
+}
+.rl-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--saas-border);
+}
+
+/* 四档问题的色彩：阻断红 / 风险橙 / 建议蓝灰 / 状态中性 */
+.rl-grp__n.is-info { background: var(--saas-sunken); color: var(--saas-ink-3); }
+.rl-grp__n.is-warn { background: var(--saas-warn-line, #fef3c7); color: #92400e; }
+.rl-grp__n.is-advice { background: var(--saas-sunken); color: var(--saas-ink-2); }
+.rl-issue.is-info { border-left: 3px solid var(--saas-border); }
+.rl-issue.is-warn { border-left: 3px solid #f59e0b; }
+.rl-issue.is-advice { border-left: 3px solid var(--saas-border-strong); }
 .rl-tl {
   position: relative;
   display: flex;

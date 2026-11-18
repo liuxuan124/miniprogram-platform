@@ -63,6 +63,68 @@
       <p class="note-empty__hint">请调整筛选维度，或确认内容已发布</p>
     </div>
     <div v-else-if="!previewMode && (liveLoading || tabLoading)" class="preview-data-empty">正在读取已发布笔记…</div>
+    <!--
+      🔴 2026-10-07 三版式分支（原先只有 masonry 一种，配「公众号横滑/单列列表」画布无反应）。
+         layout 解析口径与小程序端 dsl-note-feed.js:474-475 一致：
+         当前页签的 layout 优先，为空才跟随全局 layout。
+    -->
+    <div
+      v-else-if="activeLayout === 'wechat'"
+      class="note-wechat-row"
+      :style="{ gap: `${itemGap}px` }"
+    >
+      <div
+        v-for="(item, index) in filteredNoteItems"
+        :key="`${item.id || item.title || 'note'}-${index}`"
+        class="note-wechat-card"
+        :style="cardStyle"
+        @click="onNoteClick($event, item)"
+      >
+        <div class="note-wechat-art">
+          <img v-if="item.cover" :src="item.cover" alt="" :style="coverImgStyleFixed(item)" />
+          <span v-else>📷</span>
+        </div>
+        <div class="note-wechat-txt">
+          <div class="note-wechat-title" :style="titleStyle">{{ item.title || '笔记标题' }}</div>
+          <div class="note-wechat-meta">{{ item.author || '作者' }} · {{ item.likeText || '0' }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-else-if="activeLayout === 'list'"
+      class="note-list"
+      :style="{ gap: `${itemGap}px` }"
+    >
+      <div
+        v-for="(item, index) in filteredNoteItems"
+        :key="`${item.id || item.title || 'note'}-${index}`"
+        class="note-list-card"
+        :style="cardStyle"
+        @click="onNoteClick($event, item)"
+      >
+        <div class="note-list-art">
+          <img v-if="item.cover" :src="item.cover" alt="" :style="coverImgStyleFixed(item)" />
+          <span v-else>📷</span>
+        </div>
+        <div class="note-list-txt">
+          <div class="note-title" :style="titleStyle">{{ item.title || '笔记标题' }}</div>
+          <div v-if="item.summary" class="note-summary">{{ item.summary }}</div>
+          <div class="note-foot">
+            <template v-if="showAuthor">
+              <span class="note-av">{{ item.authorInitial || '作' }}</span>
+              <span class="note-author">{{ item.author || '作者' }}</span>
+            </template>
+            <span v-if="cardMetric !== 'none'" class="note-like">
+              <template v-if="cardMetric === 'like'">{{ likeHeart ? '♥' : '♡' }} {{ item.likeText || '0' }}</template>
+              <template v-else-if="cardMetric === 'view'">◉ {{ item.viewText || '0' }}</template>
+              <template v-else>☆ {{ item.collectText || '0' }}</template>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div
       v-else
       class="note-masonry"
@@ -76,8 +138,8 @@
         :style="cardStyle"
         @click="onNoteClick($event, item)"
       >
-        <div v-if="!isTextCard(item)" class="note-cover">
-          <img v-if="item.cover" :src="item.cover" alt="" />
+        <div v-if="!isTextCard(item)" class="note-cover" :style="coverBoxStyle(item)">
+          <img v-if="item.cover" :src="item.cover" alt="" :style="coverImgStyleFor(item)" />
           <span v-else>📷</span>
           <template v-if="(item.imageCount || 0) > 1 && galleryBadge !== 'none'">
             <em v-if="galleryBadge === 'xhs'" class="note-badge-xhs">图文 {{ item.imageCount }}</em>
@@ -126,7 +188,15 @@ import type { ComponentInstance } from '@/types/page'
 import { fetchTopContentCategoryTabs, withAllCategoryTab } from '@/utils/content-category-tabs'
 import { loadHydratedComponent } from '@/utils/preview-datasource'
 import { useEditorLiveItems } from '../composables/useEditorLiveItems'
-import { normalizeNoteFeedProps, noteContainerStyle, TAB_INDICATOR_COLOR } from '../noteFeed/noteFeedSchema'
+import {
+  TAB_INDICATOR_COLOR,
+  normalizeNoteFeedProps,
+  noteContainerStyle,
+  noteCoverBoxStyle,
+  noteCoverImgStyle,
+  resolveNoteCover,
+  resolvePageLayout,
+} from '../noteFeed/noteFeedSchema'
 
 type NoteItem = {
   id?: number | string
@@ -190,6 +260,61 @@ const cardStyle = computed<Record<string, string>>(() => ({
   borderRadius: `${cardRadius.value}px`,
   background: cardBg.value,
 }))
+
+/* =====================================================================
+ * 版式（2026-10-07 接上）
+ * ---------------------------------------------------------------------
+ * 🔴 此前渲染器**完全不读 layout**（`grep layout NoteFeedRenderer.vue` 为空），
+ *    画布永远是双列 masonry —— 运营在面板里选「公众号横滑 / 单列列表」画布毫无反应。
+ *    现用 schema 里已有但从未被生产代码调用的 `resolvePageLayout()`，
+ *    口径与小程序端 dsl-note-feed.js:474-475 完全一致。
+ * ===================================================================== */
+const activeTypeTab = computed(() => {
+  const list = cfg.value.type_tabs || []
+  const i = activeType.value
+  return i >= 0 && i < list.length ? list[i] : undefined
+})
+
+/** 当前生效版式：当前页签 layout 优先（'跟随全局'），否则用全局 */
+const activeLayout = computed(() => resolvePageLayout(activeTypeTab.value, cfg.value.layout))
+
+/* =====================================================================
+ * 封面（2026-10-07 接上；2026-10-11 改为**按卡片自身内容类型**解析）
+ * ---------------------------------------------------------------------
+ * 需求：「带文字的封面存在明显裁切」——
+ * 竖长信息图（图文带字）在固定 4:5 容器 + object-fit:cover 下必然被切掉字。
+ * ⚠️ 默认 cover + 4:5 与升级前的硬编码逐字等价 → 旧页面外观不变。
+ * ⚠️ 选 auto 时 padding-top 置 0，改由图片按自身比例撑开容器
+ *    （对应小程序端 wxml 的 `widthFix` 分支）。
+ *
+ * 🔴 2026-10-11：比例 / 显示方式 / 裁切焦点改为**按内容类型可覆盖**，
+ *    且**每张卡片按自身 `contentType` 解析**（混合页签如「全部」里各卡各算）。
+ *    解析规则由 Schema 的 `resolveNoteCover()` 单点定义，这里只做取用；
+ *    样式生成用 `noteCoverBoxStyle` / `noteCoverImgStyle`（与端上同规则）。
+ * ===================================================================== */
+
+function coverBoxStyle(item: NoteItem): Record<string, string> {
+  return noteCoverBoxStyle(resolveNoteCover(cfg.value, item.contentType))
+}
+
+function coverImgStyleFor(item: NoteItem): Record<string, string> {
+  return noteCoverImgStyle(resolveNoteCover(cfg.value, item.contentType))
+}
+
+/**
+ * 固定比例容器（图文横滑 / 单列列表）里的图片样式。
+ * ⚠️ 这两种版式的封面盒尺寸由 CSS 固定（横卡设计），不能套用 masonry 的比例盒；
+ *    `auto` 在固定盒里无意义 → 不输出（保持 CSS 原样）。
+ *    只取「裁切方式 + 焦点」，**不动定位**，避免把绝对定位的 img 撑坏。
+ */
+function coverImgStyleFixed(item: NoteItem): Record<string, string> {
+  const c = resolveNoteCover(cfg.value, item.contentType)
+  if (c.cover_fit === 'auto') return {}
+  return {
+    objectFit: c.cover_fit === 'contain' ? 'contain' : 'cover',
+    objectPosition: `${Math.round(c.cover_focus_x * 100)}% ${Math.round(c.cover_focus_y * 100)}%`,
+  }
+}
 /** 标题样式：字号 px（与真机一致）+ 行数限制 */
 const titleStyle = computed<Record<string, string>>(() => {
   const style: Record<string, string> = { fontSize: `${titleSize.value}px` }
@@ -658,13 +783,150 @@ watch(liveItems, (items) => {
   background: var(--nt-active-bg, #ffedf1) !important;
 }
 
+/*
+ * 🔴 2026-10-07 双列宽度改为 grid 布局。
+ *
+ * 原来 `width: calc(50% - 5.5px)` 把「半个间距」硬编码进宽度，
+ * 而 gap 是**可配字段**（item_gap，范围 4~16）：
+ * 运营把卡片间距从 10 调到 16 时，两列总宽 = 100% - 11px + 16px > 100%
+ * → **每行只放 1 张卡 + 右半屏空白**，看起来像「间距调大了就坏了」。
+ *
+ * 小程序端早就为此改用 grid 并留了注释（dsl-note-feed.wxss:94-105：
+ * 「旧写法 width:calc(50% - 11rpx) 在部分真机 WebView 上会回退成 50%」）。
+ * 现在 admin 与端上口径一致。
+ * ⚠️ grid 由布局引擎自己扣 gap 分配列宽，不需要 calc。
+ */
 .note-masonry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* =====================================================================
+ * 图文横滑版式（2026-10-07 新增，对齐小程序端 wxml:36-62）
+ * ---------------------------------------------------------------------
+ * 结构与端上 `.dsl-note-feed__wechat-row` 一致：横向滚动的窄卡。
+ * ⚠️ 画布预览是手机壳内的窄预览，横滑方向正确即可（不做溢出提示，
+ *    避免与用户真实滑动混淆）。
+ * ===================================================================== */
+.note-wechat-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.note-wechat-card {
+  flex: 0 0 auto;
+  width: 132px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 18, 25, 0.06);
+}
+
+.note-wechat-art {
+  position: relative;
+  width: 100%;
+  padding-top: 66.25%; /* 16:9 横图，对齐端上 aspectFill 的默认比例 */
+  overflow: hidden;
+  background: #f5f6f8;
+
+  img,
+  span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    font-size: 22px;
+  }
+}
+
+.note-wechat-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px 8px;
+}
+
+.note-wechat-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #22252b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.note-wechat-meta {
+  overflow: hidden;
+  font-size: 11px;
+  color: #7b8798;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* =====================================================================
+ * 单列列表版式（2026-10-07 新增，对齐小程序端 wxml:65-99）
+ * ===================================================================== */
+.note-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-list-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 9px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 18, 25, 0.06);
+}
+
+.note-list-art {
+  position: relative;
+  flex: 0 0 auto;
+  width: 92px;
+  padding-top: 69.44%; /* 4:3 */
+  overflow: hidden;
+  background: #f5f6f8;
+
+  img,
+  span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    font-size: 20px;
+  }
+}
+
+.note-list-txt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .note-card {
-  width: calc(50% - 5.5px);
+  min-width: 0;
   overflow: hidden;
   background: #fff;
   border-radius: 14px;

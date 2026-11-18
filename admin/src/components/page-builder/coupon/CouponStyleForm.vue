@@ -74,7 +74,7 @@
           />
         </div>
         <div class="cp-size">
-          <span class="cp-size__label">描述</span>
+          <span class="cp-size__label">券名</span>
           <NumSliderRow
             :model-value="config.desc_size"
             :min="DESC_SIZE.min"
@@ -84,6 +84,9 @@
             @update:model-value="(v: number) => patch({ desc_size: v })"
           />
         </div>
+      </div>
+      <div class="cp-hint">
+        「券名」同时控制券名与下方使用条件，券名比条件大 1px。
       </div>
     </div>
 
@@ -139,7 +142,7 @@
         />
       </div>
       <div class="cp-size">
-        <span class="cp-size__label">上下边距</span>
+        <span class="cp-size__label">内边距</span>
         <NumSliderRow
           :model-value="config.block_padding"
           :min="PADDING.min"
@@ -150,7 +153,7 @@
         />
       </div>
       <div class="cp-hint">
-        「上下边距」是组件内边距；组件与页面其它模块之间的间距请在下方「外边距」里调。
+        「内边距」是组件四周（上下左右）的内边距；组件与页面其它模块之间的间距请在下方「外边距」里调。
       </div>
     </div>
   </div>
@@ -342,22 +345,30 @@ function patch(partial: Record<string, unknown>) {
   border-radius: 2px;
 }
 
-/* 经典锯齿撕边：右侧用 CSS 渐变做出锯齿缺口 */
-.cp-theme__demo.is-tear .cp-theme__body {
-  margin-right: 3px;
-  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px);
-  mask-image: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px);
+/* 经典锯齿撕边：右缘一排密集半圆缺口（与画布/真机同一画法） */
+.cp-theme__demo.is-tear::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  content: '';
+  background-image: radial-gradient(circle at 100% 50%, rgba(0, 0, 0, 0.16) 1.5px, transparent 2px);
+  background-repeat: repeat-y;
+  background-size: 4px 7px;
 }
 
-/* 内凹打孔：左右各一个半圆缺口 */
+/* 内凹打孔：左右各一个半圆缺口。
+   ⚠️ 别写死 #fff —— 小样底色是浅粉，白点几乎看不见，用户会以为三档风格没区别。 */
 .cp-theme__demo.is-punch::before,
 .cp-theme__demo.is-punch::after {
   position: absolute;
   top: 50%;
+  z-index: 1;
   width: 8px;
   height: 16px;
   content: '';
-  background: #fff;
+  background: rgba(0, 0, 0, 0.14);
   border-radius: 50%;
   transform: translateY(-50%);
 }

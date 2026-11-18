@@ -75,6 +75,8 @@ const SHADOWS = {
   medium: '0 12rpx 40rpx rgba(120, 64, 24, 0.14)',
 }
 const RADII = [0, 8, 16]
+/** 列表容器内边距上限（px 语义值，与后台 PLANET_CONTAINER_PAD_MAX 同值） */
+const CONTAINER_PAD_MAX = 40
 
 function normalizeTabStyle(raw) {
   const o = obj(raw)
@@ -85,6 +87,15 @@ function normalizeTabStyle(raw) {
     activeBg: String(o.active_bg || ''),
     activeText: String(o.active_text || ''),
     text: String(o.text || ''),
+    /*
+     * 整条标签栏背景（2026-10-11）。三态与后台 normalizePlanetTabStyle 逐字对齐：
+     *   ''            = 未设置 → 保持原外观（吸顶时用主题底色、非吸顶时透明）
+     *   'transparent' = 显式透明
+     *   其它          = CSS 颜色
+     * ⚠️ 空串绝不能兜底成 'transparent' —— 那会让吸顶条失去不透明底，
+     *    滚上来的卡片从标签栏后面透出来。
+     */
+    barBg: String(o.bar_bg == null ? '' : o.bar_bg).trim(),
     sticky: o.sticky !== false,
     // 默认自动避让；老页面没这两个字段，auto + 上方无顶栏 = 偏移 0，与旧行为一致
     stickyOffsetMode: o.sticky_offset_mode === 'manual' ? 'manual' : 'auto',
@@ -125,7 +136,52 @@ function normalizeCardStyle(raw) {
     radius: RADII.indexOf(r) >= 0 ? r : 16,
     shadow: SHADOWS[o.shadow] || SHADOWS.light,
     imageRatio: o.image_ratio === 'auto' ? 'auto' : 'square',
+    // 列表容器内边距：默认 0/16/0/16，与后台 PLANET_CONTAINER_PAD_DEFAULT 同值。
+    // ⚠️ 16 不是随手取的 —— 它就是改动前写死在 `.pl-fd { margin: 0 32rpx X }` 里的横向
+    //    留白（32rpx = 16px）。这块留白已从卡片 margin 搬到容器 padding，
+    //    旧配置未设置该字段 → 归一化到 16 → 外观与改动前逐像素一致。
+    containerPad: normalizeContainerPad(o.container_pad),
   }
+}
+
+/**
+ * 四向间距归一：逐边独立回落，**不做四向洗平** ——
+ * 运营显式配了「上 0 / 右 20」就必须原样保留。
+ * 与后台 normalizePlanetSpacing 同规则（两端不一致会出现「预览 0、真机 16」）。
+ */
+function normalizeContainerPad(raw) {
+  const o = obj(raw)
+  return {
+    top: clampNum(o.top, 0, 0, CONTAINER_PAD_MAX),
+    right: clampNum(o.right, 16, 0, CONTAINER_PAD_MAX),
+    bottom: clampNum(o.bottom, 0, 0, CONTAINER_PAD_MAX),
+    left: clampNum(o.left, 16, 0, CONTAINER_PAD_MAX),
+  }
+}
+
+/**
+ * 标签栏（scroll-view）行内样式：吸顶偏移 + 整条栏底色。
+ * ⚠️ 必须**一次算好整串**再交给 WXML —— 内联 style 只有一个属性，
+ *    分两处绑定会互相覆盖，且 WXML 里拼三元极易出错。
+ * 空串 = 不产出 style 属性，完全交给 WXSS 的三档兜底（渐变 / 不透明 / 跟随通栏底色）。
+ */
+function segsStyleInline(tabStyle, stickyTop) {
+  const parts = []
+  if (stickyTop > 0) parts.push('top:' + stickyTop + 'px')
+  const bg = tabStyle && tabStyle.barBg
+  if (bg) parts.push('background:' + bg)
+  return parts.length ? parts.join(';') + ';' : ''
+}
+
+/**
+ * 列表容器行内样式（列表外侧留白）。
+ * ⚠️ 单位换算与卡片一致：后台配的是 px 语义值，端上是 rpx，×2 转换。
+ */
+function containerPadInline(cs) {
+  const p = cs.containerPad || { top: 0, right: 16, bottom: 0, left: 16 }
+  return [
+    `padding:${p.top * 2}rpx ${p.right * 2}rpx ${p.bottom * 2}rpx ${p.left * 2}rpx`,
+  ].join(';') + ';'
 }
 
 function normalizeVisibility(raw) {
@@ -320,6 +376,10 @@ Component({
     cardStyle: normalizeCardStyle(null),
     /** 预拼好的行内样式串：WXML 里拼三元+字符串拼接太脆，放 JS 算一次 */
     cardStyleInline: '',
+    /** 标签栏（scroll-view）行内样式：吸顶偏移 + 整条栏底色，同样预拼 */
+    segsStyle: '',
+    /** 列表容器行内样式：列表外侧留白（四向），同样预拼 */
+    feedStyle: '',
     vis: normalizeVisibility(null),
     /** 吸顶时距离页面顶部的偏移（px）；自动模式实测上方顶栏高度得出 */
     stickyTop: 0,
@@ -354,17 +414,31 @@ Component({
       if (has !== this.data.hasSectionBg) this.setData({ hasSectionBg: has })
     },
     /**
+     * 吸顶偏移与「标签栏行内样式」是**同一份输出的两个字段**，
+     * 必须一起更新 —— 只改 stickyTop 不改 segsStyle，标签栏就钉不住了
+     * （top 是从 segsStyle 下发的，不是 WXML 里现拼的）。
+     */
+    _applyStickyTop(next) {
+      if (next !== this.data.stickyTop) this.setData({ stickyTop: next })
+      this._syncSegsStyle()
+    },
+    /** 重算标签栏行内样式（吸顶 top + 整条栏底色），值没变则不 setData */
+    _syncSegsStyle() {
+      const next = segsStyleInline(this.data.tabStyle, this.data.stickyTop)
+      if (next !== this.data.segsStyle) this.setData({ segsStyle: next })
+    },
+    /**
      * 实测吸顶偏移。手动模式直接用配置值；自动模式量上方顶栏的实际高度。
      * 类名与 dsl-renderer 的渲染分支保持一致 —— 找不到就回落 0（= 旧行为）。
      */
     _measureStickyTop() {
       const ts = this.data.tabStyle || normalizeTabStyle(null)
       if (!ts.sticky) {
-        if (this.data.stickyTop !== 0) this.setData({ stickyTop: 0 })
+        this._applyStickyTop(0)
         return
       }
       if (ts.stickyOffsetMode === 'manual') {
-        if (this.data.stickyTop !== ts.stickyOffset) this.setData({ stickyTop: ts.stickyOffset })
+        this._applyStickyTop(ts.stickyOffset)
         return
       }
       const self = this
@@ -391,6 +465,8 @@ Component({
               if (!res || !res.length) return
               const next = computeStickyOffset(segsRect && segsRect.top, res.filter(Boolean))
               if (next !== self.data.stickyTop) self.setData({ stickyTop: next })
+              // 偏移变了要重算标签栏行内样式（top 与 barBg 拼在同一串里）
+              self._syncSegsStyle()
             })
         })
     },
@@ -420,6 +496,10 @@ Component({
         tabStyle,
         cardStyle,
         cardStyleInline: cardStyleInline(cardStyle),
+        // 标签栏行内样式要跟着 tabStyle 重算（barBg 变了），偏移沿用当前值，
+        // 60ms 后的 _measureStickyTop 会再校一次 top。
+        segsStyle: segsStyleInline(tabStyle, this.data.stickyTop),
+        feedStyle: containerPadInline(cardStyle),
         vis,
       })
       if (manual && Array.isArray(c.items) && c.items.length) {

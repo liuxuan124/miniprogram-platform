@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视频号组件 · 交互原型</title>
+<style>
+  :root {
+    --warm-primary: #b4430f;
+    --warm-primary-soft: #f7ede4;
+    --warm-deep: #7a2e0a;
+    --page-bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #2c2a26;
+    --ink-2: #6f6b63;
+    --ink-3: #a09a8e;
+    --line: #e8e4da;
+    --danger: #c03535;
+    --ok: #2f7d4f;
+    --panel-w: 380px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: #efede8;
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 28px 20px 60px;
+  }
+  .proto-header { max-width: 1080px; margin: 0 auto 22px; }
+  .proto-header h1 { font-size: 20px; font-weight: 600; }
+  .proto-header h1 .tag {
+    display: inline-block; font-size: 11px; font-weight: 500; color: var(--warm-primary);
+    background: var(--warm-primary-soft); border: 1px solid #eccdb8;
+    border-radius: 4px; padding: 2px 8px; vertical-align: 3px; margin-left: 10px;
+  }
+  .proto-header p { font-size: 13px; color: var(--ink-2); margin-top: 6px; line-height: 1.7; }
+
+  .proto-layout {
+    max-width: 1080px; margin: 0 auto;
+    display: flex; gap: 36px; align-items: flex-start; justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* ========== 手机模拟器 ========== */
+  .device-col { display: flex; flex-direction: column; gap: 14px; }
+  .device {
+    width: 375px; background: #1b1a18; border-radius: 48px; padding: 12px;
+    box-shadow: 0 18px 50px rgba(40, 30, 15, 0.28);
+  }
+  .device-screen {
+    background: var(--page-bg); border-radius: 37px; overflow: hidden; position: relative;
+    height: 680px; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; font-size: 12px; font-weight: 600; color: #fff;
+    background: var(--warm-primary);
+  }
+  .status-icons { letter-spacing: 3px; font-size: 11px; }
+  .mp-nav {
+    flex: none; height: 44px; background: var(--warm-primary);
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .mp-nav .nav-title { color: #fff; font-size: 16px; font-weight: 500; }
+  .capsule {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    width: 76px; height: 28px; border: 1px solid rgba(255,255,255,.55); border-radius: 14px;
+    display: flex; align-items: center; justify-content: space-around; color: #fff;
+    font-size: 13px; background: rgba(0,0,0,.08);
+  }
+  .capsule .dot { display: flex; gap: 3px; }
+  .capsule .dot i { width: 4px; height: 4px; border-radius: 50%; background: #fff; display: block; }
+
+  .mp-page { flex: 1; overflow-y: auto; overflow-x: hidden; }
+  .mp-page::-webkit-scrollbar { width: 0; }
+  .block-label {
+    font-size: 11px; color: var(--ink-3); text-align: center; padding: 10px 0 2px;
+    letter-spacing: 1px;
+  }
+  .dummy-block {
+    margin: 12px 14px; border: 1.5px dashed #d8d2c4; border-radius: 10px;
+    padding: 26px 14px; text-align: center; color: #b8b2a4; font-size: 12px;
+    background: rgba(255,255,255,.5);
+  }
+  .dummy-block.fill { background: #fff; border: 1.5px solid var(--line); }
+  .dummy-block .art-row { display: flex; gap: 8px; margin-top: 10px; }
+  .dummy-block .art-row i { flex: 1; height: 46px; background: #efece4; border-radius: 6px; display: block; }
+
+  /* ---- 视频号组件渲染区 ---- */
+  .wc-mount { padding: var(--wc-spacing, 14px); }
+  .wc-card {
+    background: var(--card); border-radius: var(--wc-radius, 12px);
+    overflow: hidden; box-shadow: 0 1px 6px rgba(60, 45, 20, .06);
+    transition: border-radius .2s;
+  }
+  .wc-video-wrap { position: relative; width: 100%; padding-top: 56.25%; background: #efe9e0; overflow: hidden; }
+  .wc-cover { position: absolute; inset: 0; }
+  .wc-cover svg { width: 100%; height: 100%; display: block; }
+  .wc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .wc-fit-hint {
+    position: absolute; left: 8px; bottom: 8px; font-size: 10px; color: rgba(255,255,255,.9);
+    background: rgba(0,0,0,.4); border-radius: 3px; padding: 1px 6px; display: none;
+  }
+  .wc-fit-hint.show { display: block; }
+  .wc-playbtn {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: 54px; height: 54px; border-radius: 50%; background: rgba(0,0,0,.42);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: background .2s;
+  }
+  .wc-playbtn:hover { background: rgba(0,0,0,.58); }
+  .wc-playbtn .tri {
+    width: 0; height: 0; border-style: solid; border-width: 11px 0 11px 18px;
+    border-color: transparent transparent transparent #fff; margin-left: 4px;
+  }
+  .wc-playbtn .pause-bars { display: none; gap: 5px; }
+  .wc-playbtn .pause-bars i { width: 5px; height: 20px; background: #fff; border-radius: 2px; display: block; }
+  .wc-card.playing .wc-playbtn .tri { display: none; }
+  .wc-card.playing .wc-playbtn .pause-bars { display: flex; }
+  .wc-channels-badge {
+    position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 4px;
+    background: rgba(0,0,0,.42); border-radius: 10px; padding: 3px 8px 3px 5px;
+    color: #fff; font-size: 10px;
+  }
+  .wc-channels-badge svg { width: 13px; height: 13px; }
+  .wc-progress {
+    position: absolute; left: 0; bottom: 0; height: 3px; width: 0%;
+    background: var(--warm-primary); border-radius: 0 2px 2px 0;
+  }
+  .wc-card.playing .wc-progress { animation: wcplay 16s linear forwards; }
+  @keyframes wcplay { from { width: 0%; } to { width: 100%; } }
+  .wc-playing-tag {
+    position: absolute; left: 8px; top: 8px; font-size: 10px; color: #fff;
+    background: rgba(180,67,15,.9); padding: 2px 8px; border-radius: 9px; display: none;
+  }
+  .wc-card.playing .wc-playing-tag { display: block; }
+  .wc-jump-tag {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    font-size: 11px; color: #fff; background: rgba(0,0,0,.5); border-radius: 11px;
+    padding: 4px 12px; display: none; align-items: center; gap: 4px;
+  }
+  .wc-card.jumpable .wc-jump-tag { display: flex; }
+  .wc-fallback-tag {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    font-size: 10px; color: #ffd9c2; background: rgba(122,46,10,.72);
+    border-radius: 10px; padding: 3px 10px; display: none;
+  }
+  .wc-card.fallback .wc-fallback-tag { display: block; }
+  .wc-err-tag {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    font-size: 12px; color: #fff; background: rgba(0,0,0,.62); border-radius: 8px;
+    padding: 6px 14px; display: none;
+  }
+  .wc-card.error .wc-err-tag { display: block; }
+  .wc-card.error .wc-playbtn { display: none; }
+
+  .wc-body { padding: 12px 14px 13px; }
+  .wc-title { font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--ink); }
+  .wc-source { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .wc-avatar {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--warm-primary);
+    color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .wc-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .wc-source-name { font-size: 12px; color: var(--ink-2); flex: 1; }
+  .wc-follow {
+    flex: none; border: 1px solid var(--warm-primary); color: var(--warm-primary);
+    font-size: 11px; border-radius: 12px; padding: 2px 10px; background: none; cursor: pointer;
+  }
+  .wc-follow.done { border-color: var(--line); color: var(--ink-3); background: #f4f2ec; }
+
+  /* profile 卡片 */
+  .wc-profile { display: flex; align-items: center; gap: 12px; padding: 16px 14px; cursor: pointer; }
+  .wc-profile-ava {
+    width: 52px; height: 52px; border-radius: 50%; flex: none; overflow: hidden;
+    background: #efe9e0;
+  }
+  .wc-profile-ava svg, .wc-profile-ava img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .wc-profile-mid { flex: 1; min-width: 0; }
+  .wc-profile-name { font-size: 15px; font-weight: 600; }
+  .wc-profile-desc { font-size: 11px; color: var(--ink-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wc-profile-btn {
+    flex: none; background: var(--warm-primary); color: #fff; font-size: 12px;
+    border: none; border-radius: 15px; padding: 7px 16px; cursor: pointer;
+  }
+  .wc-profile-btn.secondary { background: #f4f2ec; color: var(--warm-primary); border: 1px solid var(--warm-primary); }
+  .wc-profile-sub {
+    font-size: 10px; color: var(--ink-3); text-align: center; padding: 0 0 10px; margin-top: -4px;
+  }
+
+  /* 手机 toast */
+  .mp-toast {
+    position: absolute; left: 50%; top: 110px; transform: translateX(-50%) translateY(-8px);
+    background: rgba(20,18,15,.82); color: #fff; font-size: 12px; border-radius: 8px;
+    padding: 9px 16px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50;
+    max-width: 80%; text-align: center; line-height: 1.5;
+  }
+  .mp-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .mp-toast .api { color: #f6c99a; font-family: "SF Mono", Menlo, monospace; font-size: 11px; display: block; margin-top: 3px; }
+
+  /* 手机下方工具条 */
+  .device-tools {
+    width: 375px; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .device-tools .trow { display: flex; align-items: center; justify-content: space-between; }
+  .device-tools .tlabel { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  .device-tools .tlabel small { display: block; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+  .switch {
+    position: relative; width: 40px; height: 22px; border-radius: 11px; background: #d6d2c8;
+    cursor: pointer; transition: background .2s; flex: none;
+  }
+  .switch::after {
+    content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .switch.on { background: var(--warm-primary); }
+  .switch.on::after { left: 20px; }
+  .switch .sw-label { position: absolute; right: -86px; font-size: 11px; color: var(--ink-3); top: 3px; width: 84px; }
+  .tool-btn {
+    border: 1px solid var(--line); background: #faf8f4; border-radius: 8px;
+    font-size: 12px; padding: 6px 12px; color: var(--ink-2); cursor: pointer;
+  }
+  .tool-btn:hover { border-color: var(--warm-primary); color: var(--warm-primary); }
+  .tool-btn.active { border-color: var(--danger); color: var(--danger); background: #fdf2f2; }
+  .device-tools .hint { font-size: 11px; color: var(--ink-3); line-height: 1.6; }
+
+  /* ========== 属性面板（装修器右栏模拟） ========== */
+  .props-panel {
+    width: var(--panel-w); background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    overflow: hidden; box-shadow: 0 4px 18px rgba(60,45,20,.07); flex: none;
+  }
+  .props-head {
+    padding: 13px 16px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .props-head .comp-icon {
+    width: 26px; height: 26px; border-radius: 6px; background: var(--warm-primary-soft);
+    color: var(--warm-primary); display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .props-head .t { font-size: 14px; font-weight: 600; }
+  .props-head .d { font-size: 11px; color: var(--ink-3); margin-top: 1px; }
+  .props-tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .props-tabs button {
+    flex: 1; border: none; background: none; font-size: 13px; color: var(--ink-2);
+    padding: 10px 0; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .props-tabs button.on { color: var(--warm-primary); border-bottom-color: var(--warm-primary); font-weight: 500; }
+  .props-body { padding: 14px 16px 18px; max-height: 640px; overflow-y: auto; }
+  .props-body::-webkit-scrollbar { width: 4px; }
+  .props-body::-webkit-scrollbar-thumb { background: #ddd8cc; border-radius: 2px; }
+  .pgroup { margin-bottom: 16px; }
+  .pgroup-title {
+    font-size: 11px; color: var(--ink-3); letter-spacing: 1px; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pgroup-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .frow { margin-bottom: 12px; }
+  .frow > label.fl { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 5px; }
+  .frow > label.fl .req { color: var(--danger); margin-right: 2px; }
+  .ipt, textarea.ipt {
+    width: 100%; border: 1px solid var(--line); border-radius: 7px; font-size: 13px;
+    padding: 7px 10px; color: var(--ink); background: #fff; outline: none; font-family: inherit;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .ipt:focus { border-color: var(--warm-primary); box-shadow: 0 0 0 2px rgba(180,67,15,.1); }
+  .ipt.err { border-color: var(--danger); background: #fdf6f6; }
+  textarea.ipt { resize: vertical; min-height: 52px; line-height: 1.5; }
+  .fhint { font-size: 11px; color: var(--ink-3); margin-top: 4px; line-height: 1.55; }
+  .fhint.err { color: var(--danger); }
+  .parse-row { display: flex; gap: 6px; }
+  .parse-row .ipt { flex: 1; }
+  .parse-btn {
+    flex: none; border: 1px solid var(--warm-primary); color: var(--warm-primary); background: var(--warm-primary-soft);
+    border-radius: 7px; font-size: 12px; padding: 0 12px; cursor: pointer;
+  }
+  .parse-btn:hover { background: #f3e0d2; }
+
+  .seg { display: flex; background: #f1efe9; border-radius: 8px; padding: 3px; gap: 3px; }
+  .seg button {
+    flex: 1; border: none; background: none; font-size: 12px; color: var(--ink-2);
+    border-radius: 6px; padding: 7px 2px; cursor: pointer; transition: all .15s; line-height: 1.3;
+  }
+  .seg button.on { background: #fff; color: var(--warm-primary); font-weight: 500; box-shadow: 0 1px 4px rgba(60,45,20,.12); }
+  .seg.small button { font-size: 11px; padding: 6px 2px; }
+
+  .switchrow { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; }
+  .switchrow .sl { font-size: 13px; color: var(--ink-2); }
+  .switchrow .switch { position: static; }
+  .switchrow .switch.on { background: var(--warm-primary); }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--warm-primary); }
+  .slider-row .sv { font-size: 12px; color: var(--ink-2); width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .cover-thumb {
+    width: 100%; height: 86px; border-radius: 8px; overflow: hidden; margin-bottom: 6px;
+    background: #efe9e0; border: 1px solid var(--line);
+  }
+  .cover-thumb svg, .cover-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .asset-btns { display: flex; gap: 6px; }
+  .asset-btns button {
+    flex: 1; border: 1px dashed #cfc9ba; background: #faf8f3; border-radius: 7px;
+    font-size: 12px; color: var(--ink-2); padding: 7px 0; cursor: pointer;
+  }
+  .asset-btns button:hover { border-color: var(--warm-primary); color: var(--warm-primary); }
+
+  .mode-tip {
+    font-size: 11px; line-height: 1.6; border-radius: 8px; padding: 8px 10px; margin-bottom: 14px;
+  }
+  .mode-tip.embed { background: #eef5f0; color: #276038; }
+  .mode-tip.jump { background: #fdf3e7; color: #8a5410; }
+  .mode-tip.profile { background: #fdeef1; color: #993556; }
+
+  .demo-only {
+    text-align: center; font-size: 10px; color: #b9b3a5; padding: 10px 0 0; letter-spacing: .5px;
+  }
+
+  @media (max-width: 900px) {
+    .proto-layout { flex-direction: column; align-items: center; }
+    .props-panel { width: 375px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-header">
+  <h1>视频号组件 · 交互原型<span class="tag">装修器内容组件 · P0</span></h1>
+  <p>右侧模拟装修器属性面板，左侧为小程序端实时效果。<b>切换模式、填写字段、拨动「基础库版本」开关</b>，可完整体验三种展示形态与降级链路。同主体通道：feed-id + finder-user-name。</p>
+</div>
+
+<div class="proto-layout">
+
+  <!-- ============ 手机模拟器 ============ -->
+  <div class="device-col">
+    <div class="device">
+      <div class="device-screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span class="status-icons">▲ ●●● ⚡ ▮</span>
+        </div>
+        <div class="mp-nav">
+          <span class="nav-title">首页</span>
+          <div class="capsule">
+            <span class="dot"><i></i><i></i><i></i></span>
+            <span>◎</span>
+          </div>
+        </div>
+        <div class="mp-page">
+          <div class="block-label">—— 页面其他内容 ——</div>
+          <div class="dummy-block fill">
+            图文卡片（占位）
+            <div class="art-row"><i></i><i></i><i></i></div>
+          </div>
+
+          <div class="wc-mount" id="wcMount"><!-- 视频号组件渲染区 --></div>
+
+          <div class="block-label">—— 页面其他内容 ——</div>
+          <div class="dummy-block">下方内容块（占位）</div>
+        </div>
+        <div class="mp-toast" id="mpToast"></div>
+      </div>
+    </div>
+
+    <div class="device-tools">
+      <div class="trow">
+        <div class="tlabel">基础库版本模拟<small>关闭 = 低于 2.25.1，内嵌播放降级</small></div>
+        <div class="switch on" id="swBase"><span class="sw-label" id="swBaseLabel">2.25.1+ 正常内嵌</span></div>
+      </div>
+      <div class="trow">
+        <div class="tlabel">触发 bind:error<small>模拟视频加载失败 → 端上降级为跳转</small></div>
+        <button class="tool-btn" id="btnError">模拟播放失败</button>
+      </div>
+      <div class="hint">真机上 embed 模式由 channel-video 同层组件渲染（支持自动播放）；本原型以模拟播放态示意。开发者工具无法调试该组件，需真机验收。</div>
+    </div>
+  </div>
+
+  <!-- ============ 装修器属性面板 ============ -->
+  <div class="props-panel">
+    <div class="props-head">
+      <div class="comp-icon">▶</div>
+      <div>
+        <div class="t">视频号</div>
+        <div class="d">插入自家视频号内容 · 同主体通道</div>
+      </div>
+    </div>
+    <div class="props-tabs">
+      <button class="on" data-tab="content">内容</button>
+      <button data-tab="style">样式</button>
+    </div>
+    <div class="props-body" id="tabContent">
+
+      <div class="frow">
+        <label class="fl">展示模式</label>
+        <div class="seg" id="segMode">
+          <button data-v="embed" class="on">内嵌播放</button>
+          <button data-v="jump">跳转观看</button>
+          <button data-v="profile">主页入口</button>
+        </div>
+        <div class="fhint mode-tip embed" id="modeTip"></div>
+      </div>
+
+      <div class="pgroup">
+        <div class="pgroup-title">视频参数</div>
+
+        <div class="frow" id="rowLink">
+          <label class="fl">视频号链接</label>
+          <div class="parse-row">
+            <input class="ipt" id="iptLink" placeholder="粘贴视频号分享链接，自动解析">
+            <button class="parse-btn" id="btnParse">解析</button>
+          </div>
+          <div class="fhint" id="parseHint">支持 channels.weixin.qq.com 链接，解析成功自动回填 feedId</div>
+        </div>
+
+        <div class="frow">
+          <label class="fl"><span class="req">*</span>视频号 ID（finderUserName）</label>
+          <input class="ipt" id="iptSph" value="sphZhuifeng2026" placeholder="sphXXXXXX">
+          <div class="fhint" id="sphHint">以 sph 开头 · 视频号助手首页可查 · 视频号须与小程序同主体</div>
+        </div>
+
+        <div class="frow" id="rowFeed">
+          <label class="fl"><span class="req">*</span>视频 ID（feedId）</label>
+          <input class="ipt" id="iptFeed" value="export/UzF5AaGzCk92" placeholder="视频号助手 → 动态管理 → 复制">
+          <div class="fhint">视频号助手 → 动态管理 → 复制 feedId（每条视频唯一）</div>
+        </div>
+
+        <div class="frow">
+          <label class="fl"><span class="req" id="coverReq">*</span>封面图</label>
+          <div class="cover-thumb" id="coverThumb"></div>
+          <div class="asset-btns">
+            <button>本地上传</button>
+            <button>从素材库选择</button>
+          </div>
+          <div class="fhint" id="coverHint">画布预览与端上降级均依赖封面图</div>
+        </div>
+
+        <div class="frow" id="rowTitle">
+          <label class="fl">卡片标题</label>
+          <input class="ipt" id="iptTitle" value="黄山毛峰开采季：一杯春茶的前世今生" placeholder="选填">
+        </div>
+      </div>
+
+      <div class="pgroup" id="grpEmbed">
+        <div class="pgroup-title">播放设置</div>
+        <div class="switchrow"><span class="sl">自动播放（同主体特权）</span><div class="switch" id="swAutoplay"></div></div>
+        <div class="switchrow"><span class="sl">循环播放</span><div class="switch" id="swLoop"></div></div>
+        <div class="switchrow"><span class="sl">静音播放</span><div class="switch" id="swMuted"></div></div>
+        <div class="frow" style="margin-top:8px">
+          <label class="fl">填充方式（object-fit）</label>
+          <div class="seg small" id="segFit">
+            <button data-v="contain" class="on">contain</button>
+            <button data-v="cover">cover</button>
+            <button data-v="fill">fill</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pgroup" id="grpProfile" style="display:none">
+        <div class="pgroup-title">主页卡片</div>
+        <div class="frow">
+          <label class="fl"><span class="req">*</span>视频号名称</label>
+          <input class="ipt" id="iptPName" value="追风文化" placeholder="卡片展示的名称">
+        </div>
+        <div class="frow">
+          <label class="fl">简介</label>
+          <textarea class="ipt" id="iptPDesc" placeholder="一句话简介（选填）">徽州风物 · 手作茶事 · 溯源短视频</textarea>
+        </div>
+        <div class="fhint">卡片头像取封面图；点击跳转视频号主页（openChannelsUserProfile）</div>
+      </div>
+
+      <div class="demo-only">— 原型演示面板，非真实后台 —</div>
+    </div>
+
+    <div class="props-body" id="tabStyle" style="display:none">
+      <div class="pgroup">
+        <div class="pgroup-title">卡片</div>
+        <div class="frow">
+          <label class="fl">卡片圆角</label>
+          <div class="slider-row">
+            <input type="range" min="0" max="20" value="12" id="slRadius">
+            <span class="sv" id="slRadiusV">12px</span>
+          </div>
+        </div>
+        <div class="frow">
+          <label class="fl">上下留白</label>
+          <div class="slider-row">
+            <input type="range" min="0" max="32" value="14" id="slSpacing">
+            <span class="sv" id="slSpacingV">14px</span>
+          </div>
+        </div>
+        <div class="fhint">样式通道字段已在 styleCapability.ts 登记，两端取同一组令牌，保证画布与真机一致</div>
+      </div>
+      <div class="demo-only">— 原型演示面板，非真实后台 —</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 状态 ================= */
+var state = {
+  mode: 'embed',
+  finderUserName: 'sphZhuifeng2026',
+  feedId: 'export/UzF5AaGzCk92',
+  title: '黄山毛峰开采季：一杯春茶的前世今生',
+  autoplay: false, loop: false, muted: false, objectFit: 'contain',
+  profileName: '追风文化',
+  profileDesc: '徽州风物 · 手作茶事 · 溯源短视频',
+  lowBase: false,
+  errorSim: false,
+  playing: false,
+  radius: 12, spacing: 14
+};
+
+var COVER_SVG = '<svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">'
+  + '<rect width="320" height="180" fill="#e8d9c3"/>'
+  + '<circle cx="248" cy="52" r="26" fill="#e8a04f"/>'
+  + '<path d="M0 120 Q60 78 118 118 T240 112 T320 96 L320 180 L0 180 Z" fill="#b98a5e"/>'
+  + '<path d="M0 142 Q70 108 140 140 T280 138 T320 130 L320 180 L0 180 Z" fill="#8a6142"/>'
+  + '<path d="M0 168 Q80 146 160 164 T320 158 L320 180 L0 180 Z" fill="#5f4130"/>'
+  + '<path d="M150 160 l26 -7 4 6 -26 7 z" fill="#3c2a1e"/><path d="M166 156 q8 -10 18 -6" stroke="#3c2a1e" stroke-width="1.6" fill="none"/>'
+  + '<path d="M20 180 q6 -18 2 -34 M28 180 q10 -14 12 -30 M36 180 q-2 -16 4 -26" stroke="#4d3424" stroke-width="2" fill="none" opacity=".5"/>'
+  + '</svg>';
+
+var BADGE_SVG = '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">'
+  + '<rect x="1" y="2.5" width="14" height="11" rx="3.5" fill="none" stroke="#fff" stroke-width="1.3"/>'
+  + '<path d="M6.6 6.2 L10.4 8 L6.6 9.8 Z" fill="#fff"/></svg>';
+
+var MODE_TIPS = {
+  embed: '内嵌播放：小程序内直接播放（channel-video 组件，基础库 2.25.1+）。同主体可用 feed-id，支持自动播放。',
+  jump: '跳转观看：点击后跳出小程序打开视频号视频（openChannelsActivity，2.19.2+，无主体限制）。适合做兜底通道。',
+  profile: '主页入口：头像 + 名称引导卡，点击打开视频号主页（openChannelsUserProfile，2.21.2+）。这是「插入整个视频号」的合规形态。'
+};
+
+var $ = function (id) { return document.getElementById(id); };
+
+/* ================= 渲染 ================= */
+function coverHtml(cls) {
+  return '<div class="wc-cover">' + COVER_SVG + '</div>';
+}
+
+function render() {
+  var m = $('wcMount');
+  m.style.setProperty('--wc-radius', state.radius + 'px');
+  m.style.setProperty('--wc-spacing', state.spacing + 'px');
+  var s = state;
+
+  if (s.mode === 'profile') {
+    m.innerHTML =
+      '<div class="wc-card" id="wcCard">'
+      + '<div class="wc-profile" id="wcHit">'
+      +   '<div class="wc-profile-ava">' + COVER_SVG + '</div>'
+      +   '<div class="wc-profile-mid">'
+      +     '<div class="wc-profile-name">' + esc(s.profileName || '未命名视频号') + '</div>'
+      +     '<div class="wc-profile-desc">' + esc(s.profileDesc || '') + '</div>'
+      +   '</div>'
+      +   '<button class="wc-profile-btn">进入主页</button>'
+      + '</div>'
+      + '<div class="wc-profile-sub">点击跳转视频号主页 · ' + esc(s.finderUserName || 'sph…') + '</div>'
+      + '</div>';
+    bindHit('profile');
+    return;
+  }
+
+  var needFallback = s.mode === 'jump' || (s.mode === 'embed' && s.lowBase);
+  var isError = s.mode === 'embed' && s.errorSim;
+  var cls = [];
+  if (needFallback) cls.push('jumpable');
+  if (isError) cls.push('error');
+  if (s.mode === 'embed' && !needFallback && !isError && s.playing) cls.push('playing');
+
+  var fitHint = (s.objectFit !== 'contain') ? ' show' : '';
+
+  m.innerHTML =
+    '<div class="wc-card ' + cls.join(' ') + '" id="wcCard">'
+    + '<div class="wc-video-wrap" id="wcHit">'
+    +   coverHtml()
+    +   '<div class="wc-playing-tag">' + (s.autoplay ? '自动播放中' : '播放中') + (s.muted ? ' · 静音' : '') + (s.loop ? ' · 循环' : '') + '</div>'
+    +   '<div class="wc-channels-badge">' + BADGE_SVG + ' 视频号</div>'
+    +   '<div class="wc-playbtn" id="wcPlay"><span class="tri"></span><span class="pause-bars"><i></i><i></i></span></div>'
+    +   '<div class="wc-progress"></div>'
+    +   '<div class="wc-jump-tag">▶ 点击跳转视频号观看</div>'
+    +   '<div class="wc-fallback-tag">基础库过低 · 已降级为跳转模式</div>'
+    +   '<div class="wc-err-tag">视频加载失败（bind:error）· 点击跳转观看</div>'
+    +   '<div class="wc-fit-hint' + fitHint + '">object-fit: ' + s.objectFit + '</div>'
+    + '</div>'
+    + '<div class="wc-body">'
+    +   '<div class="wc-title">' + esc(s.title || '（未填写标题）') + '</div>'
+    +   '<div class="wc-source">'
+    +     '<div class="wc-avatar">' + esc((s.profileName || '号').charAt(0)) + '</div>'
+    +     '<div class="wc-source-name">' + esc(s.profileName || s.finderUserName) + ' · ' + esc(s.finderUserName) + '</div>'
+    +     '<button class="wc-follow" id="wcFollow">去关注</button>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
+
+  bindHit(needFallback || isError ? 'jump' : 'embed');
+
+  var follow = $('wcFollow');
+  if (follow) follow.addEventListener('click', function (e) {
+    e.stopPropagation();
+    toast('跳转视频号主页 · 在视频号内完成关注', 'wx.openChannelsUserProfile');
+  });
+}
+
+function bindHit(kind) {
+  var hit = $('wcHit'); if (!hit) return;
+  hit.addEventListener('click', function () {
+    if (kind === 'profile') {
+      toast('打开视频号主页', 'wx.openChannelsUserProfile');
+      return;
+    }
+    if (kind === 'jump') {
+      toast('跳转打开视频号视频', 'wx.openChannelsActivity');
+      return;
+    }
+    state.playing = !state.playing;
+    render();
+    if (state.playing) toast(state.autoplay ? '同主体内嵌 · 自动播放' : 'channel-video 内嵌播放', 'feed-id: ' + state.feedId);
+  });
+}
+
+function esc(t) {
+  return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+
+var toastTimer = null;
+function toast(text, api) {
+  var t = $('mpToast');
+  t.innerHTML = esc(text) + (api ? '<span class="api">' + esc(api) + '</span>' : '');
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+}
+
+/* ================= 面板交互 ================= */
+function segBind(id, key, cb) {
+  var seg = $(id);
+  seg.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      seg.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      state[key] = b.dataset.v;
+      if (cb) cb();
+    });
+  });
+}
+
+segBind('segMode', 'mode', function () {
+  state.playing = false;
+  syncModeUI();
+  render();
+});
+
+segBind('segFit', 'objectFit', function () { render(); });
+
+function syncModeUI() {
+  var m = state.mode;
+  var tip = $('modeTip');
+  tip.className = 'fhint mode-tip ' + m;
+  tip.textContent = MODE_TIPS[m];
+  $('rowLink').style.display = m === 'profile' ? 'none' : '';
+  $('rowFeed').style.display = m === 'profile' ? 'none' : '';
+  $('rowTitle').style.display = m === 'profile' ? 'none' : '';
+  $('grpEmbed').style.display = m === 'embed' ? '' : 'none';
+  $('grpProfile').style.display = m === 'profile' ? '' : 'none';
+  $('coverReq').style.display = '';
+  $('coverHint').textContent = m === 'profile' ? '卡片头像取自封面图（圆形裁剪）' : '画布预览与端上降级均依赖封面图';
+}
+
+function bindIpt(id, key, cb) {
+  $(id).addEventListener('input', function (e) {
+    state[key] = e.target.value;
+    if (key === 'finderUserName') validateSph();
+    if (cb) cb();
+    render();
+  });
+}
+bindIpt('iptSph', 'finderUserName');
+bindIpt('iptFeed', 'feedId');
+bindIpt('iptTitle', 'title');
+bindIpt('iptPName', 'profileName');
+bindIpt('iptPDesc', 'profileDesc');
+
+function validateSph() {
+  var v = state.finderUserName.trim();
+  var ok = /^sph\w+$/.test(v);
+  var ipt = $('iptSph'), hint = $('sphHint');
+  ipt.classList.toggle('err', !ok);
+  hint.classList.toggle('err', !ok);
+  if (!ok) hint.textContent = '格式有误：视频号 ID 以 sph 开头（视频号助手首页可查）';
+  else hint.textContent = '以 sph 开头 · 视频号助手首页可查 · 视频号须与小程序同主体';
+}
+
+$('btnParse').addEventListener('click', function () {
+  var v = $('iptLink').value.trim();
+  var hint = $('parseHint');
+  var m = v.match(/feed\/([\w-]+)/);
+  if (m) {
+    state.feedId = m[1];
+    $('iptFeed').value = m[1];
+    hint.className = 'fhint';
+    hint.textContent = '解析成功：已回填 feedId = ' + m[1];
+    render();
+  } else if (/channels\.weixin\.qq\.com/.test(v)) {
+    hint.className = 'fhint err';
+    hint.textContent = '链接格式识别但未提取到 feedId，请手动填写';
+  } else {
+    hint.className = 'fhint err';
+    hint.textContent = '无法识别的链接，请粘贴 channels.weixin.qq.com 分享链接或手动填写';
+  }
+});
+
+function bindSwitch(id, key, cb) {
+  $(id).addEventListener('click', function () {
+    this.classList.toggle('on');
+    state[key] = this.classList.contains('on');
+    if (key === 'autoplay' && state.autoplay) { state.playing = true; }
+    if (cb) cb();
+    render();
+  });
+}
+bindSwitch('swAutoplay', 'autoplay');
+bindSwitch('swLoop', 'loop');
+bindSwitch('swMuted', 'muted');
+
+$('swBase').addEventListener('click', function () {
+  this.classList.toggle('on');
+  state.lowBase = !this.classList.contains('on');
+  state.playing = false;
+  $('swBaseLabel').textContent = state.lowBase ? '< 2.25.1 降级中' : '2.25.1+ 正常内嵌';
+  render();
+  if (state.lowBase && state.mode === 'embed') toast('基础库过低：内嵌 → 封面卡 + 跳转（降级链）', 'wx.openChannelsActivity');
+});
+
+$('btnError').addEventListener('click', function () {
+  state.errorSim = !state.errorSim;
+  this.classList.toggle('active', state.errorSim);
+  this.textContent = state.errorSim ? '恢复正常（已解锁）' : '模拟播放失败';
+  state.playing = false;
+  render();
+  if (state.errorSim && state.mode === 'embed') toast('bind:error 触发：降级为跳转观看', '降级出口兜底');
+});
+
+$('slRadius').addEventListener('input', function (e) {
+  state.radius = +e.target.value;
+  $('slRadiusV').textContent = state.radius + 'px';
+  render();
+});
+$('slSpacing').addEventListener('input', function (e) {
+  state.spacing = +e.target.value;
+  $('slSpacingV').textContent = state.spacing + 'px';
+  render();
+});
+
+document.querySelectorAll('.props-tabs button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('.props-tabs button').forEach(function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    $('tabContent').style.display = b.dataset.tab === 'content' ? '' : 'none';
+    $('tabStyle').style.display = b.dataset.tab === 'style' ? '' : 'none';
+  });
+});
+
+$('coverThumb').innerHTML = COVER_SVG;
+
+/* init */
+syncModeUI();
+validateSph();
+render();
+</script>
+</body>
+</html>

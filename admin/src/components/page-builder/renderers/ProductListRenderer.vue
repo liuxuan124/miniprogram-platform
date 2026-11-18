@@ -82,7 +82,11 @@
           :style="itemCardStyle"
           @click="onProductClick($event, item)"
         >
-          <div class="product-img" :style="itemImageStyle">
+          <div
+            class="product-img"
+            :class="{ 'is-auto-aspect': cfg.image_aspect_ratio === 'auto' }"
+            :style="itemImageStyle"
+          >
             <img
               v-if="showItemImage(item, idx)"
               :src="item.image"
@@ -129,6 +133,7 @@ import {
   resolveCardSurface,
   resolveCtaText,
   resolveColumnCount,
+  resolveImageAspectCss,
   resolveProductBadge,
   type ProductListProps as ProductConfig,
 } from '../productList/productListSchema'
@@ -276,9 +281,23 @@ const itemCardStyle = computed(() => {
   }
 })
 
-const itemImageStyle = computed(() => ({
-  borderRadius: `${cfg.value.image_border_radius}px`,
-}))
+/**
+ * 图片容器样式（2026-10-29）。
+ * 🔴 原来网格图容器在 CSS 里写死 `aspect-ratio: 16/9`，1:1 主图上下被裁
+ *   （lx：商品封面图展示不全、顶部标题被切半）。现在由 props 动态决定：
+ *     image_aspect_ratio = 'auto' → 不写 aspect-ratio，容器按原图自然撑开
+ *     其它比例 → `aspect-ratio: 1 / 1` 等
+ *   非 auto 时用 CSS 变量下发，供样式表里 `.product-img` / `.product-thumb` 消费。
+ */
+const itemImageStyle = computed(() => {
+  const aspect = resolveImageAspectCss(cfg.value.image_aspect_ratio)
+  return {
+    borderRadius: `${cfg.value.image_border_radius}px`,
+    // auto 时置空串 → 样式表里 `aspect-ratio: var(--pl-img-aspect)` 不生效
+    '--pl-img-aspect': aspect || 'auto',
+    '--pl-img-fit': cfg.value.image_fit,
+  } as Record<string, string>
+})
 
 /* ---------------- CTA ---------------- */
 const ctaText = computed(() => {
@@ -813,13 +832,16 @@ function onMoreClick() {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #eef3fb;
+    /* 2026-10-29：contain 留白时用柔合底色（与网格统一口径） */
+    background: #f8f9fa;
     font-size: 28px;
 
     .product-thumb-img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      /* 2026-10-29：跟随运营配置，不再写死 cover（会裁掉 1:1 主图上下） */
+      object-fit: var(--pl-img-fit, contain);
+      object-position: center;
       display: block;
     }
   }
@@ -893,22 +915,39 @@ function onMoreClick() {
     .product-img {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 9;
+      /*
+       * 2026-10-29（lx：商品封面展示不全）：原写死 `aspect-ratio: 16 / 9` + `cover`
+       * → 1:1 电商主图/带标题海报上下被裁。改为读运营配置：
+       *   --pl-img-aspect = '1 / 1' | '4 / 3' | ... | 'auto'
+       *   auto 时 aspect-ratio 不生效，容器按图片自然高度撑开。
+       */
+      aspect-ratio: var(--pl-img-aspect, 1 / 1);
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #f1f5fb;
+      /* contain 时的柔合底色，避免留白突兀 */
+      background: #f8f9fa;
 
       .product-cover {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: var(--pl-img-fit, contain);
+        object-position: center;
         display: block;
       }
 
       .product-img-ph {
         font-size: 32px;
+      }
+    }
+
+    /* auto 比例：取消固定比例，容器与图片都按原图自然撑开 */
+    .product-img.is-auto-aspect {
+      aspect-ratio: auto;
+
+      .product-cover {
+        height: auto;
       }
     }
 

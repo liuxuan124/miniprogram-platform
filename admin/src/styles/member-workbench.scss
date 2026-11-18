@@ -222,7 +222,46 @@
 }
 
 /* users table */
-.member-wb .group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+/*
+ * 2026-10-30（lx：用户列表表格错位、多列文字挤压重叠）：
+ * 这张「表格」是 flex 模拟的（`.chead` / `.crow` 都是 display:flex），
+ * 各列靠固定 width + flex-shrink:0 对齐 —— 但容器是 `overflow:hidden` 且**没有横向滚动**，
+ * 列宽合计约 1100px，容器一窄就会把所有列一起压缩，文字互相重叠。
+ *
+ * 正解：把 `.group` 变成**纵向不裁、横向可滚**的容器，并让表头与每一行共享同一个
+ * `--member-table-min-w` 最小宽度。宽度不足时整表横向滚动，而不是压缩列。
+ */
+.member-wb .group {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  /*
+   * 2026-10-30：`.group` 只负责外观，**不设 overflow** ——
+   * 否则会裁掉行内「更多」下拉菜单（.rowmenu 绝对定位、溢出到行外）。
+   * 横向滚动由内层 `.group-scroll` 承担。
+   */
+  overflow: visible;
+  /*
+   * 表格最小宽度 = 各列固定宽之和 + 9 个 gap + 左右 padding：
+   *   checkbox 16 + 用户 280 + c-pay 160×2 + c-lv 100 + c-num 92×3
+   *   + ctime 104×2 + c-act 168 + gap 14×9 + padding 32 = 1576 → 取 1580
+   * 容器更窄时整表横向滚动，列宽不再被压缩。
+   */
+  --member-table-min-w: 1580px;
+}
+
+/* 横向滚动层：只滚 X，纵向交给页面主滚动条 */
+.member-wb .group-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+  border-radius: inherit;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 表头与数据行共享同一最小宽度，保证逐列对齐 */
+.member-wb .chead,
+.member-wb .crow {
+  min-width: var(--member-table-min-w, 1580px);
+  box-sizing: border-box;
+}
 
 /* V121 紧凑指标栏：替代 4 张大卡。单行 ~44px，比原来省约 120px 垂直空间。
    断点值（破折号）不再出现 —— 字段名修好后本来就有值，接口全挂时整条隐藏。 */
@@ -275,7 +314,13 @@
 .member-wb .link.danger { color: var(--r); }
 .member-wb .link.danger:hover { color: var(--r); text-decoration: underline; }
 .member-wb .rowmenu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 132px;
+  /*
+   * 2026-10-30：改 position:fixed。
+   * 原因：表格外层为了列宽不被压缩必须 overflow-x:auto，而 CSS 规范会把另一轴的
+   * visible 变成 auto —— 绝对定位菜单纵向必然被裁。fixed 脱离滚动容器，
+   * 坐标由 toggleRowMenu 按触发按钮的 getBoundingClientRect 写入。
+   */
+  position: fixed; z-index: 1200; min-width: 132px;
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
   background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   box-shadow: 0 8px 24px rgba(31, 26, 22, 0.14);
@@ -287,7 +332,16 @@
 
 /* V121 昵称旁的 OpenID 尾号 + 可点手机号 */
 .member-wb .oidtail { font-weight: 400; font-size: 11px; margin-left: 2px; }
-.member-wb .phone { cursor: pointer; border-bottom: 1px dashed var(--line); }
+/*
+ * 用户列表里的手机号文字。
+ * 🔴 显式锁死尺寸：本文件历史上曾有一条 `.member-wb .phone { width:250px; height:540px }`
+ *    （手机预览壳）与它同名，把每个手机号撑成 540px 高，整行坍塌。这里写死
+ *    display:inline / width:auto / height:auto，即使将来又出现同名全局类也不会被撑爆。
+ */
+.member-wb .phone {
+  display: inline; width: auto; height: auto;
+  cursor: pointer; border-bottom: 1px dashed var(--line);
+}
 .member-wb .phone:hover { color: var(--acc); border-bottom-color: var(--acc); }
 
 /* V121 分页栏 */
@@ -310,19 +364,43 @@
   flex-shrink: 0; font-size: 13px; background: var(--ns);
 }
 .member-wb .ucell {
-  flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center;
+  /*
+   * 2026-10-30：只加 min-width 兜底，**不改 flex 简写**。
+   * ⚠️ 踩过的坑：写成 `flex: 1 1 280px` 会让 flex-basis 参与纵向拉伸，
+   *    行高从 36px 暴涨到 575px（整表被撑成一屏一行）。`flex:1` = `1 1 0%` 才安全。
+   */
+  flex: 1; min-width: 220px; display: flex; gap: 10px; align-items: center;
   border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: inherit; color: inherit;
+  /* 文字列必须能被压缩，否则内部 span 撑高整行 */
+  min-height: 0;
+}
+
+/* 用户列里的文字块（模板中无类名的 span）：限制其参与纵向拉伸 */
+.member-wb .ucell > span:not(.uav) {
+  min-width: 0;
+  min-height: 0;
+  align-self: center;
+  overflow: hidden;
 }
 .member-wb .ucell b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .member-wb .ucell .faint { display: block; }
 .member-wb .ucell:hover b { color: var(--acc); }
-.member-wb .c-pay { width: 160px; flex-shrink: 0; }
-.member-wb .c-lv { width: 100px; flex-shrink: 0; }
+.member-wb .c-pay { width: 160px; flex-shrink: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-wb .c-lv { width: 100px; flex-shrink: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/*
+ * 2026-10-30：数值列原来 72px，装不下「¥12,345.00」「1,234」这类累计消费/积分，
+ * 数字被硬挤到换行或与相邻列重叠。放宽到 92px 并保持右对齐 + 等宽数字。
+ */
 .member-wb .c-num {
-  width: 72px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px;
+  width: 92px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px;
+  white-space: nowrap;
 }
 .member-wb .c-tags { width: 140px; flex-shrink: 0; display: flex; gap: 4px; flex-wrap: wrap; }
-.member-wb .ctime { width: 84px; flex-shrink: 0; }
+/*
+ * 2026-10-30：时间列原来 84px，装不下「2026-10-29 12:34」（需要约 100px），
+ * 日期被拆成两行并与相邻列错位。放宽到 104px 且不换行。
+ */
+.member-wb .ctime { width: 104px; flex-shrink: 0; white-space: nowrap; }
 .member-wb .lv {
   display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px;
   font-size: 12px; font-weight: 500; border: 1px solid var(--line); color: var(--n); background: #fff;
@@ -371,16 +449,14 @@
   position: sticky; top: 84px; background: var(--card); border: 1px solid var(--line);
   border-radius: 14px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
-.member-wb .phone {
-  width: 250px; height: 540px; border: 9px solid #1e1611; border-radius: 34px; background: #fffbf6;
-  overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0; max-width: 100%;
-}
-.member-wb .ph-title {
-  height: 42px; display: grid; place-items: center; font-size: 13px; font-weight: 600; flex-shrink: 0;
-}
-.member-wb .ph-body {
-  flex: 1; overflow-y: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px;
-}
+/*
+ * 🔴 2026-10-30 事故：这一段是**历史遗留的手机预览框样式**（540px 高的壳），
+ *    模板里已没有 `.ph-title` / `.ph-body` 结构（死代码），但 `.member-wb .phone`
+ *    这个宽泛选择器把用户列表里的 `<span class="phone">`（手机号文字）也命中了 ——
+ *    每个手机号变成 250×540 的黑边框盒子，把整行撑到 575px，
+ *    表现为「表格错位 / 一行占满一屏 / 文字全挤在一处」。
+ *    现已删除该壳样式；用户列表的手机号样式见上方 `.member-wb .phone { cursor… }`。
+ */
 .member-wb .blk {
   border-radius: 10px; padding: 10px 12px; border: 1px solid #f0e6da; text-align: left;
   width: 100%; background: #fff;
@@ -468,4 +544,10 @@
   .member-wb .c-num,
   .member-wb .chead .c-pay { display: none; }
   .member-wb .c-pay { width: auto; }
+  /*
+   * 2026-10-30：小屏隐藏了 c-lv / c-num / 表头 c-pay，桌面那条 1580px 最小宽度
+   * 会让用户横向滚到一大片空白。这里按「还剩哪些列」重算：
+   *   checkbox 16 + 用户 220 + c-pay 130 + ctime 104×2 + c-act 168 + gap 14×5 + padding 32 ≈ 810
+   */
+  .member-wb .group { --member-table-min-w: 820px; }
 }

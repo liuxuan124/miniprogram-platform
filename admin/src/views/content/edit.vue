@@ -113,7 +113,30 @@
               </el-form-item>
 
               <el-form-item label="话题标签">
-                <el-input v-model="noteTagsText" placeholder="多个标签用逗号分隔，如：选品,供应链" />
+                <!-- 2026-11-01：改为「输入 → 回车 → 胶囊」交互，替代逗号分隔。
+                     回车确认一个标签，用户输入时一眼能看出哪些已生效。 -->
+                <div class="note-tags-input">
+                  <el-tag
+                    v-for="(t, ti) in noteTags"
+                    :key="`${t}-${ti}`"
+                    type="primary"
+                    effect="light"
+                    closable
+                    class="note-tags-input__tag"
+                    @close="removeNoteTag(ti)"
+                  >
+                    #{{ t }}
+                  </el-tag>
+                  <el-input
+                    v-model="noteTagDraft"
+                    class="note-tags-input__field"
+                    placeholder="输入标签后按回车，如：跨境电商"
+                    @keydown.enter.prevent="commitNoteTag"
+                    @keydown.backspace="onNoteTagBackspace"
+                    @blur="flushNoteTagDraft"
+                  />
+                </div>
+                <div class="form-hint">回车添加一个标签；最多 10 个，每个 12 字以内。</div>
               </el-form-item>
 
               <el-form-item label="展示数据">
@@ -168,7 +191,25 @@
               <FilePickerDialog v-model="filePickerVisible" @select="onPickLibraryFile" />
 
               <el-form-item label="分享封面">
-                <el-input v-model="formData.cover_image" placeholder="留空则使用首图；无图时使用默认封面" />
+                <!--
+                  2026-10-09：原来只有 URL 输入框，而**同一文件的**「封面图 / 视频封面 /
+                  SEO 分享封面」都有上传 + 素材库 —— 属内部不一致。
+                  这里复用同一套素材库机制（target='cover' 写的就是 cover_image，
+                  与封面图共用字段，所以两处选图结果一致）。
+                -->
+                <div class="cover-field">
+                  <div v-if="coverPreviewUrl" class="cover-preview">
+                    <img :src="coverPreviewUrl" alt="" />
+                    <el-button text type="danger" size="small" @click="clearCover">清除</el-button>
+                  </div>
+                  <el-input v-model="formData.cover_image" placeholder="留空则使用首图；无图时使用默认封面" />
+                  <el-button
+                    size="small"
+                    @click="assetPickerTarget = 'cover'; assetPickerVisible = true"
+                  >
+                    素材库
+                  </el-button>
+                </div>
               </el-form-item>
             </template>
 
@@ -916,7 +957,8 @@ function insertTextAtCursor(text: string) {
 }
 const insertEmoji = (emoji: string) => insertTextAtCursor(emoji)
 const insertTopic = () => insertTextAtCursor('#')
-const noteTagsText = ref('')
+const noteTags = ref<string[]>([])
+const noteTagDraft = ref('')
 const momentAttachments = ref<ContentAttachment[]>([])
 const filePickerVisible = ref(false)
 const noteImageUploading = ref(false)
@@ -1221,7 +1263,8 @@ async function loadDetail(id: number) {
     formData.copyright_nature = String(data.copyrightNature ?? data.copyright_nature ?? 'original')
     formData.reprint_authorization = String(data.reprintAuthorization ?? data.reprint_authorization ?? '')
     const tags = Array.isArray(data.tags) ? data.tags : []
-    noteTagsText.value = tags.join(', ')
+    // 兼容旧数据：逗号分隔字符串（历史版本存的）也要能回填成胶囊
+    noteTags.value = tags.map(String).flatMap((t) => String(t).split(/[,，]/)).map((t) => t.trim()).filter(Boolean)
     formData.tag_ids = tags.map(String)
     if (formData.status === ContentStatus.Published) publishMode.value = 'publish'
     else if (formData.status === ContentStatus.Scheduled || data.scheduledAt || data.scheduled_at) {
@@ -1376,14 +1419,53 @@ function normalizePreviewUrl(raw: string) {
 
 const authorAvatarPreview = computed(() => normalizePreviewUrl(formData.author_avatar))
 
+/** 话题来源（2026-11-01 改为胶囊交互）：胶囊数组 + 正文里的 #话题 */
 function parseNoteTags() {
-  const fromText = noteTagsText.value
-    .split(/[,，\s#]+/)
-    .map((t) => t.trim())
-    .filter(Boolean)
+  const fromTags = noteTags.value.map((t) => t.trim()).filter(Boolean)
   const fromBody = (noteBody.value.match(/#[\u4e00-\u9fa5\w]+/g) || []).map((t) => t.replace(/^#/, ''))
-  const merged = [...fromText, ...fromBody]
+  const merged = [...fromTags, ...fromBody]
   return [...new Set(merged)]
+}
+
+/** 回车提交一个标签：去首尾空白/#，去重、限长 12 字、上限 10 个 */
+function commitNoteTag() {
+  const raw = noteTagDraft.value.trim().replace(/^#+/, '')
+  if (!raw) {
+    noteTagDraft.value = ''
+    return
+  }
+  if (raw.length > 12) {
+    ElMessage.warning('单个标签最多 12 个字')
+    return
+  }
+  if (noteTags.value.includes(raw)) {
+    ElMessage.info(`「${raw}」已在列表中`)
+    noteTagDraft.value = ''
+    return
+  }
+  if (noteTags.value.length >= 10) {
+    ElMessage.warning('最多添加 10 个标签')
+    return
+  }
+  noteTags.value.push(raw)
+  noteTagDraft.value = ''
+}
+
+/** 删除指定胶囊 */
+function removeNoteTag(index: number) {
+  noteTags.value.splice(index, 1)
+}
+
+/** 输入框为空时按退格：删除最后一个胶囊（与主流 tag 输入一致） */
+function onNoteTagBackspace() {
+  if (!noteTagDraft.value && noteTags.value.length) {
+    noteTags.value.pop()
+  }
+}
+
+/** 失焦兜底：草稿非空时也提交（避免用户忘了回车） */
+function flushNoteTagDraft() {
+  if (noteTagDraft.value.trim()) commitNoteTag()
 }
 
 function noteBodyToHtml(text: string) {
@@ -1520,6 +1602,10 @@ const previewModel = computed<ContentPreviewModel>(() => {
     author: formData.author,
     authorAvatar: formData.author_avatar,
     categoryLabel: category?.label || '',
+    // 🔴 2026-11-01 修复：原来没传 tags → 预览侧 displayHashTags 拿不到话题，
+    //    回落显示「内容分类」，导致左侧填的话题标签在预览里完全不出现。
+    //    话题来源同提交口径：话题标签输入框 + 正文里的 #话题。
+    tags: parseNoteTags(),
     videoUrl: contentType.value === 'video' ? formData.video_url : '',
     videoDuration: contentType.value === 'video' ? Number(formData.video_duration) || 0 : 0,
     videoRatio: videoRatio.value,
@@ -1999,6 +2085,40 @@ async function fetchPlanetCommunities() {
     margin: 0 0 16px 90px;
   }
 
+  /* 话题标签胶囊输入（2026-11-01）：回车添加，失焦兜底提交 */
+  .note-tags-input {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 1px solid var(--el-border-color, #dcdfe6);
+    border-radius: 6px;
+    background: #fff;
+    transition: border-color 0.2s;
+  }
+  .note-tags-input:focus-within {
+    border-color: var(--el-color-primary, #409eff);
+  }
+  .note-tags-input__tag {
+    cursor: default;
+  }
+  .note-tags-input__field {
+    flex: 1 1 140px;
+    min-width: 140px;
+  }
+  .note-tags-input__field .el-input__wrapper {
+    box-shadow: none !important;
+    padding: 0 4px;
+    background: transparent;
+  }
+  .note-tags-input__field .el-input__inner {
+    height: 24px;
+    line-height: 24px;
+  }
+
   /* 超字数提醒：主色 + 轻底，不用红色（红色是「错误」的语义，这里只是提示） */
   .title-over {
     display: flex;
@@ -2326,11 +2446,26 @@ async function fetchPlanetCommunities() {
   .xhs-editor {
     width: 100%;
 
+    /* 🔴 2026-11-01：外层容器给「工具栏 + 正文输入框」一个统一卡片框。
+       原来只有输入框本身且 box-shadow 被清空，白底白框完全看不出可输入区域。 */
+    padding: 10px 12px 12px;
+    background: #fff;
+    border: 1px solid #dde3ec;
+    border-radius: 10px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &:focus-within {
+      border-color: #d34d4d;
+      box-shadow: 0 0 0 3px rgba(211, 77, 77, 0.08);
+    }
+
     &__toolbar {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed #e6ebf2;
     }
 
     &__btn {
@@ -2370,12 +2505,33 @@ async function fetchPlanetCommunities() {
         line-height: 1.7;
         font-size: 14px;
         color: #172033;
+        padding: 10px 12px;
+        background: #fbfcfe;
         border-radius: 8px;
-        box-shadow: none;
+        /* 🔴 Element Plus 的 textarea 边框是用 box-shadow 画的：
+           原来写 box-shadow:none 把边框整个抹掉 → 白底白框看不见。 */
+        box-shadow: 0 0 0 1px #e3e8f0 inset;
+
+        &::placeholder {
+          color: #a8b2c4;
+        }
+
+        &:hover {
+          box-shadow: 0 0 0 1px #cfd8e6 inset;
+        }
 
         &:focus {
-          border-color: #d34d4d;
+          background: #fff;
+          box-shadow: 0 0 0 1.5px #d34d4d inset;
         }
+      }
+
+      /* 字数统计挪到右下角，避免压在输入框边框上 */
+      :deep(.el-input__count) {
+        right: 14px;
+        bottom: 8px;
+        background: transparent;
+        color: #a8b2c4;
       }
     }
   }

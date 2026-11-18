@@ -63,6 +63,26 @@ Page({
       { icon: '🎧', title: '客服中心', desc: '咨询与售后服务', type: 'page', path: '/pkg-user/service-chat/service-chat' },
     ],
     results: [],
+    /**
+     * 🔴 2026-10-07 需求六：搜索页模板配置。
+     * 这里的默认值必须与 `services/system.js` 的 `normalizeSearchPageConfig(null)`
+     * **逐字一致** —— 页面先渲染一次，再异步拉配置覆盖。
+     * 两边默认值不一致 → 首屏闪一下旧文案再跳成新文案。
+     * （这就是为什么归一化只在 service 层做一遍，页面不自己再算一遍。）
+     */
+    searchCfg: {
+      template: 'classic',
+      showHot: true,
+      showHistory: true,
+      showSuggest: true,
+      showClearHistory: true,
+      placeholder: '搜索内容、文创好物',
+      emptyTitle: '',
+      emptyHint: '',
+      historyTitle: '搜索历史',
+      hotTitle: '热门搜索',
+      suggestTitle: '猜你想找',
+    },
   },
 
   onLoad(query) {
@@ -74,6 +94,12 @@ Page({
     if (!USE_LOCAL_SOURCE) {
       const SystemService = require('../../services/system')
       SystemService.fetchSystemConfig(true).then((config) => {
+        // 🔴 搜索页模板：配置已在 service 层归一化，这里**只做透传**。
+        //    页面不自己 normalize —— 那会让归一化规则出现第二份实现。
+        const sp = config && config.searchPageConfig
+        if (sp && typeof sp === 'object') {
+          this.setData({ searchCfg: sp })
+        }
         const hot = config && (config.search_hot || config.searchHot)
         if (Array.isArray(hot) && hot.length) {
           this.setData({ hotKeywords: hot })

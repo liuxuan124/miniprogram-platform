@@ -1,10 +1,18 @@
 <template>
-  <div class="render-article-feed split-text-typography" :class="{ 'render-article-feed--preview': previewMode }">
+  <div
+    class="render-article-feed split-text-typography"
+    :class="{ 'render-article-feed--preview': previewMode }"
+    :style="bodyVars"
+  >
     <!-- 分类导航：形态由 tab_style 控制；编辑态点击只切换，不触发页面跳转 -->
     <div
       v-if="cfg.show_category_tabs && categoryTabs.length"
+      ref="tabsEl"
       class="feed-tabs"
       :class="`feed-tabs--${cfg.tab_style}`"
+      :style="navVars"
+      role="tablist"
+      aria-label="文章分类"
       @mousedown.stop
       @pointerdown.stop
       @touchstart.stop
@@ -14,12 +22,18 @@
         v-for="tab in categoryTabs"
         :key="`${tab.id}-${tab.name}`"
         type="button"
+        role="tab"
         class="feed-tab"
         :class="{ active: activeTabId === String(tab.id) }"
+        :aria-selected="activeTabId === String(tab.id)"
+        :tabindex="activeTabId === String(tab.id) ? 0 : -1"
+        :title="tab.name"
         @click.stop="onTabClick(tab)"
       >
         {{ tab.name }}
       </button>
+      <!-- 内容超出时的右侧渐隐（克制提示，不喧宾夺主） -->
+      <span v-if="tabsOverflowing" class="feed-tabs__fade" aria-hidden="true" />
     </div>
 
     <!-- 空态：结构完整 + 可操作提示，绝不白屏/塌陷 -->
@@ -140,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { ComponentInstance } from '@/types/page'
 import { fetchTopContentCategoryTabs, withAllCategoryTab } from '@/utils/content-category-tabs'
@@ -149,6 +163,16 @@ import { useEditorLiveItems } from '../composables/useEditorLiveItems'
 import { articleCardModifier } from '../articleLayouts'
 import {
   coverAspectCss,
+  CARD_RADIUS,
+  TAB_FONT_SIZE,
+  TAB_GAP,
+  TAB_INDICATOR_SIZE,
+  TAB_ITEM_PADDING_X,
+  TAB_ITEM_RADIUS,
+  TAB_MARGIN_BOTTOM,
+  TAB_PADDING_X,
+  TAB_PADDING_Y,
+  TAB_RADIUS,
   normalizeArticleFeedProps,
   hidesCoverInLayout,
   FEED_BADGE_TEXT,
@@ -319,6 +343,101 @@ const categoryTabs = computed(() => {
 })
 
 /* ---------------- 分类导航 ---------------- */
+
+/**
+ * 导航栏 CSS 变量下发（2026-10-07）。
+ *
+ * 🔴🔴 根因：导航栏的 **18 个外观维度全部硬编码在本文件 <style scoped> 里**
+ *   （背景 #fff、文字色 #94a3b8、字号 14px、圆角 8px、gap 8px…），
+ *   面板上一个字段都没有 → 运营想改导航配色完全无从下手。
+ *
+ * 为什么用 CSS 变量而不是直接写内联 style：
+ *   · 三个形态（pill / underline / segmented）各有自己的底色与选中态规则，
+ *     内联会**盖掉形态差异**（例如 segmented 的凹槽底板就没了）；
+ *   · 变量可以只覆盖「配了的那几项」，没配的继续走各形态原样式
+ *     → **旧页面零变化**（这是本轮最重要的约束）。
+ *
+ * ⚠️ 字符串字段一律「空则不输出该 key」，不是输出空串：
+ *   `--af-tab-bg: ;` 会让 `var(--af-tab-bg)` 解析失败/透明，
+ *   等于把「留空=用形态默认」变成了「强制透明」。
+ */
+const navVars = computed<Record<string, string>>(() => {
+  const p = cfg.value
+  const v: Record<string, string> = {}
+  // ── 导航整体 ──
+  if (p.tab_bg) v['--af-tab-bg'] = p.tab_bg
+  if (p.tab_radius) v['--af-tab-radius'] = `${p.tab_radius}px`
+  if (p.tab_padding_x !== TAB_PADDING_X.fallback) v['--af-tab-px'] = `${p.tab_padding_x}px`
+  if (p.tab_padding_y !== TAB_PADDING_Y.fallback) v['--af-tab-py'] = `${p.tab_padding_y}px`
+  if (p.tab_margin_bottom !== TAB_MARGIN_BOTTOM.fallback) v['--af-tab-mb'] = `${p.tab_margin_bottom}px`
+  if (p.tab_divider_color) v['--af-tab-divider'] = p.tab_divider_color
+  // ── 分类文字 ──
+  if (p.tab_font_size !== TAB_FONT_SIZE.fallback) v['--af-tab-size'] = `${p.tab_font_size}px`
+  if (p.tab_font_weight !== 400) v['--af-tab-weight'] = String(p.tab_font_weight)
+  if (p.tab_text_color) v['--af-tab-text'] = p.tab_text_color
+  // ── 选中态 ──
+  // 「继承品牌色」= 不输出 --af-tab-active-* → CSS 继续用 var(--theme-primary)
+  if (!p.tab_inherit_brand) {
+    if (p.tab_active_color) v['--af-tab-active'] = p.tab_active_color
+    if (p.tab_active_bg) v['--af-tab-active-bg'] = p.tab_active_bg
+  }
+  // ── 分类项 ──
+  if (p.tab_gap !== TAB_GAP.fallback) v['--af-tab-gap'] = `${p.tab_gap}px`
+  if (p.tab_item_padding_x !== TAB_ITEM_PADDING_X.fallback) v['--af-tab-item-px'] = `${p.tab_item_padding_x}px`
+  if (p.tab_item_radius !== TAB_ITEM_RADIUS.fallback) v['--af-tab-item-radius'] = `${p.tab_item_radius}px`
+  // ── 下划线专属 ──
+  if (p.tab_indicator_color) v['--af-tab-indicator'] = p.tab_indicator_color
+  if (p.tab_indicator_size !== TAB_INDICATOR_SIZE.fallback) v['--af-tab-indicator-size'] = `${p.tab_indicator_size}px`
+  return v
+})
+
+/** 卡片/标题侧变量（与导航完全独立，改一边不影响另一边） */
+const bodyVars = computed<Record<string, string>>(() => {
+  const p = cfg.value
+  const v: Record<string, string> = {}
+  if (p.title_color) v['--af-title-color'] = p.title_color
+  if (p.card_radius !== CARD_RADIUS.fallback) v['--af-card-radius'] = `${p.card_radius}px`
+  if (p.card_bg) v['--af-card-bg'] = p.card_bg
+  return v
+})
+
+/** 导航溢出提示（内容超出时才显示右侧渐隐） */
+const tabsEl = ref<HTMLElement | null>(null)
+const tabsOverflowing = ref(false)
+
+function syncTabsOverflow() {
+  const el = tabsEl.value
+  tabsOverflowing.value = !!el && el.scrollWidth > el.clientWidth + 1
+}
+
+onMounted(() => {
+  syncTabsOverflow()
+  // 分类是异步拉取的，DOM 尺寸要等数据到位后才准
+  setTimeout(syncTabsOverflow, 400)
+})
+
+/**
+ * 切换分类后把选中项滚入可视区（需求四.3）。
+ *
+ * ⚠️ 用 `scrollTo` 而不是 `scrollIntoView`：后者会连带滚动**整个页面**
+ * （含属性面板与外层画布），运营点一下分类整个界面就跳走 —— 极难用。
+ * 参考 `h-peek-carousel/editor.vue:141` 的同款处理。
+ */
+function scrollActiveTabIntoView() {
+  const el = tabsEl.value
+  if (!el) return
+  const active = el.querySelector('.feed-tab.active') as HTMLElement | null
+  if (!active) return
+  const left = active.offsetLeft
+  const right = left + active.offsetWidth
+  // 已在可视区就不动（避免每次点击都轻微抖动）
+  if (left >= el.scrollLeft && right <= el.scrollLeft + el.clientWidth) return
+  el.scrollTo({
+    left: left - (el.clientWidth - active.offsetWidth) / 2,
+    behavior: 'smooth',
+  })
+}
+
 async function loadCategoryTabs() {
   if (!cfg.value.show_category_tabs) {
     liveCategoryTabs.value = []
@@ -577,17 +696,32 @@ function cardStyle(_item: ArticleItem, _index: number): Record<string, string> |
 
 function titleStyle(item: ArticleItem, index: number): Record<string, string> | undefined {
   void item
+  // 首篇大图（overlay）标题走的是压字样式，字号/颜色由版式决定，不吃这里的配置
   if (isOverlayCard(index)) return undefined
-  return {
+  const st: Record<string, string> = {
     fontSize: `${cfg.value.title_font_size}px`,
     fontWeight: cfg.value.title_bold ? '700' : '600',
   }
+  // 标题颜色可独立配置；空值不输出该 key → 继续走 CSS 里的默认墨色（旧页面不变）
+  if (cfg.value.title_color) st.color = cfg.value.title_color
+  return st
 }
 
-const excerptStyle = computed<Record<string, string>>(() => ({
-  fontSize: `${cfg.value.subtitle_font_size}px`,
-  WebkitLineClamp: String(cfg.value.excerpt_lines),
-}))
+const excerptStyle = computed<Record<string, string>>(() => {
+  const st: Record<string, string> = {
+    fontSize: `${cfg.value.subtitle_font_size}px`,
+    WebkitLineClamp: String(cfg.value.excerpt_lines),
+  }
+  /*
+   * 🔴 2026-10-07 接上 `excerpt_color`。
+   * 面板上一直有这个颜色选择器、schema 也有字段、小程序端更早就消费了它，
+   * 但**编辑器的渲染器从不读** → 画布里摘要颜色永远是硬编码的 #7a7468，
+   * 典型「配了不生效」。现在两端一致。
+   * ⚠️ 空值不输出该 key（不能写 undefined），否则会覆盖 CSS 里的默认色。
+   */
+  if (cfg.value.excerpt_color) st.color = cfg.value.excerpt_color
+  return st
+})
 
 const metaStyle = computed<Record<string, string>>(() => ({
   fontSize: `${cfg.value.subtitle_font_size}px`,
@@ -617,6 +751,8 @@ function onArticleClick(event: MouseEvent, item: ArticleItem) {
 
 function onTabClick(tab: { id: string; name: string }) {
   activeTabId.value = String(tab.id)
+  // 选中项自动进入可视区（多分类横滑时，否则点「推荐」看不到自己选中的）
+  nextTick(scrollActiveTabIntoView)
   // 预览态允许切分类；编辑态仅切换展示，不做任何跳转
 }
 
@@ -641,6 +777,14 @@ function onTabsWheel(event: WheelEvent) {
 }
 
 /* ---------- 分类导航：三种形态 ---------- */
+/* =====================================================================
+ * 分类导航（2026-10-07 接入可配置项）
+ * ---------------------------------------------------------------------
+ * 每个属性都是 `var(--af-*, <原硬编码值>)` 的形式 ——
+ * 「配了才覆盖，没配就走原值」→ **旧页面外观逐字不变**。
+ * ⚠️ 变量挂在 .feed-tabs 上，靠 CSS 继承给 .feed-tab 用；
+ *    不能挂在 .feed-tab 自身上（那样编辑态的 hover 会被整体覆盖）。
+ */
 .feed-tabs {
   position: sticky;
   top: 0;
@@ -648,17 +792,22 @@ function onTabsWheel(event: WheelEvent) {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--af-tab-gap, 8px);
   width: 100%;
   max-width: 100%;
-  padding: 6px 12px 10px;
+  padding: var(--af-tab-py, 6px) var(--af-tab-px, 12px) calc(var(--af-tab-py, 6px) + 4px);
+  margin-bottom: var(--af-tab-mb, 10px);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
-  background: #fff;
+  background: var(--af-tab-bg, #fff);
+  border-radius: var(--af-tab-radius, 0);
   box-sizing: border-box;
+
+  /* 底部分割线：配了才画（默认无，与升级前一致） */
+  border-bottom: var(--af-tab-divider-size, 1px) solid var(--af-tab-divider, transparent);
 
   &::-webkit-scrollbar {
     display: none;
@@ -666,8 +815,8 @@ function onTabsWheel(event: WheelEvent) {
 
   /* 极简下划线：去掉底边线，改用文字下划线指示 */
   &--underline {
-    gap: 14px;
-    background: transparent;
+    gap: var(--af-tab-gap, 14px);
+    background: var(--af-tab-bg, transparent);
     border-bottom: 0;
 
     .feed-tab {
@@ -677,36 +826,55 @@ function onTabsWheel(event: WheelEvent) {
 
     .feed-tab.active {
       background: transparent;
-      box-shadow: inset 0 -2px 0 0 currentColor;
+      /* 指示线色可单独配；留空则继承选中文字色（原行为） */
+      box-shadow: inset 0 calc(-1 * var(--af-tab-indicator-size, 2px)) 0 0 var(--af-tab-indicator, currentColor);
     }
   }
 
   /* 分段选择器：整体灰底，选中项白底 */
   &--segmented {
-    padding: 4px;
-    background: #f1f5f9;
-    border-radius: 9px;
+    padding: var(--af-tab-py, 4px);
+    background: var(--af-tab-bg, #f1f5f9);
+    border-radius: var(--af-tab-radius, 9px);
+  }
+
+  /* 内容溢出时的右侧渐隐（克制提示） */
+  &__fade {
+    position: sticky;
+    right: 0;
+    flex: 0 0 24px;
+    align-self: stretch;
+    margin-right: calc(-1 * var(--af-tab-px, 12px));
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--af-tab-bg, #fff) 78%);
   }
 }
 
 .feed-tab {
   flex: 0 0 auto;
   flex-shrink: 0;
-  padding: 6px 14px;
+  padding: 6px var(--af-tab-item-px, 14px);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--af-tab-item-radius, 8px);
   background: transparent;
-  color: #94a3b8;
-  font-size: 14px;
+  color: var(--af-tab-text, #94a3b8);
+  font-size: var(--af-tab-size, 14px);
+  font-weight: var(--af-tab-weight, 400);
   line-height: 1.2;
+  /* 🔴 需求四.1：长分类名**不压缩**为省略号 ——
+     分类名被截断成「博物…」，用户根本认不出是哪个分类。
+     保留完整文字，靠导航整体横滑承载超长内容。 */
   white-space: nowrap;
   cursor: pointer;
 }
 
 .feed-tab.active {
-  color: var(--theme-primary, var(--color-primary));
-  font-weight: 700;
-  background: color-mix(in srgb, var(--theme-primary, var(--color-primary)) 14%, transparent);
+  /* 🔴 2026-10-07 接入可配选中态。
+     「跟随品牌主色」= 不输出 --af-tab-active* → 下面整条走原值（旧页面不变）；
+     关闭继承时面板才下发这两个变量 → 选中色与品牌色解耦。 */
+  color: var(--af-tab-active, var(--theme-primary, var(--color-primary)));
+  font-weight: var(--af-tab-active-weight, 700);
+  background: var(--af-tab-active-bg, color-mix(in srgb, var(--theme-primary, var(--color-primary)) 14%, transparent));
 }
 
 .feed-tabs--segmented .feed-tab {
@@ -830,9 +998,15 @@ function onTabsWheel(event: WheelEvent) {
 }
 
 .article-card {
-  background: #fff;
+  /* 🔴 2026-10-07 卡片背景/圆角接入可配（--af-card-*）。
+     ⚠️ 优先级顺序：面板 card_bg > 各版式原硬编码（下方 modifier 规则）> #fff。
+        卡片背景与导航背景是两个**独立变量**，改导航不会影响卡片。 */
+  background: var(--af-card-bg, #fff);
   border: 1px solid #edf1f7;
-  border-radius: var(--card-radius, 12px);
+  /* --af-card-radius = 文章流自己的「卡片圆角」字段；
+     --card-radius 是 BaseRenderer 从 style.border_radius 注入的（通用通道）。
+     两者并存：文章流面板配的优先，没配时通用通道仍能生效 → 旧行为不变。 */
+  border-radius: var(--af-card-radius, var(--card-radius, 12px));
   box-shadow: 0 4px 12px rgba(28, 43, 76, 0.06);
 
   &.is-clickable {

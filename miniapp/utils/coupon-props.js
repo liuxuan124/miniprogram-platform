@@ -153,11 +153,21 @@ function normalizeCouponProps(raw) {
     layout: normalizeLayout(p.layout, p.style_type),
     theme: pick(p.theme, ['tear', 'punch', 'rounded'], 'tear'),
 
-    // 沿用旧字段名（DSL 不变，只是面板搬家）
-    titleSize: clampNumber(p.title_font_size, TITLE_SIZE.min, TITLE_SIZE.max, 1, TITLE_SIZE.fallback),
-    amountSize: clampNumber(p.amount_font_size, AMOUNT_SIZE.min, AMOUNT_SIZE.max, 1, AMOUNT_SIZE.fallback),
+    // 🔴 字号双名兼容：面板写新名（title_size/amount_size/desc_size），
+    //    历史 DSL 存旧名（title_font_size/amount_font_size/desc_font_size）。
+    //    只读旧名会导致「面板改了真机不生效」（面板写 *_size、归一化读 *_font_size → 恒回落默认值）。
+    titleSize: clampNumber(
+      p.title_size !== undefined && p.title_size !== null ? p.title_size : p.title_font_size,
+      TITLE_SIZE.min, TITLE_SIZE.max, 1, TITLE_SIZE.fallback,
+    ),
+    amountSize: clampNumber(
+      p.amount_size !== undefined && p.amount_size !== null ? p.amount_size : p.amount_font_size,
+      AMOUNT_SIZE.min, AMOUNT_SIZE.max, 1, AMOUNT_SIZE.fallback,
+    ),
     descSize: clampNumber(
-      p.desc_font_size !== undefined && p.desc_font_size !== null ? p.desc_font_size : p.subtitle_font_size,
+      (p.desc_size !== undefined && p.desc_size !== null)
+        ? p.desc_size
+        : (p.desc_font_size !== undefined && p.desc_font_size !== null ? p.desc_font_size : p.subtitle_font_size),
       DESC_SIZE.min, DESC_SIZE.max, 1, DESC_SIZE.fallback,
     ),
 

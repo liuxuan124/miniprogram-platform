@@ -112,11 +112,30 @@ export type PlanetTabStyleConfig = {
   active_bg: string
   active_text: string
   text: string
+  /**
+   * 整条标签栏背景（2026-10-11 新增）。
+   *
+   * 三态语义，必须逐字对齐端侧 `normalizeTabStyle`：
+   *   ''             = 未设置 → 保持原外观（吸顶时用主题底色，非吸顶时透明）
+   *   'transparent'  = 显式透明 → 覆盖吸顶时的默认底色，让内容透上来
+   *   其它           = CSS 颜色（hex / rgba）
+   * ⚠️ 不能把「未设置」也写成 'transparent' —— 那样吸顶条会失去不透明底，
+   *    滚动时内容从标题栏后面透出来，且分不清是「运营要的透明」还是「没配」。
+   */
+  bar_bg: string
   sticky: boolean
   /** 吸顶时距离视口顶部的偏移（px），由 sticky_offset_mode 决定是自动还是手填 */
   sticky_offset: number
   /** auto=按页面上方组件自动累加；manual=用 sticky_offset 手填值 */
   sticky_offset_mode: 'auto' | 'manual'
+}
+
+/** 四向间距值（px 语义值，两端一致；端上渲染时 ×2 转 rpx） */
+export type PlanetSpacing = {
+  top: number
+  right: number
+  bottom: number
+  left: number
 }
 
 export type PlanetCardStyleConfig = {
@@ -126,6 +145,15 @@ export type PlanetCardStyleConfig = {
   shadow: PlanetShadowLevel
   /** square=固定 1:1 九宫格；auto=按原图比例自适应 */
   image_ratio: 'square' | 'auto'
+  /**
+   * 列表容器内边距（2026-10-11 新增）= 「卡片与组件外边缘之间的留白」。
+   *
+   * 🔴 之前这块留白是**写死**在卡片 margin 里的（后台 `0 16px X`、端上 `0 32rpx X`），
+   *    运营无法调、也看不到。做成字段后默认值取 16（= 32rpx），
+   *    **旧配置未设置时归一化到 16 → 外观与改动前逐像素一致**；
+   *    卡片 margin 的横向值随之归零，避免「容器 16 + 卡片 16 = 32」的双重留白。
+   */
+  container_pad: PlanetSpacing
 }
 
 /** 内容显隐（展示项控制） */
@@ -139,10 +167,48 @@ export type PlanetVisibilityConfig = {
 export const PLANET_CLAMP_MIN = 3
 export const PLANET_CLAMP_MAX = 8
 
+/** 标签栏背景的「显式透明」哨兵值；端侧 `normalizeTabStyle` 用同一个字面量 */
+export const PLANET_BAR_BG_TRANSPARENT = 'transparent'
+
+/** 列表容器内边距的取值上限（px 语义值）。与卡片内边距 28 同量级，够用且不会把卡片压没 */
+export const PLANET_CONTAINER_PAD_MAX = 40
+
+/**
+ * 列表容器内边距默认值 = 现状。
+ * 🔴 16 不是随手取的：它就是改动前写死在卡片 margin 里的横向留白
+ *    （后台 `margin: 0 16px X`、端上 `margin: 0 32rpx X`）。
+ *    做成字段后默认 16 → 旧配置归一化后外观逐像素不变。
+ */
+export const PLANET_CONTAINER_PAD_DEFAULT: PlanetSpacing = { top: 0, right: 16, bottom: 0, left: 16 }
+
 function num(value: unknown, fallback: number, min: number, max: number): number {
   const n = Number(value)
   if (!Number.isFinite(n)) return fallback
   return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+/**
+ * 四向间距归一：逐边独立回落，**不做「四向必须相同」的洗平** ——
+ * 运营显式配了「上 0 / 右 20」就必须原样保留，洗平等于静默改配置。
+ */
+export function normalizePlanetSpacing(raw: unknown, fallback: PlanetSpacing = PLANET_CONTAINER_PAD_DEFAULT): PlanetSpacing {
+  const o = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, any>
+  return {
+    top: num(o.top, fallback.top, 0, PLANET_CONTAINER_PAD_MAX),
+    right: num(o.right, fallback.right, 0, PLANET_CONTAINER_PAD_MAX),
+    bottom: num(o.bottom, fallback.bottom, 0, PLANET_CONTAINER_PAD_MAX),
+    left: num(o.left, fallback.left, 0, PLANET_CONTAINER_PAD_MAX),
+  }
+}
+
+/** 四向是否一致（面板折叠态摘要用：一致显示单值，不一致显示四向明细） */
+export function isPlanetSpacingUniform(pad: PlanetSpacing): boolean {
+  return pad.top === pad.right && pad.right === pad.bottom && pad.bottom === pad.left
+}
+
+/** 四向 → CSS padding 简写。两端共用同一拼法，避免「后台 4 值、端上另一套顺序」 */
+export function planetSpacingCss(pad: PlanetSpacing): string {
+  return `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`
 }
 
 export function normalizePlanetTabStyle(raw: unknown): PlanetTabStyleConfig {
@@ -153,6 +219,9 @@ export function normalizePlanetTabStyle(raw: unknown): PlanetTabStyleConfig {
     active_bg: String(o.active_bg || ''),
     active_text: String(o.active_text || ''),
     text: String(o.text || ''),
+    // 未设置 = ''（保持原外观），不能用 'transparent' 兜底：
+    // 那会让吸顶条失去不透明底，滚上来的卡片直接从标题栏后面透出来。
+    bar_bg: String(o.bar_bg == null ? '' : o.bar_bg).trim(),
     // 默认开吸顶：与线上现状一致（小程序 .pl-segs 就是 sticky），
     // 改成默认关会让老页面升级后标签栏突然跟着滚走。
     sticky: o.sticky !== false,
@@ -217,6 +286,8 @@ export function normalizePlanetCardStyle(raw: unknown): PlanetCardStyleConfig {
     radius,
     shadow: PLANET_SHADOWS.some((s) => s.value === o.shadow) ? o.shadow : 'light',
     image_ratio: o.image_ratio === 'auto' ? 'auto' : 'square',
+    // 未设置 → 16/16（= 改动前写死的横向留白），保旧配置外观不变
+    container_pad: normalizePlanetSpacing(o.container_pad, PLANET_CONTAINER_PAD_DEFAULT),
   }
 }
 

@@ -35,6 +35,7 @@ export const rendererMap: Record<string, any> = {
   [ComponentType.PromoBanner]: defineAsyncComponent(() => import('./PromoBannerRenderer.vue')),
   [ComponentType.Coupon]: defineAsyncComponent(() => import('./CouponRenderer.vue')),
   [ComponentType.Video]: defineAsyncComponent(() => import('./VideoRenderer.vue')),
+  [ComponentType.WeChatChannel]: defineAsyncComponent(() => import('./WeChatChannelRenderer.vue')),
   [ComponentType.BrandIntro]: defineAsyncComponent(() => import('./BrandIntroRenderer.vue')),
   [ComponentType.ImageText]: defineAsyncComponent(() => import('./ImageTextRenderer.vue')),
   [ComponentType.ContactInfo]: defineAsyncComponent(() => import('./ContactInfoRenderer.vue')),

@@ -94,11 +94,23 @@ export const useFeatureModulesStore = defineStore('featureModules', () => {
       if (target) target.enabled = row.enabled !== false
     })
     modules.value = next
+    // 拿到真实列表即视为「已就绪」——菜单可以按开关精确过滤了
+    loaded.value = true
   }
 
-  async function load() {
+  /** 正在飞行中的请求（并发调用共用同一个 Promise） */
+  let inflight: Promise<void> | null = null
+  /** 上次失败时间：冷却期内不再重复打接口，避免每个菜单项挂载都重试 */
+  let lastFailureAt = 0
+  /** 会话代号：reset() 后旧请求的响应不许再写回（防「登出瞬间回来一个旧结果」） */
+  let generation = 0
+  const RETRY_COOLDOWN_MS = 3000
+
+  async function fetchModules() {
+    const startedAt = generation
     try {
       const res = await getConfigsSilent()
+      if (startedAt !== generation) return
       const configs = extractConfigList(res.data)
       configs.forEach((item) => {
         const { key, value } = readConfigEntry(item)
@@ -109,11 +121,45 @@ export const useFeatureModulesStore = defineStore('featureModules', () => {
           // ignore
         }
       })
-    } catch (e) {
-      console.warn('[featureModules] load failed', e)
-    } finally {
+      // 🔴 只有**真的读到了配置**才置 loaded。
+      //    原来写在 finally 里 → 请求失败（401/超时/后端重启）也算「已就绪」，
+      //    modules 停在 DEFAULT_MODULES（product: false），
+      //    而 Sidebar / guards 都以 loaded 为准不再重试 → 本次会话菜单永久残缺，
+      //    只能 F5（新 store 实例）才恢复。实测线上 /admin/system/configs 确有 401。
       loaded.value = true
+      lastFailureAt = 0
+    } catch (e) {
+      lastFailureAt = Date.now()
+      console.warn('[featureModules] load failed，下次进入会重试', e)
     }
+  }
+
+  function load(): Promise<void> {
+    if (inflight) return inflight
+    inflight = fetchModules().finally(() => {
+      inflight = null
+    })
+    return inflight
+  }
+
+  /**
+   * 幂等加载：已就绪直接返回；失败后冷却期内不重复请求。
+   * 侧栏 / 路由守卫都应该用它，而不是 `if (!loaded) load()`。
+   */
+  function ensureLoaded(): Promise<void> {
+    if (loaded.value) return Promise.resolve()
+    if (inflight) return inflight
+    if (lastFailureAt && Date.now() - lastFailureAt < RETRY_COOLDOWN_MS) return Promise.resolve()
+    return load()
+  }
+
+  /** 换会话（退出登录 / 重新登录）时清空，避免沿用上一会话失败后的残缺快照 */
+  function reset() {
+    generation += 1
+    modules.value = DEFAULT_MODULES.map((m) => ({ ...m }))
+    loaded.value = false
+    inflight = null
+    lastFailureAt = 0
   }
 
   function setModules(list: FeatureModuleState[]) {
@@ -121,6 +167,7 @@ export const useFeatureModulesStore = defineStore('featureModules', () => {
       const hit = list.find((m) => m.key === base.key)
       return { key: base.key, enabled: hit ? hit.enabled !== false : base.enabled }
     })
+    loaded.value = true
   }
 
   async function setEnabled(key: FeatureModuleKey | string, enabled: boolean) {
@@ -348,6 +395,8 @@ export const useFeatureModulesStore = defineStore('featureModules', () => {
     isEnabled,
     applyPluginsList,
     load,
+    ensureLoaded,
+    reset,
     setModules,
     setEnabled,
     syncMinePageForMemberModule,

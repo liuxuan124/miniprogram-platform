@@ -38,11 +38,12 @@
       <div class="mine-form">
         <!-- ===== 模板库：默认收起，按需展开 ===== -->
         <div class="section-head">
-          <div class="section-label">我的页模板</div>
+          <div class="section-label">整页方案</div>
           <span class="section-badge">当前：{{ currentTemplateName }}</span>
         </div>
         <p class="section-hint">
-          6 套成套方案，每套自带文案 + 菜单组合 + 模块开关。展开看缩略图对比，选定后仍可继续微调。
+          {{ MINE_TEMPLATES.length }} 套成套方案，每套会<b>整块覆盖</b>文案 + 菜单组合 + 模块开关 + 卡片样式。
+          与上方的「页面样式」「视觉主题」是三个独立维度 —— 套用方案不会改动版式与主题。
         </p>
 
         <button type="button" class="tpl-toggle" @click="tplExpanded = !tplExpanded">
@@ -80,23 +81,45 @@
 
         <div class="section-divider"></div>
 
-        <div class="section-label">外观皮肤</div>
-        <p class="section-hint">同一套菜单组合下可换配色；这只改皮肤预设，是否启用「页面独立配色」在下方主题配色区。</p>
-        <div class="mine-template-picker">
-          <button
-            v-for="tpl in personalCenterTemplates"
-            :key="tpl.key"
-            type="button"
-            class="mine-tpl-card"
-            :class="{ selected: selectedMineTemplate === tpl.key }"
-            @click="selectMineTemplate(tpl.key)"
-          >
-            <div class="mine-tpl-preview" :style="{ background: tpl.gradient, border: tpl.border }">
-              <div class="mine-tpl-icon">{{ tpl.icon }}</div>
-            </div>
-            <div class="mine-tpl-name">{{ tpl.name }}</div>
-            <div class="mine-tpl-desc">{{ tpl.desc }}</div>
-          </button>
+        <!--
+          外观皮肤（2026-10-11 重构）：
+          原来是这里手写的一段裸 <button> 列表 —— `.mine-tpl-card` 那一套类名
+          **本文件里一个样式都没定义**，于是三张卡按 inline-block 挤在左侧、
+          用浏览器默认按钮外观、文字贴边。现改为独立组件（等宽网格 + 上下结构卡片），
+          并在此处显式交代配色来源与「使用中」的判定可信度。
+        -->
+        <MineSkinCards
+          :mine-config="form.mineConfig"
+          :palette="minePalette"
+          :theme-from-page="mineThemeFromPage"
+          @apply="selectMineTemplate"
+        />
+
+        <div class="section-divider"></div>
+
+        <!--
+          🔴 2026-10-07 补充需求：系统页配置层级 =
+             选系统页 → **选页面样式** → **筛选并选主题** → 调整模块和内容。
+          两块排在 `MinePageConfig`（模块 / 文案 / 菜单）之前，顺序即认知顺序。
+          ⚠️ 下方「整页方案」刻意分开 —— 它会整块覆盖菜单与文案，不是主题操作。
+        -->
+        <div class="config-sub">
+          <MineStyleCards
+            :mine-config="form.mineConfig"
+            :palette="{ primary: effectiveTheme.primary, secondary: effectiveTheme.secondary }"
+            @preview="onMineStylePreview"
+            @apply="onMineStyleApply"
+          />
+        </div>
+        <div class="config-sub">
+          <MineThemePicker
+            :mine-config="form.mineConfig"
+            :themes="mineThemes"
+            :style-key="mineEffectiveStyle"
+            :loading="mineThemesLoading"
+            @preview="onMineThemePreview"
+            @apply="onMineThemeApply"
+          />
         </div>
 
         <div class="section-divider"></div>
@@ -118,7 +141,7 @@
         </div>
         <div class="preview-phone">
           <MinePagePreview
-            :mine-config="form.mineConfig"
+            :mine-config="minePreviewConfig"
             :theme="form.theme"
             :identity="identity"
             :preview-stats="identity === 'guest' ? undefined : PREVIEW_STATS"
@@ -197,6 +220,18 @@ import PageHeader from '@/components/PageHeader.vue'
 import MinePageConfig from '@/components/miniapp-builder/MinePageConfig.vue'
 import MinePagePreview from '@/components/miniapp-builder/MinePagePreview.vue'
 import type { MineIdentity } from '@/components/miniapp-builder/MinePagePreview.vue'
+// 页面样式 + 视觉主题（2026-10-07 补充需求：不能只提供颜色编辑器）
+import MineSkinCards from '@/components/miniapp-builder/MineSkinCards.vue'
+import MineStyleCards from '@/components/miniapp-builder/MineStyleCards.vue'
+import MineThemePicker from '@/components/miniapp-builder/MineThemePicker.vue'
+import {
+  applyMinePageStyle,
+  describeMineStyleApply,
+  resolveMinePageStyleSelection,
+} from '@/components/miniapp-builder/minePageStyles'
+import type { MinePageStyleKey } from '@/components/miniapp-builder/minePageStyles'
+import { applyThemeToMine, fetchThemes } from '@/utils/themeCatalog'
+import type { ThemeRecord } from '@/utils/themeCatalog'
 import {
   MINE_TEMPLATES,
   TEMPLATE_OVERWRITE_FIELDS,
@@ -208,10 +243,10 @@ import {
 import type { MinePageConfig as MinePageConfigType } from '@/types/miniapp'
 import { useMiniappConfig } from '@/components/miniapp-builder/composables/useMiniappConfig'
 import {
-  MINE_STYLE_TEMPLATES,
   applyMineStylePreset,
-  resolveMineStyleKey,
+  normalizeMineThemeSource,
   resolveMineEffectiveTheme,
+  resolveMineStyleKey,
 } from '@/types/miniapp'
 import type { SaveState } from '@/components/SaveStateBar.vue'
 
@@ -221,7 +256,6 @@ const {
   isDirty, hasPendingSiteDraft, saveError,
   loadConfig, handleSave, publishToMiniapp,
 } = useMiniappConfig()
-const personalCenterTemplates = MINE_STYLE_TEMPLATES
 
 
 /**
@@ -272,7 +306,16 @@ const effectiveTheme = computed(() => resolveMineEffectiveTheme(
   form.theme,
 ))
 
-const selectedMineTemplate = computed(() => resolveMineStyleKey(form.mineConfig as Record<string, unknown>))
+/** 皮肤卡色板用的生效配色（与端上 `mine.js` 注入的 --brand* 同口径） */
+const minePalette = computed(() => ({
+  primary: effectiveTheme.value.primary,
+  secondary: effectiveTheme.value.secondary,
+}))
+
+/** 配色来源是否为「页面独立配色」—— 决定皮肤自带主色是否真生效（见 MineSkinCards 注释） */
+const mineThemeFromPage = computed(
+  () => normalizeMineThemeSource(form.mineConfig.themeSource) === 'page',
+)
 
 const currentTemplate = computed(() => resolveTemplateKey(form.mineConfig))
 const currentTemplateName = computed(() => {
@@ -318,6 +361,11 @@ function applyPreviewTemplate() {
     previewAvatar: form.mineConfig.previewAvatar,
     previewPhone: form.mineConfig.previewPhone,
     previewEmail: form.mineConfig.previewEmail,
+    // 🔴 2026-10-07：「整页方案」管的是菜单组合 + 文案 + 开关，
+    //    **不含**页面版式与视觉主题 —— 这两个是独立维度，必须原样带过去。
+    //    漏了它们会让用户选好的版式/主题在套用方案后静默消失（回落 classic）。
+    template: form.mineConfig.template,
+    themeCode: form.mineConfig.themeCode,
   }
   const next = buildTemplateConfig(key)
   // 沿用当前皮肤配色，避免套模板把用户选过的主色冲掉
@@ -333,8 +381,25 @@ function applyPreviewTemplate() {
   ElMessage.success(`已套用「${tpl.name}」模板（仅草稿，需保存并发布配置）`)
 }
 
+/**
+ * 选皮肤 → 写配置（即时应用，随既有「保存草稿」流程落库，不弹确认框）。
+ *
+ * 🔴 页面独立配色态下必须**保留用户自己配的主色**：
+ *    `applyMineStylePreset` 会无条件把 `themeColor / themeColorSecondary` 刷成皮肤预设色，
+ *    所以在「页面独立配色」下点皮肤 = 用户自定义的页面主色被静默冲掉。
+ *    套用「整页方案」的路径（applyPreviewTemplate）一直有还原逻辑，这条此前漏了 —— 补齐。
+ *    继承全局时无需还原：此时 themeColor 本就不参与生效计算（`resolveMineEffectiveTheme`）。
+ */
 function selectMineTemplate(key: string) {
-  applyMineStylePreset(form.mineConfig as Record<string, unknown>, key)
+  const mine = form.mineConfig as Record<string, unknown>
+  const isPageTheme = normalizeMineThemeSource(form.mineConfig.themeSource) === 'page'
+  const keepThemeColor = form.mineConfig.themeColor
+  const keepThemeColorSecondary = form.mineConfig.themeColorSecondary
+  applyMineStylePreset(mine, key)
+  if (isPageTheme) {
+    if (keepThemeColor) form.mineConfig.themeColor = keepThemeColor
+    if (keepThemeColorSecondary) form.mineConfig.themeColorSecondary = keepThemeColorSecondary
+  }
 }
 
 async function onSave() {
@@ -345,12 +410,86 @@ async function onPublish() {
   await publishToMiniapp()
 }
 
+/* ─────────────────────────────────────────────────────────────────────────
+ * 页面样式 + 视觉主题（2026-10-07 补充需求）
+ *
+ * 🔴 与工作台第③步**同一套逻辑、同一份配置**（都读写 `form.mineConfig`），
+ *    需求六要求「工作台与独立系统页编辑入口保持一致」。
+ *    pending 态只是本地预览，只有 apply 才写 `form.mineConfig`，保存仍走既有 `handleSave`。
+ * ───────────────────────────────────────────────────────────────────────── */
+
+/** 真实主题列表（`mp_global_theme`；接口为空就是空，不内置假主题） */
+const mineThemes = ref<ThemeRecord[]>([])
+const mineThemesLoading = ref(false)
+const pendingMineStyle = ref<MinePageStyleKey | null>(null)
+const pendingMineTheme = ref<ThemeRecord | null>(null)
+
+async function loadMineThemes() {
+  if (mineThemesLoading.value || mineThemes.value.length) return
+  mineThemesLoading.value = true
+  try {
+    mineThemes.value = await fetchThemes()
+  } finally {
+    mineThemesLoading.value = false
+  }
+}
+
+/** 主题缩略图基准版式：优先正在预览的版式，否则用已生效的 */
+const mineEffectiveStyle = computed<MinePageStyleKey>(() => {
+  const sel = resolveMinePageStyleSelection(form.mineConfig)
+  return pendingMineStyle.value || sel.effective
+})
+
+/**
+ * 预览用配置 = 已保存配置 + 本地 pending 覆盖，**不写回 form**。
+ * 需求「筛选和预览不会修改已保存配置」就是靠这条保证的。
+ */
+const minePreviewConfig = computed<MinePageConfigType>(() => {
+  let cfg = form.mineConfig
+  if (pendingMineStyle.value) cfg = applyMinePageStyle(cfg, pendingMineStyle.value).next
+  if (pendingMineTheme.value) cfg = applyThemeToMine(cfg, pendingMineTheme.value).next
+  return cfg
+})
+
+function onMineStylePreview(key: MinePageStyleKey | null) {
+  pendingMineStyle.value = key
+}
+
+function onMineStyleApply(key: MinePageStyleKey) {
+  const result = applyMinePageStyle(form.mineConfig, key)
+  form.mineConfig = result.next
+  pendingMineStyle.value = null
+  ElMessage.success(`${describeMineStyleApply(key, result)} · 记得保存`)
+}
+
+function onMineThemePreview(theme: ThemeRecord | null) {
+  pendingMineTheme.value = theme
+}
+
+function onMineThemeApply(theme: ThemeRecord) {
+  const result = applyThemeToMine(form.mineConfig, theme)
+  form.mineConfig = result.next
+  pendingMineTheme.value = null
+  ElMessage.success(
+    result.colorsSkipped
+      ? `已应用「${theme.name}」的装饰样式 · 颜色仍继承品牌色（在下方「配色来源」切换）· 记得保存`
+      : `已应用主题「${theme.name}」· 菜单、文案与模块均未改动 · 记得保存`,
+  )
+}
+
 onMounted(async () => {
   await loadConfig()
+  // 主题列表与配置无关，可以并行拉；拿不到也不阻断页面（组件会显示空态原因）
+  void loadMineThemes()
 })
 </script>
 
 <style scoped lang="scss">
+/* 页面样式 / 视觉主题两个子面板：与下方 MinePageConfig 之间留出呼吸 */
+.config-sub {
+  margin-bottom: 18px;
+}
+
 /* 折叠帮助区里的规则清单：正文可读性优先，行高放宽 */
 .rule-list {
   margin: 0;

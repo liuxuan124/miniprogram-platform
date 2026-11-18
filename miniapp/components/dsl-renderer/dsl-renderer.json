@@ -35,6 +35,7 @@
     "dsl-member-plans": "../dsl-member-plans/dsl-member-plans",
     "dsl-qa-list": "../dsl-qa-list/dsl-qa-list",
     "dsl-content-paywall": "../dsl-content-paywall/dsl-content-paywall",
-    "dsl-audio": "../dsl-audio/dsl-audio"
+    "dsl-audio": "../dsl-audio/dsl-audio",
+    "dsl-wechat-channel": "../dsl-wechat-channel/dsl-wechat-channel"
   }
 }

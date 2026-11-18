@@ -203,6 +203,14 @@ function normalizeProductListProps(raw) {
       layout === 'row' ? 10 : IMAGE_RADIUS.fallback,
     ),
 
+    /*
+     * 2026-10-29 新增（与 admin productListSchema 同口径）：
+     * 商品图宽高比 + 填充方式。旧 DSL 无这两个键 → 缺省 1:1 + contain，
+     * 修掉端上写死 16:9 + aspectFill 把 1:1 主图上下裁掉的问题。
+     */
+    imageAspectRatio: pick(p.image_aspect_ratio, ['1:1', '4:3', '3:4', '16:9', 'auto'], '1:1'),
+    imageFit: pick(p.image_fit, ['cover', 'contain'], 'contain'),
+
     titleFontSize: clampNumber(p.title_font_size, TITLE_SIZE.min, TITLE_SIZE.max, 1, TITLE_SIZE.fallback),
     priceFontSize: clampNumber(
       p.price_font_size !== undefined && p.price_font_size !== null ? p.price_font_size : p.subtitle_font_size,
@@ -265,6 +273,17 @@ function resolveOriginalPrice(item) {
   return isFinite(n) && n > 0 ? n : 0
 }
 
+/** CSS aspect-ratio 值（auto → 空串，表示不限制）；与 admin resolveImageAspectCss 同口径 */
+function resolveImageAspectCss(aspect) {
+  switch (aspect) {
+    case '1:1': return '1 / 1'
+    case '4:3': return '4 / 3'
+    case '3:4': return '3 / 4'
+    case '16:9': return '16 / 9'
+    default: return ''
+  }
+}
+
 module.exports = {
   LIMIT: LIMIT,
   PAGE_SIZE: PAGE_SIZE,
@@ -276,6 +295,7 @@ module.exports = {
   SALES_SIZE: SALES_SIZE,
   MANUAL_MAX: MANUAL_MAX,
   DEFAULT_PROPS: DEFAULT_PROPS,
+  resolveImageAspectCss: resolveImageAspectCss,
   DISPLAY_KEYS: DISPLAY_KEYS,
   normalizeLayout: normalizeLayout,
   layoutIgnoresColumns: layoutIgnoresColumns,

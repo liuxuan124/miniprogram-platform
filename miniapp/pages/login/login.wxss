@@ -946,3 +946,69 @@ page {
   border-radius: 40rpx 40rpx 0 0;
   margin: -50rpx 24rpx 0;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * 登录页模板样式（2026-10-07 需求六）
+ * -----------------------------------------------------------------------
+ * 🔴 目标：三套模板在真机上**结构可见不同**，不是同一布局换颜色。
+ * · .brand-identity--compact → 品牌标识压成一行小字（简洁表单型）
+ * · .content-hint             → 顶部内容卖点条（内容引导型独有）
+ * · 无修饰类                 → 原大品牌 hero，逐字未动（= 改造前线上结构）
+ *
+ * ⚠️ 登录/授权/协议勾选链路不随模板变化 —— 模板只改视觉结构，
+ *    需求六「模板切换不能破坏必需流程」。
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/* 简洁表单型：品牌标识一行排布，取消大标题的垂直占位 */
+.brand-identity--compact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 8rpx;
+}
+
+.brand-mark--sm {
+  width: 64rpx;
+  height: 64rpx;
+  font-size: 28rpx;
+}
+
+.brand-copy__name--sm {
+  font-size: 30rpx;
+  line-height: 1.3;
+}
+
+.brand-note {
+  display: block;
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* 内容引导型：登录后能立刻看到什么 —— 两条卖点 */
+.content-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  margin-top: 24rpx;
+  padding: 20rpx 24rpx;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1rpx solid rgba(255, 255, 255, 0.18);
+  border-radius: 16rpx;
+}
+
+.content-hint__item {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.content-hint__ic {
+  flex: none;
+  width: 36rpx;
+  text-align: center;
+}

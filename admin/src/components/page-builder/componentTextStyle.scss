@@ -1,7 +1,23 @@
 /* 组件级文字样式：由 BaseRenderer 注入 --component-text-color / --component-font-size */
 /* 带 split-text-typography 的组件自行控制标题/副文字号，不受统一字号覆盖 */
-.component-render-inner.has-text-color:not(:has(.split-text-typography)),
-.component-render-inner.has-text-color:not(:has(.split-text-typography)) :not(img):not(video):not(svg):not(canvas) {
+/*
+ * 🔴 2026-10-10 追加例外：暖阁原生区块 `.dsl-warm-block` 不吃「组件级统一文字色」。
+ *
+ * 原因（实测复现）：组件级「文字颜色」一旦被设成白色（`--component-text-color: #fff`），
+ * 下面这条 `color: ... !important` 会把**所有后代**刷白。暖阁区块的配色由
+ * `styles/warm-home-blocks.css` 定死（奶油底 #fdf6ec + 深墨字 + 棕色卡 + 卡内反白字），
+ * 被刷白后：
+ *   · 区块标题 `.wh-hd__t`（「我的星球」）与更多链接 `.wh-hd__a`（「进入 ›」）
+ *     变成白字见底 —— **DOM 里文字还在、高度也还在（55px）**，
+ *     于是运营看到的是"组件顶部一大片空白"（组件顶到棕卡 61px）；
+ *   · `.wh-hd__a` 自己的 `color:#c2410c` 也压不住 `!important`，同样变白。
+ * 注意 `.wh-hd` 是 warm_authors / warm_columns / warm_planet_rec **共用**的区块头，
+ * 所以这是"所有设过文字色的暖阁区块都会丢区块标题"的一类问题，不是单个组件的问题。
+ *
+ * ⚠️ 只豁免**颜色**，不动字号：本次要解的是"文字隐形"，顺带改字号会扩大行为变更面。
+ */
+.component-render-inner.has-text-color:not(:has(.split-text-typography)):not(:has(.dsl-warm-block)),
+.component-render-inner.has-text-color:not(:has(.split-text-typography)):not(:has(.dsl-warm-block)) :not(img):not(video):not(svg):not(canvas) {
   color: var(--component-text-color) !important;
 }
 

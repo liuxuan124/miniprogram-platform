@@ -165,6 +165,38 @@ function normalizeLoginCardStyle(raw) {
   return 'shadow'
 }
 
+/**
+ * 登录页模板键归一化（2026-10-07 需求六「登录页至少 3 套模板」）。
+ *
+ * ⚠️ **缺省 'brand'**：改造前线上就是「品牌展示型」（hero + tagline + 表单），
+ *    回落成别的会改变所有旧页外观。
+ *
+ * 三套的真实结构差异：
+ *   brand   → 大品牌 hero + 宣传语 + 居中表单（品牌展示型）
+ *   simple  → 无 hero、纯表单卡片、字段紧凑（简洁表单型）
+ *   content → hero 收缩 + 顶部内容卖点 + 表单前置（内容引导型）
+ *
+ * ⚠️ **必需流程不随模板变化**：授权、协议勾选、权限校验在 `mineModules`/
+ *    表单提交链路里，模板只改视觉结构 —— 需求六「模板切换不能破坏必需流程」。
+ */
+function normalizeLoginTemplate(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase()
+  if (s === 'simple' || s === 'content') return s
+  return 'brand'
+}
+
+/** 登录页模板下不可隐藏的模块（授权与协议属合规要求，任何模板都必须有） */
+function loginTemplateFixedModules(templateKey) {
+  const t = normalizeLoginTemplate(templateKey)
+  if (t === 'simple') {
+    return { form: '登录表单不可隐藏', agreement: '用户协议勾选为合规必需' }
+  }
+  if (t === 'content') {
+    return { form: '登录表单不可隐藏', agreement: '用户协议勾选为合规必需' }
+  }
+  return { form: '登录表单不可隐藏', agreement: '用户协议勾选为合规必需' }
+}
+
 /** 模块显隐归一化：缺字段 → true（保持线上表现） */
 function resolveLoginModules(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
@@ -207,11 +239,168 @@ function normalizeLoginPageConfig(raw) {
   merged.styleKey = resolveLoginPageStyleKey(merged)
   // 🔴 新字段必须逐个显式归一化。老数据没有这些字段 → 落到默认值 = 线上现状。
   merged.modules = resolveLoginModules(src.modules)
+  // 🔴 2026-10-07 需求六：系统页模板键。缺省 brand = 改造前线上结构
+  merged.template = normalizeLoginTemplate(src.template != null ? src.template : src.templateKey)
+  merged.fixedModules = loginTemplateFixedModules(merged.template)
   merged.themeSource = normalizeLoginThemeSource(src.themeSource != null ? src.themeSource : src.theme_source)
   merged.pageBackgroundColor = String(src.pageBackgroundColor || src.page_background_color || '')
   merged.headerStyle = normalizeLoginHeaderStyle(src.headerStyle != null ? src.headerStyle : src.header_style)
   merged.cardStyle = normalizeLoginCardStyle(src.cardStyle != null ? src.cardStyle : src.card_style)
   return merged
+}
+
+/* ══════════════════════════════════════════════════════════════════
+ * 搜索页模板（2026-10-07 需求六：内容列表/详情/搜索/空状态模板）
+ * ══════════════════════════════════════════════════════════════════
+ *
+ * 🔴 为什么搜索页要模板键，而 content-list 不要：
+ *   `content-list` 生产走 DSL（`dslMode` 分支渲染装修器内容），
+ *   布局本来就是配置出来的，再加一层模板键 = 两个真相源。
+ *   `search` 是**硬编码原生页**（热门词/历史/猜你想找/结果列表全写死在 wxml），
+ *   没有 DSL 可依 —— 只能靠模板键提供结构变化。
+ *
+ * 三套模板的**真实结构差异**（不是换颜色/换文案）：
+ *   simple  → 单搜索框 + 结果流；无热门词/历史/推荐三个区块
+ *   classic → 原有结构：热门词 + 历史 + 猜你想找 + 结果（线上现状）
+ *   rich    → 区块加标题栏与「清空」显式按钮，结果项左侧类型标 + 摘要两行
+ *
+ * ⚠️ 缺省值 = 改造前线上结构（classic），老页零变化。
+ */
+
+/** 搜索页模板键归一化。未知值一律回落 classic，不猜。 */
+function normalizeSearchTemplate(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase()
+  if (s === 'simple' || s === 'rich') return s
+  return 'classic'
+}
+
+/**
+ * 由模板键推导不可隐藏的模块 + 原因。
+ *
+ * 与 mine/login 同一套口径：面板把开关置灰并说明原因，
+ * 而不是让用户关掉导致搜索页失去入口。
+ */
+function searchTemplateFixedModules(templateKey) {
+  const t = normalizeSearchTemplate(templateKey)
+  if (t === 'simple') {
+    // 极简搜索：输入框是页面存在的唯一理由，没有它就不是搜索页了
+    return { searchBar: '搜索输入框是搜索页的核心，不可隐藏' }
+  }
+  return { searchBar: '搜索输入框不可隐藏' }
+}
+
+/**
+ * 搜索页配置归一化。
+ *
+ * 🔴 文案全部可配但**缺省即线上原文**：
+ * 存量小程序没配过这些字段，落到默认值 = 界面一个字都不变。
+ * 这样「加配置」不会变成「上线后所有人都看到新文案」。
+ */
+function normalizeSearchPageConfig(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const bool = (v1, v2, dflt) => {
+    if (v1 === false || v2 === false) return false
+    if (v1 === true || v2 === true) return true
+    return dflt
+  }
+  const merged = {
+    template: normalizeSearchTemplate(src.template != null ? src.template : src.templateKey),
+    showHot: bool(src.showHot, src.show_hot, true),
+    showHistory: bool(src.showHistory, src.show_history, true),
+    showSuggest: bool(src.showSuggest, src.show_suggest, true),
+    showClearHistory: bool(src.showClearHistory, src.show_clear_history, true),
+    placeholder: String(src.placeholder || '搜索内容、文创好物'),
+    // 空状态文案（需求六点名「空状态模板」）
+    emptyTitle: String(src.emptyTitle || src.empty_title || ''),
+    emptyHint: String(src.emptyHint || src.empty_hint || ''),
+    historyTitle: String(src.historyTitle || src.history_title || '搜索历史'),
+    hotTitle: String(src.hotTitle || src.hot_title || '热门搜索'),
+    suggestTitle: String(src.suggestTitle || src.suggest_title || '猜你想找'),
+  }
+  merged.fixedModules = searchTemplateFixedModules(merged.template)
+  return merged
+}
+
+function attachSearchConfig(config) {
+  if (!config || typeof config !== 'object') return config
+  config.searchPageConfig = normalizeSearchPageConfig(
+    parseConfigField(config.search_page_config || config.searchPageConfig, null),
+  )
+  return config
+}
+
+/* ══════════════════════════════════════════════════════════════════
+ * 内容详情页模板（2026-10-07 需求六：内容详情也要有模板）
+ * ══════════════════════════════════════════════════════════════════
+ *
+ * 详情页是**硬编码原生页**（1540 行 JS + 471 行 WXML，156 个类名），
+ * 没有 DSL 可依 —— 所以只能靠模板键提供结构变化。
+ *
+ * 🔴 **评论不在本页开关里**：`commentEnabled` 来自全局功能开关
+ *   （`getCommentEnabledSync()`，见 content-detail.js:471/551），
+ *   由「系统功能」控制。本页再加一个 `showComment` 就是**两个真相源** ——
+ *   关掉其中一个，另一个还开着，用户完全无法预测。
+ *   要关评论请去「系统功能」，本页 help 里会写明。
+ *
+ * 三套模板的**真实结构差异**：
+ *   simple   → 只有正文 + 底部操作栏（作者/标签/相关阅读/推荐全部不渲染）
+ *   classic  → 原有全部区块（线上现状，缺省值）
+ *   reading   → 专注阅读：保留作者与标签，去掉相关阅读与商品推荐，留阅读进度
+ */
+
+/** 内容详情页模板键归一化。未知值一律回落 classic。 */
+function normalizeContentDetailTemplate(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase()
+  if (s === 'simple' || s === 'reading') return s
+  return 'classic'
+}
+
+function contentDetailTemplateFixedModules(templateKey) {
+  const t = normalizeContentDetailTemplate(templateKey)
+  if (t === 'simple') {
+    // 极简详情：正文与底部操作栏是页面存在的理由
+    return { body: '正文不可隐藏', bottomBar: '底部操作栏（点赞/收藏/评论入口）不可隐藏' }
+  }
+  if (t === 'reading') {
+    return { body: '正文不可隐藏', bottomBar: '底部操作栏（点赞/收藏/评论入口）不可隐藏' }
+  }
+  return { body: '正文不可隐藏', bottomBar: '底部操作栏不可隐藏' }
+}
+
+/**
+ * 内容详情页配置归一化。
+ *
+ * ⚠️ 缺省全true = 改造前线上结构（区块全部渲染），
+ * 存量小程序加载后行为**一个字都不变**。
+ */
+function normalizeContentDetailConfig(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const bool = (v1, v2, dflt) => {
+    if (v1 === false || v2 === false) return false
+    if (v1 === true || v2 === true) return true
+    return dflt
+  }
+  const merged = {
+    template: normalizeContentDetailTemplate(
+      src.template != null ? src.template : src.templateKey,
+    ),
+    showAuthorCard: bool(src.showAuthorCard, src.show_author_card, true),
+    showTags: bool(src.showTags, src.show_tags, true),
+    showReadProgress: bool(src.showReadProgress, src.show_read_progress, true),
+    showRelatedReads: bool(src.showRelatedReads, src.show_related_reads, true),
+    showRelatedProducts: bool(src.showRelatedProducts, src.show_related_products, true),
+    showRecommend: bool(src.showRecommend, src.show_recommend, true),
+  }
+  merged.fixedModules = contentDetailTemplateFixedModules(merged.template)
+  return merged
+}
+
+function attachContentDetailConfig(config) {
+  if (!config || typeof config !== 'object') return config
+  config.contentDetailConfig = normalizeContentDetailConfig(
+    parseConfigField(config.content_detail_config || config.contentDetailConfig, null),
+  )
+  return config
 }
 
 const DEFAULT_CONTENT_LIST_CONFIG = {
@@ -376,6 +565,42 @@ function normalizeMineCardStyle(raw) {
 }
 
 /**
+ * 我的页模板键归一化（2026-10-07 需求六「我的页至少 3 套模板」）。
+ *
+ * ⚠️ **缺省必须是 'classic'**：那正是改造前的线上结构（渐变头图 + 阴影卡 + 统计条）。
+ *    回落成别的会让所有旧页视觉变化，违反需求十三「旧配置外观不变」。
+ *
+ * 三套模板的**真实结构差异**（不是换颜色）：
+ *   simple   → 无 hero 大头图、统计条内联、无会员卡（最简个人中心）
+ *   classic  → 渐变 hero + 独立统计条 + 会员卡（原有结构，线上现状）
+ *   creator  → hero 收缩为横条、统计 4 列、会员卡换权益网格（创作者中心）
+ */
+function normalizeMineTemplate(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase()
+  if (s === 'simple' || s === 'creator') return s
+  return 'classic'
+}
+
+/**
+ * 由模板键推导「强制模块」——即该模板下**不可隐藏**的模块。
+ *
+ * 需求六：「关键系统模块标明不可隐藏或不可移动的原因」。
+ * 面板据此把对应开关置灰并说明原因，而不是让用户关掉导致页面塌陷。
+ */
+function mineTemplateFixedModules(templateKey) {
+  const t = normalizeMineTemplate(templateKey)
+  if (t === 'simple') {
+    // 最简个人中心：账号信息是页面存在的理由，关掉就没有「我的页」了
+    return { userHeader: '个人中心的账号信息不可隐藏' }
+  }
+  if (t === 'creator') {
+    // 创作者中心：作者身份与数据是这一模板的核心
+    return { userHeader: '创作者中心的身份信息不可隐藏', stats: '创作者数据概览不可隐藏' }
+  }
+  return { userHeader: '个人中心的账号信息不可隐藏' }
+}
+
+/**
  * 生效主题色 —— 与管理端 `types/miniapp.ts` 的 resolveMineEffectiveTheme 同语义。
  *
  * 🔴 老数据里 themeColor 一定有值（历史模板写死的暖橘），
@@ -422,6 +647,11 @@ function normalizeMinePageConfig(raw) {
       : m
   ))
 
+  // 🔴 2026-10-07 需求六：模板键必须在 return 之前算出来，
+  //    fixedModules（该模板下不可隐藏的模块 + 原因）也跟着一起下发。
+  const template = normalizeMineTemplate(src.template != null ? src.template : src.templateKey)
+  const fixedModules = mineTemplateFixedModules(template)
+
   return {
     ...base,
     ...src,
@@ -433,6 +663,9 @@ function normalizeMinePageConfig(raw) {
     menuItems,
     // ↓ 1.30 新增字段
     modules: resolveMineModules(src.modules),
+    // 🔴 2026-10-07 需求六：系统页模板键。缺省 classic = 改造前线上结构
+    template,
+    fixedModules,
     themeSource: normalizeMineThemeSource(src.themeSource != null ? src.themeSource : src.theme_source),
     pageBackgroundColor: String(src.pageBackgroundColor || src.page_background_color || ''),
     headerStyle: normalizeMineHeaderStyle(src.headerStyle != null ? src.headerStyle : src.header_style),
@@ -488,6 +721,8 @@ async function fetchSystemConfig(forceRefresh) {
           )
         }
         attachListConfigs(cached)
+        attachSearchConfig(cached)
+        attachContentDetailConfig(cached)
         return cached
       }
     }
@@ -518,6 +753,8 @@ async function fetchSystemConfig(forceRefresh) {
       config.tabbarItems = normalizeTabbarItems(config.tabbarItems)
       config.tabbarItems = applyProductModuleGate(config.tabbarItems, config.plugins)
       attachListConfigs(config)
+    attachSearchConfig(config)
+    attachContentDetailConfig(config)
       const releaseNo = String(config.live_release_no != null ? config.live_release_no : '0')
       const prevRelease = StorageUtil.get(CONTENT_RELEASE_NO_KEY)
       if (prevRelease && prevRelease !== releaseNo) {
@@ -543,6 +780,8 @@ async function fetchSystemConfig(forceRefresh) {
         )
       }
       attachListConfigs(stale)
+      attachSearchConfig(stale)
+      attachContentDetailConfig(stale)
       return stale
     }
   }
@@ -772,6 +1011,19 @@ function clearPageDslStorageCaches() {
 }
 
 module.exports = {
+  // 🔴 2026-10-07 需求六：系统页模板键（面板与端侧共用同一套归一化）
+  normalizeMineTemplate: normalizeMineTemplate,
+  normalizeLoginTemplate: normalizeLoginTemplate,
+  mineTemplateFixedModules: mineTemplateFixedModules,
+  loginTemplateFixedModules: loginTemplateFixedModules,
+  // 🔴 2026-10-07 需求六：搜索页模板（硬编码原生页，只能靠模板键提供结构变化）
+  normalizeSearchTemplate: normalizeSearchTemplate,
+  searchTemplateFixedModules: searchTemplateFixedModules,
+  normalizeSearchPageConfig: normalizeSearchPageConfig,
+  // 🔴 2026-10-07 需求六：内容详情页模板（硬编码原生页）
+  normalizeContentDetailTemplate: normalizeContentDetailTemplate,
+  contentDetailTemplateFixedModules: contentDetailTemplateFixedModules,
+  normalizeContentDetailConfig: normalizeContentDetailConfig,
   DEFAULT_TABBAR_LIST,
   DEFAULT_MINE_PAGE_CONFIG,
   DEFAULT_LOGIN_PAGE_CONFIG,

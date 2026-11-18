@@ -132,6 +132,25 @@
   padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
 }
 
+/* ── 详情页模板变体（2026-10-07）─────────────────────────────────────
+   simple  → 正文与底栏之间不留推荐位，正文上下留白收紧（沉浸阅读）
+   reading → 保留较大行距与舒适行宽，去掉装饰性边框
+   ⚠️ 这里只做「结构之外的视觉收尾」。区块的有无由 wxml 的 wx:if 决定，
+      在 wxss 里写 display:none 隐藏区块是**错的做法**：
+      元素仍占位、仍可能被 setData 触发重排，且与开关状态两处维护。 */
+.content-detail-page.is-simple .a-wrap {
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+}
+
+.content-detail-page.is-reading .a-body {
+  line-height: 1.9;
+}
+
+.content-detail-page.is-reading .a-title {
+  letter-spacing: 0.5rpx;
+}
+
 .skeleton-wrap {
   padding: 32rpx;
 }

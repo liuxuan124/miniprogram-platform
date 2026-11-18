@@ -19,6 +19,7 @@ import com.miniprogram.service.RefundService;
 import com.miniprogram.service.WxPayConfigService;
 import com.miniprogram.service.SubscribeMessageService;
 import com.miniprogram.service.UserNoticeService;
+import com.miniprogram.service.ImEventBridgeService;
 import com.miniprogram.support.WxPayNotifyCrypto;
 import com.miniprogram.support.WxPayNotifyVerifier;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,7 @@ class PaymentServiceImplTest {
                 new ObjectMapper(),
                 mock(SubscribeMessageService.class),
                 mock(UserNoticeService.class),
+                mock(ImEventBridgeService.class),
                 mock(MembershipAccessService.class),
                 mock(PurchaseEntitlementService.class),
                 mock(FulfillmentOrchestratorService.class),

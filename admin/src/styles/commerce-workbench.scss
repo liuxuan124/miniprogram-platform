@@ -69,6 +69,12 @@
   background: var(--card); display: grid; place-items: center; color: var(--mute); cursor: pointer;
 }
 
+/* 危险操作图标按钮（删除）：默认低调，hover 显红，避免误点又有明确警示（2026-10-29） */
+.commerce-wb .iconbtn--danger { color: var(--mute); }
+.commerce-wb .iconbtn--danger:hover {
+  color: var(--r); border-color: var(--r); background: var(--rs);
+}
+
 .commerce-wb .card {
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
 }

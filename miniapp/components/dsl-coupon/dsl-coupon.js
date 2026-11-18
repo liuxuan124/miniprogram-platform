@@ -93,6 +93,8 @@ Component({
     runtimeData: { type: Array, value: [] },
     actions: { type: Array, value: [] },
     styleString: { type: String, value: '' },
+    /** 编辑器预览用：无券时兜底一张示例券（真机恒为 false，不显示假券） */
+    demoSample: { type: Boolean, value: false },
   },
 
   data: {
@@ -140,11 +142,21 @@ Component({
       let source = []
       if (cfg.dataMode === 'manual') {
         source = cfg.manualItems.map((pick, index) => normalizeManualPick(pick, index, cfg))
-        // 手动模式不发请求，但 runtimeData 若已有该券的实时领取态则合并
-        source = source.map((c) => {
-          const live = runtimeData.find((r) => String(r && r.id) === String(c.id))
-          return live ? normalizeCoupon(live, 0, cfg) : c
+        // 手动模式不发请求；runtimeData 若已取到券库快照，就按它校正两张纸片：
+        //   ① 实时领取态（库存/是否领完）
+        //   ② 🔴 券是否还存在：手选时存的是名称/面额的**冗余快照**，
+        //      券被改成草稿/停用/删除后，快照不会跟着变 —— 以前真机会继续展示这张
+        //      已下架的券，用户点了必定失败（后端「优惠券不可领取」）。
+        //      现在只要拿到了券库快照，就只保留仍然可领的那些券。
+        const liveMap = {}
+        runtimeData.forEach((r) => {
+          if (r && r.id != null) liveMap[String(r.id)] = r
         })
+        if (runtimeData.length) {
+          source = source
+            .filter((c) => !!liveMap[String(c.id)])
+            .map((c) => normalizeCoupon(liveMap[String(c.id)], 0, cfg))
+        }
       } else {
         const legacy = cfg.legacyItems
         if (runtimeData.length) {
@@ -154,8 +166,8 @@ Component({
           ).map((item, index) => normalizeCoupon(item, index, cfg))
         } else if (legacy.length) {
           source = legacy.slice(0, cfg.displayLimit).map((item, index) => normalizeCoupon(item, index, cfg))
-        } else {
-          // 兜底示例券：只在编辑预览/无数据源时用，保住组件不会塌成 0 高度
+        } else if (this.data.demoSample) {
+          // 示例券：只在显式开启 demo（编辑器预览）时用，保住组件不会塌成 0 高度
           source = [normalizeCoupon({
             id: 'fallback-new-user',
             name: '新人专享券',
@@ -163,6 +175,12 @@ Component({
             value: 10,
             minOrderAmount: 100,
           }, 0, cfg)]
+        } else {
+          // 🔴 真机无券就是无券。
+          //    原来这里无条件塞一张「新人专享券」，导致：
+          //      ① 商城没有可用券时，用户会看到一张**不存在的券**并弹出领取流程；
+          //      ② `auto_hide_when_empty` 永远算不出「空」→ 后台开的「无券自动隐藏」从未生效。
+          source = []
         }
       }
 
@@ -183,7 +201,8 @@ Component({
         rootStyle: `padding:${cfg.blockPadding * 2}rpx`,
         listStyle: `gap:${cfg.cardGap * 2}rpx`,
         cardStyle: `background:${cfg.bgColor}`,
-        amountSize: cfg.amountSize,
+        // 🔴 rpx 单位：px × 2 才对（标题/券名都 ×2，唯面额漏乘 → 面额被渲染成一半大小）
+        amountSize: cfg.amountSize * 2,
         nameStyle: `font-size:${(cfg.descSize + 1) * 2}rpx`,
         condStyle: `font-size:${cfg.descSize * 2}rpx`,
         btnStyle: `background:${cfg.btnColor};color:#fff`,
@@ -198,7 +217,21 @@ Component({
       const index = e.currentTarget.dataset.index
       const coupons = this.data.displayCoupons || []
       const coupon = coupons[index] || coupons.find((c) => String(c.id) === String(id))
-      if (!coupon || coupon.claimed) return
+      if (!coupon) return
+
+      // 🔴 状态优先于动作：按钮上的字已经写着「去使用」「已抢光」，
+      //    点下去就必须有对应结果，否则就是「按钮点了没反应」。
+      if (coupon.state === 'used') {
+        // 已领取 → 直接进「我的优惠券」，这才是「去使用」该去的地方
+        navigatePage('/pkg-user/coupon-list/coupon-list?tab=my')
+        return
+      }
+      if (coupon.state === 'soldout') {
+        // 已抢光 → 明确告知，不再发一次注定失败的请求
+        wx.showToast({ title: '该券已抢光', icon: 'none' })
+        return
+      }
+      if (coupon.claimed) return
 
       if (coupon.action) {
         executeAction(coupon.action)
@@ -240,8 +273,27 @@ Component({
           })
         })
         .catch((err) => {
+          const msg = (err && err.message) || '领取失败'
+          // 兜底：后端已在可领列表里返回 claimed（达每人限领即 true），正常情况下走不到这里。
+          // 只有老后端 / 缓存里的旧数据没有该字段时才会「显示可领但一领就报上限」，
+          // 这时按错误文案切到「已领取 / 去使用」，避免用户反复点同一张注定失败的券。
+          if (/上限|已领/.test(String(msg))) {
+            const cfg = normalizeCouponProps(this.data.config || {})
+            const patch = {
+              claimingId: '',
+              [`displayCoupons[${index}].state`]: 'used',
+              [`displayCoupons[${index}].button_text`]: resolveButtonText('used', cfg),
+              [`displayCoupons[${index}].claimed`]: true,
+              [`displayCoupons[${index}].isDim`]: true,
+              [`displayCoupons[${index}].amount_color`]: toGray(cfg.amountColor),
+              [`displayCoupons[${index}].btn_color`]: toGray(cfg.btnColor),
+            }
+            this.setData(patch)
+            wx.showToast({ title: '你已领过这张券，去「我的优惠券」查看', icon: 'none' })
+            return
+          }
           this.setData({ claimingId: '' })
-          wx.showToast({ title: (err && err.message) || '领取失败', icon: 'none' })
+          wx.showToast({ title: msg, icon: 'none' })
         })
     },
 

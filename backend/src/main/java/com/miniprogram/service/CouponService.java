@@ -44,9 +44,12 @@ public interface CouponService {
     void disableCoupon(Long id);
 
     /**
-     * 可领取优惠券列表（小程序端）
+     * 可领取优惠券列表（小程序端，真分页）
+     *
+     * @param page     页码，从 1 开始
+     * @param pageSize 每页数量，默认 20，上限 50
      */
-    PageResult<CouponVO> listAvailableCoupons(Long userId);
+    PageResult<CouponVO> listAvailableCoupons(Long userId, Integer page, Integer pageSize);
 
     /**
      * 领取优惠券

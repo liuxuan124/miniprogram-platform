@@ -29,6 +29,7 @@
 import { computed } from 'vue'
 import type { ComponentInstance, ComponentStyle } from '@/types/page'
 import { resolveRenderer } from './renderers/registry'
+import { supportsShadow } from './styleCapability'
 import BlockNodeList from './BlockNodeList.vue'
 
 const props = withDefaults(
@@ -75,13 +76,16 @@ const innerStyle = computed(() => {
   if (s.font_size !== undefined && s.font_size !== null && Number(s.font_size) > 0) {
     style['--component-font-size'] = `${Number(s.font_size)}px`
   }
-  const sx = Number(s.shadow_x || 0)
-  const sy = Number(s.shadow_y || 0)
-  const sb = Number(s.shadow_blur || 0)
-  const ss = Number(s.shadow_spread || 0)
-  const sc = typeof s.shadow_color === 'string' && s.shadow_color ? s.shadow_color : 'rgba(0, 0, 0, 0)'
-  if (sx !== 0 || sy !== 0 || sb !== 0 || ss !== 0) {
-    style['--component-shadow'] = `${sx}px ${sy}px ${sb}px ${ss}px ${sc}`
+  // 🔴 同 BaseRenderer：阴影加能力门禁（shadow_* 只对 SHADOW_TYPES 生效）
+  if (supportsShadow(String(props.node.type))) {
+    const sx = Number(s.shadow_x || 0)
+    const sy = Number(s.shadow_y || 0)
+    const sb = Number(s.shadow_blur || 0)
+    const ss = Number(s.shadow_spread || 0)
+    const sc = typeof s.shadow_color === 'string' && s.shadow_color ? s.shadow_color : 'rgba(0, 0, 0, 0)'
+    if (sx !== 0 || sy !== 0 || sb !== 0 || ss !== 0) {
+      style['--component-shadow'] = `${sx}px ${sy}px ${sb}px ${ss}px ${sc}`
+    }
   }
   return style
 })

@@ -117,4 +117,6 @@ export interface UploadResult {
   originalName: string
   size: number
   mimeType: string
+  /** 图片类文件后端生成的缩略图 URL（2026-10-28，旧后端无此字段） */
+  thumbUrl?: string
 }

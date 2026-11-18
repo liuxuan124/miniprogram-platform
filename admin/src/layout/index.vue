@@ -145,8 +145,28 @@ const isMiniRoute = isWarmShell
   min-height: calc(100vh - 56px - 34px);
   box-sizing: border-box;
   position: relative;
+  /*
+   * 🔴 2026-10-06 修「正文紧贴左侧菜单」。
+   *
+   * 原来 `is-mini` 把 padding 清零了，而 `isWarmShell` 覆盖了
+   * 「/mini 全部路由」+ 内容运营 + 会员 + 商业变现，共 4 个模块
+   * （实测这 5 个区域的 .app-main padding-left 全是 0px，
+   *   而总览/社区/商业变现等走默认的 20px —— 同一个后台两种留白）。
+   *
+   * 为什么当年会清零：紧凑壳（60px 头、无TagsView）最初是为了
+   * 让小程序预览尽量"满屏"，但代价是**所有表单页都贴边**，
+   * 标题/卡片/表格全没有呼吸感。
+   *
+   * 现在给回24px：与 .app-main 默认的 20px 略有不同是刻意的 ——
+   * 紧凑壳的头部更窄，正文需要更多留白才显得透气；
+   * 卡片内边距统一 24px（在页面层由 saas-panel 保证）。
+   *
+   * ⚠️ 不要在各个页面里补 margin-left 掩盖 —— 那是把一个共用问题
+   *    复制成 N 个页面问题，下次改壳还要再改一遍。
+   */
   &.is-mini {
-    padding: 0;
+    /* 上/右/下 16px，左侧给足 24px */
+    padding: 16px 20px 20px 24px;
     background: var(--wb-bg);
     min-height: 0;
     flex: 1 0 auto;

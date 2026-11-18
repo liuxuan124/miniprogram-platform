@@ -298,7 +298,12 @@
                         @drop="handleGalleryDrop(idx)"
                         @dragend="handleGalleryDragEnd"
                       >
-                        <el-image :src="img" fit="cover" />
+                        <el-image
+                          :src="galleryDisplaySrc(img)"
+                          fit="cover"
+                          loading="lazy"
+                          @error="onGalleryThumbError(img)"
+                        />
                         <span v-if="idx === 0" class="media-cell__badge">主图 / 封面</span>
                         <span v-else class="media-cell__index">{{ idx + 1 }}</span>
 
@@ -325,10 +330,17 @@
                         <span v-if="draggingImageIndex === idx" class="media-cell__dragging">移动中</span>
                       </div>
 
-                      <button type="button" class="media-add-tile" @click="openAssetPicker('gallery')">
-                        <el-icon><Plus /></el-icon>
-                        <span>添加图片</span>
-                        <small>{{ formData.images.length }}/9</small>
+                      <button
+                        type="button"
+                        class="media-add-tile"
+                        :class="{ 'is-full': galleryFull }"
+                        :disabled="galleryFull"
+                        :title="galleryFull ? `图片池最多 ${MEDIA_POOL_MAX} 张，先删除才能继续添加` : ''"
+                        @click="openAssetPicker('gallery')"
+                      >
+                        <el-icon><Plus v-if="!galleryFull" /></el-icon>
+                        <span>{{ galleryFull ? '图片池已满' : '添加图片' }}</span>
+                        <small>{{ formData.images.length }}/{{ MEDIA_POOL_MAX }}</small>
                       </button>
                     </div>
 
@@ -344,13 +356,18 @@
                     </div>
 
                     <div class="image-action-row">
-                      <el-button class="ghost-btn" :icon="Picture" @click="openAssetPicker('gallery')">从素材库批量选</el-button>
+                      <el-button class="ghost-btn" :icon="Picture" :disabled="galleryFull" @click="openAssetPicker('gallery')">从素材库批量选</el-button>
                       <el-button class="ghost-btn" :icon="Scissor" @click="reorderByMainImage">
                         裁切首图
                       </el-button>
                     </div>
 
-                    <button type="button" class="fold-link" @click="showGalleryUrlInput = !showGalleryUrlInput">
+                    <button
+                      v-if="!galleryFull"
+                      type="button"
+                      class="fold-link"
+                      @click="showGalleryUrlInput = !showGalleryUrlInput"
+                    >
                       {{ showGalleryUrlInput ? '收起 URL 输入' : '通过 URL 添加（服务端转存）' }}
                     </button>
                     <el-input
@@ -502,14 +519,51 @@
 
               <div class="content-form-grid">
                 <el-form-item label="商品简介">
+                  <!--
+                    autosize：随内容撑高（上限 8 行），避免 4 行固定高 + 内部滚动条
+                    与页面主滚动叠加（2026-10-28 lx：滑动时出现多个滚动条）。
+                  -->
                   <el-input
                     v-model="formData.description"
                     type="textarea"
-                    :rows="4"
+                    :autosize="{ minRows: 3, maxRows: 8 }"
                     placeholder="用一两句话写清楚核心卖点，方便用户快速判断。"
                     maxlength="500"
                     show-word-limit
                   />
+                </el-form-item>
+
+                <!--
+                  「你将获得」卖点（2026-10-28 全链路补齐）：
+                  端上 product-detail.js 早已渲染 product.gains，此前后端无字段、表单无输入 → 恒空。
+                  动态行编辑，最多 6 条；空列表保存后端上不渲染该区块（与端上同口径）。
+                -->
+                <el-form-item label="你将获得">
+                  <div class="gains-editor">
+                    <div v-for="(g, idx) in formData.gains" :key="idx" class="gains-editor__row">
+                      <el-input
+                        v-model="formData.gains[idx]"
+                        maxlength="40"
+                        :placeholder="`卖点 ${idx + 1}，如「8 大章节 36 专题永久回看」`"
+                      />
+                      <el-button
+                        class="ghost-btn"
+                        :icon="Delete"
+                        circle
+                        size="small"
+                        @click="formData.gains.splice(idx, 1)"
+                      />
+                    </div>
+                    <el-button
+                      v-if="formData.gains.length < 6"
+                      class="ghost-btn"
+                      :icon="Plus"
+                      @click="formData.gains.push('')"
+                    >
+                      添加卖点（{{ formData.gains.length }}/6）
+                    </el-button>
+                    <div v-else class="gains-editor__max">最多 6 条</div>
+                  </div>
                 </el-form-item>
 
                 <el-form-item label="商品详情">
@@ -526,7 +580,8 @@
                     </el-button>
                     <span class="detail-template-toolbar__hint">点击插入到详情末尾</span>
                   </div>
-                  <PageRichTextEditor v-model="formData.content" seamless-images class="product-rich-editor" />
+                  <!-- auto-height：编辑区随内容撑高、不内滚，避免与页面主滚动叠加成多条滚动条 -->
+                  <PageRichTextEditor v-model="formData.content" seamless-images auto-height class="product-rich-editor" />
                   <div class="form-tip">支持图片、文字混排；连续插图会无缝拼接，适合淘宝式详情长图。</div>
                 </el-form-item>
               </div>
@@ -606,14 +661,14 @@
                   <template #label>
                     <span class="field-label">
                       {{ simpleQuotaLabel }}
-                      <FieldHint :text="isDigitalOnly ? '数字商品不限量时填 0 或留空；填大于 0 则作为总名额限制，超出后端会拒绝继续下单。' : '可售库存，填 0 表示暂不可售。'" />
+                      <FieldHint :text="isDigitalOnly ? '数字商品可售库存：填 0 或留空表示不限量（线上交付、无需盘库存）；填大于 0 则作为总名额限制，售完即止。' : '可售库存，填 0 表示暂不可售。'" />
                     </span>
                   </template>
                   <el-input-number
                     v-model="simpleStockModel"
                     :min="0"
                     :max="999999"
-                    placeholder="留空或填 0 表示不限量"
+                    :placeholder="isDigitalOnly ? '填 0 或留空 = 不限量' : '填 0 = 暂不可售'"
                     controls-position="right"
                   />
                 </el-form-item>
@@ -935,7 +990,9 @@
             <!-- 100% 后收缩为一条微型标签，把纵向空间还给其它卡片 -->
             <div v-else class="side-card side-card--done">
               <el-icon><CircleCheckFilled /></el-icon>
-              <span>全部检查项通过，可直接上架</span>
+              <!-- 已上架商品说「可直接上架」会让人疑惑要不要再点一次（2026-10-28 lx） -->
+              <span v-if="formStatus === 'on_sale'">全部检查项通过 · 商品已上架</span>
+              <span v-else>全部检查项通过，可直接上架</span>
             </div>
 
             <section class="side-card">
@@ -960,30 +1017,30 @@
               </div>
             </section>
 
-            <section class="side-card">
+            <section class="side-card side-card--preview">
               <div class="side-card-head">
                 <div class="side-card-title">详情预览</div>
                 <span class="side-card-head__meta">{{ resolvedDetailTemplateLabel }}</span>
               </div>
               <!--
-                骨架缩略卡：不再内嵌微型手机壳。
-                ⚠️ 原来塞了一个 280px 宽的手机外壳进 ~300px 的右栏，内部文字只有 6-7px，
-                看得见形状看不清内容，既没有校验价值、又要占掉半屏高度（已实测缩到 225px 仍偏矮）。
-                现在只放 140px 的图文骨架示意，校验靠下方按钮打开的 1:1 真机抽屉。
+                2026-10-28：迷你预览即完整 1:1 真实数据渲染，下方「查看真机全屏预览」按钮
+                按 lx 要求移除——两处预览内容一致，按钮冗余。
               -->
-              <div class="detail-skeleton" aria-hidden="true">
-                <div class="detail-skeleton__cover" />
-                <div class="detail-skeleton__lines">
-                  <span class="detail-skeleton__line w70" />
-                  <span class="detail-skeleton__line w45" />
-                  <span class="detail-skeleton__line w90" />
-                  <span class="detail-skeleton__line w60" />
+              <div ref="miniPreviewBox" class="detail-mini-preview">
+                <div class="detail-mini-scale" :style="miniScaleStyle">
+                  <ProductDetailPreview
+                    :template-id="resolvedDetailTemplate"
+                    :name="formData.name"
+                    :price="previewPrice"
+                    :original-price="previewOriginalPrice"
+                    :description="formData.description"
+                    :detail-html="formData.content"
+                    :gains="previewGains"
+                    :images="previewImages"
+                    :type-label="detailTypeLabel"
+                  />
                 </div>
               </div>
-              <button type="button" class="detail-preview-btn" @click="devicePreviewVisible = true">
-                <el-icon><View /></el-icon>
-                查看真机全屏预览
-              </button>
             </section>
 
             <section class="side-card">
@@ -1083,7 +1140,8 @@
             :loading="submitting"
             @click="handlePublishClick"
           >
-            保存并上架
+            <!-- 已上架商品的修改走「保存」（状态不变），避免让运营误以为要重复上架（2026-10-28） -->
+            {{ formStatus === 'on_sale' && sellMode !== 'off' ? '保存修改' : '保存并上架' }}
           </el-button>
         </div>
       </div>
@@ -1118,6 +1176,7 @@
       v-model="assetPickerVisible"
       :multiple="assetPickerTarget === 'gallery'"
       :media-type="assetPickerTarget === 'video' ? 'video' : 'image'"
+      :max-select="assetPickerTarget === 'gallery' ? MEDIA_POOL_MAX - formData.images.length : 0"
       @select="handleAssetSelected"
       @select-many="handleAssetSelectedMany"
     />
@@ -1147,121 +1206,16 @@
           :template-id="resolvedDetailTemplate"
           :name="formData.name"
           :price="previewPrice"
+          :original-price="previewOriginalPrice"
+          :description="formData.description"
+          :detail-html="formData.content"
+          :gains="previewGains"
+          :images="previewImages"
+          :type-label="detailTypeLabel"
         />
       </div>
     </el-drawer>
 
-    <el-dialog
-      v-model="previewVisible"
-      title="商品预览"
-      width="400px"
-      append-to-body
-      destroy-on-close
-      class="product-preview-dialog"
-      align-center
-    >
-      <div class="preview-phone">
-        <div class="preview-notch" />
-        <div class="preview-scroll">
-          <!-- 轮播：宣传视频（第 0 项）+ 图片 -->
-          <div class="pv-gallery">
-            <el-carousel
-              v-if="previewImages.length"
-              height="280px"
-              :interval="3500"
-              indicator-position="inside"
-              arrow="hover"
-            >
-              <el-carousel-item v-if="formData.video_url">
-                <div class="pv-gallery__video">
-                  <video
-                    class="pv-gallery__video-el"
-                    :src="formData.video_url"
-                    :poster="formData.main_image"
-                    controls
-                    preload="metadata"
-                    playsinline
-                  />
-                  <span class="pv-gallery__video-tag">宣传视频</span>
-                </div>
-              </el-carousel-item>
-              <el-carousel-item v-for="(img, idx) in previewImages" :key="`${img}-${idx}`">
-                <img :src="img" alt="" />
-              </el-carousel-item>
-            </el-carousel>
-            <div v-else-if="!formData.video_url" class="pv-gallery-empty">暂无主图 / 轮播图</div>
-            <div v-if="previewImages.length" class="pv-gallery-count">
-              {{ (formData.video_url ? 1 : 0) + previewImages.length }} 张
-            </div>
-          </div>
-
-          <!-- 价格标题区 -->
-          <div class="pv-header">
-            <div class="pv-price-row">
-              <span class="pv-yen">¥</span>
-              <span class="pv-price">{{ previewPrice }}</span>
-              <span v-if="previewOriginalPrice" class="pv-origin">¥{{ previewOriginalPrice }}</span>
-            </div>
-            <div class="pv-name">{{ formData.name || '商品名称' }}</div>
-            <div class="pv-meta-row">
-              <span>已售 —</span>
-              <span>库存 {{ previewStockLabel }}</span>
-              <span v-for="t in formData.productTypes" :key="t">{{ typeLabel(t) }}</span>
-            </div>
-            <div v-if="formData.description" class="pv-desc">{{ formData.description }}</div>
-          </div>
-
-          <!-- 规格 / 优惠 / 服务（淘宝式入口行） -->
-          <div class="pv-picks">
-            <div class="pv-pick">
-              <span class="k">规格</span>
-              <span class="v">{{ previewSkuLabel }}</span>
-              <span class="ar">›</span>
-            </div>
-            <div class="pv-pick">
-              <span class="k">优惠券</span>
-              <span class="v">满减可用</span>
-              <span class="ar">›</span>
-            </div>
-            <div class="pv-pick">
-              <span class="k">服务</span>
-              <span class="v">{{ previewServiceLabel }}</span>
-              <span class="ar">›</span>
-            </div>
-          </div>
-
-          <!-- 评价入口 -->
-          <div class="pv-review">
-            <div>
-              <div class="pv-review-t">用户评价</div>
-              <div class="pv-review-s">暂无评价 · 上架后展示</div>
-            </div>
-            <span class="ar">全部 ›</span>
-          </div>
-
-          <!-- 图文详情 -->
-          <div class="pv-detail-card">
-            <div class="pv-section-title">{{ previewDetailTitle }}</div>
-            <div class="pv-rich" v-html="formData.content || '<p style=&quot;color:#999&quot;>暂无详情，可在上方编辑器插入图文</p>'" />
-          </div>
-        </div>
-
-        <!-- 底部栏：对齐淘宝详情（预览固定展示完整操作，不按类型隐藏） -->
-        <div class="pv-bottom">
-          <div class="pv-icon-btn">
-            <span class="emoji">💬</span>
-            <span>客服</span>
-          </div>
-          <div class="pv-icon-btn">
-            <span class="emoji">🛒</span>
-            <span>购物车</span>
-          </div>
-          <button type="button" class="pv-btn pv-btn-cart">加入购物车</button>
-          <button type="button" class="pv-btn pv-btn-buy">立即购买</button>
-        </div>
-      </div>
-      <p class="preview-hint">模拟淘宝/小程序商品详情（含底部购买栏），样式供参考，实际以端上为准。</p>
-    </el-dialog>
   </div>
 </template>
 
@@ -1277,6 +1231,7 @@ import { getMemberLevelList } from '@/api/member'
 import { getMembershipPlanList, type MembershipPlan } from '@/api/membershipPlan'
 import { fetchWarmHomeAggregate } from '@/api/warmHome'
 import { uploadFile } from '@/api/system'
+import { compressImage } from '@/utils/compress-image'
 import { post } from '@/api/request'
 import AssetPickerDialog from '@/components/AssetPickerDialog.vue'
 import ImageCropperDialog from '@/components/ImageCropperDialog.vue'
@@ -1391,8 +1346,15 @@ const cropSourceUrl = computed(() => {
 const isEdit = computed(() => !!route.params.id)
 const productId = computed(() => Number(route.params.id) || 0)
 
-const previewVisible = ref(false)
-/** 详情骨架大图预览（侧栏只放缩略图，点开在这里看） */
+/**
+ * 是否为「新建商品」模式。
+ * 🔴 2026-10-29（lx：新建商品会默认出现这些图片）：
+ * 新建模式 productId 恒为 0，草稿只按 productId 匹配 → **所有新建共用同一份草稿**，
+ * 上次新建残留的图片/文案会被恢复到下一次新建。修法：新建模式不恢复草稿。
+ */
+const isCreateMode = computed(() => productId.value <= 0)
+
+/** 详情骨架大图预览（侧栏只放缩略图，点开在这里看）；「预览」按钮也复用此抽屉（2026-10-29 统一预览口径） */
 const devicePreviewVisible = ref(false)
 const categoryNodeMap = ref<Map<number, any>>(new Map())
 /** 视频实际尺寸文案（如 `1080×1440 · 0.75:1`），由 <video> 的 loadedmetadata 回填 */
@@ -1421,6 +1383,8 @@ const formData = reactive({
   video_poster_url: '',
   images: [] as string[],
   description: '',
+  /** 「你将获得」卖点列表（详情页/预览渲染；空 = 不显示该区块，与端上同口径） */
+  gains: [] as string[],
   content: '',
   sort: 0,
   skus: [] as SkuItem[],
@@ -1552,6 +1516,16 @@ function toggleCarrier(value: string) {
 
 const isDigitalOnly = computed(() => formData.productShape === 'digital')
 
+/**
+ * 预览真实数据通道（2026-10-28）：gains 表单已有输入项，预览随表单实时变；
+ * 空列表时预览组件按端上同口径隐藏「你将获得」区块。
+ */
+const previewGains = computed(() => formData.gains.filter((g) => g.trim()))
+const detailTypeLabel = computed(() => {
+  const shape = SHAPE_OPTIONS.find((s) => s.value === formData.productShape)
+  return shape?.label || ''
+})
+
 const isMembershipProduct = computed(() => formData.productShape === 'membership')
 
 /** 详情模板：显式配置优先，否则按当前形态自动选 *_classic */
@@ -1563,6 +1537,29 @@ const resolvedDetailTemplateLabel = computed(() => {
   const t = findTemplate(resolvedDetailTemplate.value)
   return t ? `${t.groupLabel} · ${t.label}` : '自动判断'
 })
+
+/*
+ * 右栏迷你预览宽度自适应（2026-10-29 v9）。
+ * 🔴 不再用 zoom / transform:scale —— zoom 会等比缩放**高度**，把详情长图压扁
+ *   （lx：图片内容没展示完整）；transform:scale 不改布局占位，还得手写 height 补位。
+ * 正解：手机壳 width:100% 自适应容器宽，高度自然撑开 —— 图片不变形、不裁切、不缩放。
+ */
+const miniPreviewBox = ref<HTMLElement | null>(null)
+const miniScaleStyle = computed(() => ({}))
+
+/* 内容变化只需触发重渲染，无需再量宽（v9 已去 zoom，width:100% 自适应） */
+watch(
+  () => [
+    resolvedDetailTemplate.value,
+    formData.name,
+    formData.description,
+    formData.content,
+    formData.productShape,
+    previewGains.value.length,
+    previewImages.value.length,
+  ],
+  () => nextTick(() => {}),
+)
 
 const showPreviewChapters = computed(() =>
   carrierTypes.value.some((t) => ['ebook', 'column'].includes(String(t))),
@@ -1643,33 +1640,12 @@ const previewOriginalPrice = computed(() => {
   return Math.max(...origins).toFixed(2)
 })
 
-const previewStockLabel = computed(() => {
-  if (isDigitalOnly.value) return '无限'
-  const total = formData.skus.reduce((sum, s) => sum + toNumber(s.stock, 0), 0)
-  return total > 0 ? String(total) : '无'
-})
-
-const previewSkuLabel = computed(() => {
-  if (!formData.skus.length) return '请先配置 SKU'
-  if (formData.skus.length === 1) {
-    const s = formData.skus[0]
-    const spec = (s.specs || []).map((x) => x.value).filter(Boolean).join(' / ')
-    return spec || s.sku_code || '默认规格'
-  }
-  return `${formData.skus.length} 个规格可选`
-})
-
-const previewIsService = computed(() => formData.productShape === 'service')
-const previewServiceLabel = computed(() => {
-  if (isDigitalOnly.value) return '下单后可查'
-  if (previewIsService.value) return '开始前24h可改期'
-  return '假一赔四 · 极速退款'
-})
-const previewDetailTitle = computed(() => {
-  if (isDigitalOnly.value) return '资料介绍'
-  if (previewIsService.value) return '服务说明'
-  return '商品详情'
-})
+/**
+ * 2026-10-29（lx：详情预览和预览页面不一致）：
+ * 已删除淘宝式 pv-* 预览弹窗及其专用 computed（previewStockLabel/previewSkuLabel/
+ * previewIsService/previewServiceLabel/previewDetailTitle）。预览统一走 ProductDetailPreview
+ * 组件（右栏缩略 + 真机全屏抽屉同源），不再需要第二套「淘宝式」文案与标签。
+ */
 
 /**
  * 视频尺寸文案（如 `1080×1440 · 0.75:1`）。
@@ -1703,8 +1679,8 @@ const videoSlotStyle = computed(() => {
 
 /* ---------- 一口价模式：与唯一 SKU 双向桥接 ---------- */
 
-/** 数字商品名额标签 */
-const simpleQuotaLabel = computed(() => (isDigitalOnly.value ? '总名额' : '可售库存'))
+/** 数字商品名额标签（2026-10-29：改为「库存 / 名额」，避免运营找不到「库存」二字） */
+const simpleQuotaLabel = computed(() => (isDigitalOnly.value ? '库存 / 名额' : '可售库存'))
 
 /**
  * 一口价视图对象：始终映射到 formData.skus[0]。
@@ -2379,6 +2355,7 @@ function buildApiPayload() {
     videoPosterUrl: formData.video_poster_url || undefined,
     images: buildSyncedImages(formData.main_image, formData.images),
     description: formData.description,
+    gains: formData.gains.filter((g) => g.trim()),
     detail: formData.content,
     price: minPrice,
     originalPrice: maxOriginalPrice,
@@ -2453,7 +2430,12 @@ function typeLabel(t: string) {
 }
 
 function openPreview() {
-  previewVisible.value = true
+  // 2026-10-29（lx：详情预览和预览页面不一致）：
+  // 原来「预览」按钮打开的是淘宝式 pv-* 弹窗（轮播+规格入口+评价+购买栏），
+  // 与右栏「详情预览」用的 ProductDetailPreview 模板化渲染是两套代码 → 必然不一致。
+  // 统一：预览按钮改为打开真机全屏抽屉（devicePreviewVisible），
+  // 与右栏详情预览共用同一个 ProductDetailPreview 组件，100% 一致且贴端上真实渲染。
+  devicePreviewVisible.value = true
 }
 
 function collectCategoryNodes(nodes: any[], map: Map<number, any>) {
@@ -2506,6 +2488,9 @@ async function registerImageAsset(file: File, url: string) {
 
 /** 图片池上限：9 张足够覆盖主图 + 轮播，超出会让首屏加载变慢 */
 const MEDIA_POOL_MAX = 9
+
+/** 图片池是否已满：满员时禁用所有添加入口（磁贴/批量选/URL），避免点了才发现进不去 */
+const galleryFull = computed(() => formData.images.length >= MEDIA_POOL_MAX)
 
 /** 单图上限 5MB（与服务端图片压缩后的量级匹配） */
 const IMAGE_MAX_SIZE = 5 * 1024 * 1024
@@ -2795,6 +2780,7 @@ async function fetchProduct() {
       formData.main_image = formData.images[0]
     }
     formData.description = product.description || ''
+    formData.gains = Array.isArray((product as any).gains) ? (product as any).gains.filter(Boolean) : []
     formData.content = product.detail ?? product.content ?? ''
     formData.sort = product.sortOrder ?? product.sort ?? 0
     formStatus.value = product.status || 'draft'
@@ -2865,6 +2851,26 @@ function handleGalleryDrop(idx: number) {
 
 function handleGalleryDragEnd() {
   draggingImageIndex.value = null
+}
+
+/*
+ * 图片池缩略图显示（2026-10-28）：生产带宽约 3Mbps，一次拉 5~9 张 1.5MB 原图
+ * 刷新要十几秒。后端上传时会生成 `{url}.thumb.jpg`（480px 宽），列表卡片改用它。
+ * ⚠️ 存量图没有缩略图 → 404 → @error 记进 fallback，回落原图（原图现在也被 nginx 长缓存）。
+ * ⚠️ 只影响**显示**，formData.images 存的仍是原图 URL（保存/端上渲染不变）。
+ */
+const thumbFailed = ref<Set<string>>(new Set())
+function galleryDisplaySrc(url: string) {
+  if (!url || thumbFailed.value.has(url)) return url
+  // 外链/内置图（非自有 /uploads/ 存储）不拼缩略图后缀，避免无谓 404
+  if (!url.includes('/uploads/')) return url
+  return `${url}.thumb.jpg`
+}
+function onGalleryThumbError(url: string) {
+  if (thumbFailed.value.has(url)) return
+  const next = new Set(thumbFailed.value)
+  next.add(url)
+  thumbFailed.value = next
 }
 
 async function handleMainImageUpload(options: { file: File }) {
@@ -3084,6 +3090,11 @@ async function onCropped(file: File) {
 }
 
 function openAssetPicker(target: 'main' | 'gallery' | 'video' | 'poster') {
+  // 图片池满员时拦住 gallery 入口（磁贴/按钮已 disabled，这里是防绕过的兜底）
+  if (target === 'gallery' && galleryFull.value) {
+    ElMessage.warning(`图片池最多 ${MEDIA_POOL_MAX} 张，请先删除部分图片`)
+    return
+  }
   assetPickerTarget.value = target
   assetPickerVisible.value = true
 }
@@ -3182,15 +3193,24 @@ async function handleAssetSelected(url: string) {
 function handleAssetSelectedMany(urls: string[]) {
   if (!urls.length) return
   let added = 0
+  let overflow = 0
   for (const url of urls) {
-    if (!formData.images.includes(url)) {
-      formData.images.push(url)
-      added += 1
+    if (formData.images.includes(url)) continue
+    // 兜底：即便弹窗已限名额，这里再挡一道，绝不让池子超 MEDIA_POOL_MAX
+    if (formData.images.length >= MEDIA_POOL_MAX) {
+      overflow += 1
+      continue
     }
+    formData.images.push(url)
+    added += 1
   }
   assetPickerVisible.value = false
-  if (added > 0) {
+  if (added > 0 && overflow > 0) {
+    ElMessage.warning(`已加入 ${added} 张，达上限 ${MEDIA_POOL_MAX} 张，剩余 ${overflow} 张未加入`)
+  } else if (added > 0) {
     ElMessage.success(`已按选择顺序加入 ${added} 张图片`)
+  } else if (overflow > 0) {
+    ElMessage.warning(`图片池已达上限 ${MEDIA_POOL_MAX} 张，未加入`)
   } else {
     ElMessage.info('所选图片已在池中')
   }
@@ -3297,33 +3317,59 @@ function removeSku(idx: number) {
 }
 
 /** 提交 */
+let submitInFlight = false
 async function handleSubmit(publish = false) {
-  const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
+  /*
+   * 🔴 防并发双提交（2026-10-28 lx 截图：「已保存并上线」+「保存失败」同时弹）。
+   * 按钮的 :loading 要等 doSubmit 才置位，而 validate() 是异步的 —— 中间窗口
+   * 第二次点击照样进这里，两次并发提交：第一次成功，第二次对已上架商品再调
+   * on-sale 被后端拒 → catch 弹「保存失败」。用同步的 in-flight 锁堵住窗口。
+   */
+  if (submitInFlight) return
+  submitInFlight = true
+  try {
+    const valid = await formRef.value?.validate().catch(() => false)
+    if (!valid) return
 
-  if (formData.skus.length === 0) {
-    ElMessage.warning('请填写售价')
-    return
-  }
+    if (formData.skus.length === 0) {
+      ElMessage.warning('请填写售价')
+      return
+    }
 
-  // 虚假发货是客诉与退款纠纷的主要来源，草稿阶段也直接拦
-  if (fulfillConflict.value) {
-    ElMessageBox.confirm(
-      '当前「自动发货」已开启，但发货内容写的是人工动作（如联系客服开通），用户付款后会看到已发货却拿不到东西。是否仍要保存？',
-      '履约方式存在矛盾',
-      { confirmButtonText: '仍要保存', cancelButtonText: '去修正', type: 'warning' },
-    )
-      .then(async () => { await doSubmit(publish) })
-      .catch(() => {
+    // 虚假发货是客诉与退款纠纷的主要来源，草稿阶段也直接拦
+    if (fulfillConflict.value) {
+      // 原来 .then 异步发起 doSubmit，锁会提前释放（确认框还挂着就能再点一次）；
+      // 改 await 线性化，锁覆盖整个确认→提交流程
+      try {
+        await ElMessageBox.confirm(
+          '当前「自动发货」已开启，但发货内容写的是人工动作（如联系客服开通），用户付款后会看到已发货却拿不到东西。是否仍要保存？',
+          '履约方式存在矛盾',
+          { confirmButtonText: '仍要保存', cancelButtonText: '去修正', type: 'warning' },
+        )
+      } catch {
         scrollToStep('section-basic', 'basic')
-      })
-    return
-  }
+        return
+      }
+      await doSubmit(publish)
+      return
+    }
 
-  await doSubmit(publish)
+    await doSubmit(publish)
+  } finally {
+    submitInFlight = false
+  }
 }
 
 async function doSubmit(publish = false) {
+  /*
+   * 🔴 并发双提交的**总闸**（2026-10-28 lx 二次截图：修了 handleSubmit 仍叠弹）。
+   * 根因：「保存并上架」按钮走的是 `handlePublishClick`，它**直接调 doSubmit(true)**，
+   * 绕过了 handleSubmit 的 submitInFlight 锁 —— 所以只锁 handleSubmit 没用。
+   * doSubmit 是所有提交路径（草稿/上架/强制继续/Cmd+S）的唯一汇聚点，锁必须落这里。
+   * 用 submitting 作同步判据：从函数入口到 submitting=true 之间无 await（同步），
+   * 第二次并发调用必然看到 true 而直接 return（不进 catch → 不再误弹「保存失败」）。
+   */
+  if (submitting.value) return
   // 同步规格名称到 SKU specs（一口价模式下 specs 恒为空）
   if (!skuSimpleMode.value) {
     formData.skus.forEach((sku) => {
@@ -3343,6 +3389,8 @@ async function doSubmit(publish = false) {
     }
   }
 
+  // submitCommitted：数据是否已落库。落库后的收尾异常（清草稿/路由返回）绝不能误报「保存失败」
+  let submitCommitted = false
   submitting.value = true
   try {
     const payload = buildApiPayload()
@@ -3366,9 +3414,12 @@ async function doSubmit(publish = false) {
     if (wantOn) {
       if (formStatus.value !== 'on_sale') {
         await onSaleProduct(savedProductId)
+        ElMessage.success('商品已保存并上线')
+      } else {
+        // 已上架商品的修改：状态不变，不重复调 on-sale（2026-10-28）
+        ElMessage.success('修改已保存')
       }
       formStatus.value = 'on_sale'
-      ElMessage.success('商品已保存并上线')
     } else if (wantOff) {
       if (formStatus.value !== 'off_sale') {
         await offSaleProduct(savedProductId)
@@ -3378,19 +3429,24 @@ async function doSubmit(publish = false) {
     } else {
       ElMessage.success(isEdit.value ? '草稿已保存' : '已存为草稿')
     }
+    // 🔴 数据已落库 + 成功 toast 已弹 → 之后的收尾即使抛错，也不能再弹「保存失败」
+    // （2026-10-28 单击一次就成功+失败叠弹：clearDraft/goBack 的异常被同一 catch 误报）
+    submitCommitted = true
     clearDraft()
     hasUnsavedChanges.value = false
     goBack()
   } catch (err: any) {
-    ElMessage.error(err?.message || '保存失败')
+    // 已提交成功后的收尾异常（如路由跳转）：只记日志，不打扰用户（数据没丢，别误报「保存失败」）
+    if (submitCommitted) console.warn('[submit] 提交成功但收尾异常:', err)
+    else ElMessage.error(err?.message || '保存失败')
   } finally {
     submitting.value = false
   }
 }
 
-/** 返回列表 */
+/** 返回列表（用 path：name 'CommerceProduct' 不存在，router.push 会同步抛错 → 保存/取消后不跳转，且被 doSubmit 的 catch 误报「保存失败」） */
 function goBack() {
-  router.push({ name: 'CommerceProduct' })
+  router.push('/commerce/products')
 }
 
 /* ============================================
@@ -3400,6 +3456,12 @@ function goBack() {
 /** 保存草稿到 localStorage */
 function saveDraft() {
   try {
+    /*
+     * 🔴 2026-10-29：**新建模式不写草稿**。
+     * 新建 productId 恒为 0，写进去就是「所有新建共享一份」，下次新建必然带出旧图片/旧文案。
+     * 新建内容本身提交时就落库了，不需要草稿兜底；只有编辑已有商品才需要「防丢」。
+     */
+    if (isCreateMode.value) return
     const draftData = {
       formData: { ...formData },
       specNames: specNames.value,
@@ -3417,10 +3479,26 @@ function saveDraft() {
 /** 从 localStorage 恢复草稿 */
 function restoreDraft() {
   try {
+    /*
+     * 🔴 2026-10-29：新建模式**一律不恢复草稿**，并顺手清掉历史遗留的 productId=0 脏草稿。
+     * 老逻辑只比 productId，新建恒为 0 → 上次新建的图片会「默认出现」在下次新建里（lx 反馈）。
+     */
+    if (isCreateMode.value) {
+      const legacy = localStorage.getItem(DRAFT_KEY)
+      if (legacy) {
+        try {
+          const d = JSON.parse(legacy)
+          if (Number(d?.productId) === 0) localStorage.removeItem(DRAFT_KEY)
+        } catch {
+          localStorage.removeItem(DRAFT_KEY)
+        }
+      }
+      return false
+    }
     const raw = localStorage.getItem(DRAFT_KEY)
     if (!raw) return false
     const draft = JSON.parse(raw)
-    // 仅恢复与当前编辑商品匹配的草稿（新增模式 productId=0）
+    // 仅恢复与当前编辑商品匹配的草稿
     if (draft.productId !== productId.value) return false
     // 草稿超过 24 小时则忽略
     if (Date.now() - new Date(draft.savedAt).getTime() > 24 * 60 * 60 * 1000) {
@@ -3510,53 +3588,7 @@ watch(
    方案A增强功能：图片压缩上传
    ============================================ */
 
-/** 压缩图片（Canvas 缩放 + JPEG 质量压缩） */
-function compressImage(file: File, maxWidth = 1200, quality = 0.85): Promise<File> {
-  return new Promise((resolve) => {
-    if (!file.type.startsWith('image/')) {
-      resolve(file)
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const img = new Image()
-      img.onload = () => {
-        let width = img.width
-        let height = img.height
-        // 仅在图片宽度超过 maxWidth 时压缩
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width)
-          width = maxWidth
-        }
-        const canvas = document.createElement('canvas')
-        canvas.width = width
-        canvas.height = height
-        const ctx = canvas.getContext('2d')!
-        ctx.drawImage(img, 0, 0, width, height)
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) {
-              resolve(file)
-              return
-            }
-            const compressed = new File([blob], file.name.replace(/\.\w+$/, '.jpg'), {
-              type: 'image/jpeg',
-              lastModified: Date.now(),
-            })
-            // 如果压缩后反而更大，返回原文件
-            resolve(compressed.size < file.size ? compressed : file)
-          },
-          'image/jpeg',
-          quality
-        )
-      }
-      img.onerror = () => resolve(file)
-      img.src = e.target?.result as string
-    }
-    reader.onerror = () => resolve(file)
-    reader.readAsDataURL(file)
-  })
-}
+/** 压缩图片（2026-10-28 抽到 utils/compress-image.ts 与素材库弹窗共享） */
 
 /* ============================================
    方案A增强功能：表单快捷键
@@ -3890,9 +3922,14 @@ onUnmounted(() => {
   min-width: 0;
 }
 
+/*
+ * 2026-10-29 v9（lx：样式展示不对、图片内容没展示完整）：
+ * 右栏预览含详情长图（可达 1900px+），一旦比视口高，sticky 就失效且逼我们
+ * 「限高裁图」或「内滚出滚动条」。去掉 sticky：右栏改为普通流式布局，随页面
+ * 主滚动条一起滚 —— 预览完整展示长图、且全程只有一条主滚动条。
+ */
 .editor-aside {
-  position: sticky;
-  top: 118px;
+  position: static;
 }
 
 .section-card,
@@ -3952,6 +3989,25 @@ onUnmounted(() => {
 .content-form-grid {
   display: grid;
   gap: 16px;
+}
+
+/* 「你将获得」卖点编辑（2026-10-28） */
+.gains-editor {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.gains-editor__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.gains-editor__max {
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 /**
@@ -4607,6 +4663,21 @@ onUnmounted(() => {
   background: #f0f7ff;
 }
 
+/* 图片池满员：置灰、禁点、去 hover 反馈（2026-10-28） */
+.media-add-tile.is-full {
+  cursor: not-allowed;
+  color: var(--text-muted);
+  background: #f4f6f9;
+  border-color: #dfe6f1;
+  opacity: 0.7;
+}
+
+.media-add-tile.is-full:hover {
+  color: var(--text-muted);
+  background: #f4f6f9;
+  border-color: #dfe6f1;
+}
+
 .media-add-tile :deep(.el-icon) {
   font-size: 22px;
 }
@@ -4897,48 +4968,74 @@ li.blocking button:hover {
 }
 
 /*
- * 详情预览卡：只放 140px 图文骨架示意 + 一个进真机抽屉的按钮。
- * ⚠️ 被替换掉的是「内嵌微型手机壳」方案 —— 在 ~300px 宽的右栏里塞 280px 手机壳，
- * 内部文字只有 6~7px，看得见形状看不清内容；退一步做整块 scale 缩放也只是把
- * 「太矮看不清」换成「太占高度」，两种都做不好校验。真正的校验必须交给 1:1 抽屉。
+ * 详情预览卡（2026-10-28 v2）：lx 反馈体验差——此前高度写死（手算 naturalH 兜底），
+ * 手机壳顶部被硬裁掉（看不到封面）、详情图被截断、底部一大截空白。
+ * 重构：① 宽度用 ResizeObserver 量容器实际宽、壳等比缩放占满（右栏 380px 外框、内容宽随
+ * 主题浮动，写死比例会裁边/留白）；② 高度自然等比（壳是固定宽高比，宽定了高就定了），
+ * 整个预览从手机壳顶部完整显示，滚动画布看全；③ 去硬裁、去手算高度。
  */
-.detail-skeleton {
-  display: flex;
-  gap: 10px;
-  height: 140px;
-  padding: 10px;
-  overflow: hidden;
+/* 2026-10-28 v6：.side-card 默认 overflow:hidden，会把完全展开的长预览裁掉 → 本卡放开 */
+.side-card--preview {
+  overflow: visible;
+}
+
+.detail-mini-preview {
+  width: 100%;
+  overflow: visible;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: linear-gradient(180deg, #fbfbfd, #f5f6f8);
+  border-radius: 10px;
+  background: #f7f4ef;
+  padding: 8px 10px 12px;
+  /* 2026-10-28 v5：详情长图异步加载会把页面顶下去（滚动锚定"纠正"=跳），锁掉 */
+  overflow-anchor: none;
+  contain: layout;
 }
 
-.detail-skeleton__cover {
-  flex: none;
-  width: 72px;
-  border-radius: 6px;
-  /* 3:4 封面位，与商品视频/封面口径一致 */
-  background: linear-gradient(160deg, #e9eaee, #dfe1e6);
+/*
+ * 2026-10-29 v9（lx：图片内容没展示完整）：
+ * 去掉 zoom —— zoom 会等比缩放**高度**，把详情长图压扁 13%（clientH 1961 → rectH 1709）。
+ * 手机壳改 width:100% 自适应容器宽，高度自然撑开，图片不变形不裁切。
+ */
+.detail-mini-scale {
+  width: 100%;
 }
 
-.detail-skeleton__lines {
+.detail-mini-scale :deep(.pdp__phone) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.detail-mini-scale :deep(.pdp__bar) {
+  display: none;
+}
+
+/*
+ * 2026-10-29 v7（lx：又出现两个滑动条）：
+ * 之前 v6 把预览「完全展开」→ 右栏 `.editor-aside`(sticky) 被撑到 2000px+，
+ * 超过视口导致 sticky 失效 + 布局错乱，反而出现第二条滚动条。
+ * 正解：预览**限高 520px + 内滚**（不撑爆右栏），但**隐藏内滚滚动条**
+ * （组件里已 scrollbar-width:none + ::-webkit-scrollbar{display:none}）。
+ * 结果：右栏高度正常、sticky 正常，视觉上只有页面唯一一条主滚动条；
+ * 预览详情用滚轮可滚动查看，只是不显示滚动条。
+ */
+.detail-mini-preview :deep(.pdp__screen) {
+  /*
+   * 2026-10-29 v9（lx：图片内容没展示完整）：
+   * v8 用 overflow:hidden 把详情长图裁掉了。配合 .editor-aside 去掉 sticky，
+   * 这里改回完整展开：max-height:none + overflow:visible，内容全铺开、随主滚动条滚。
+   * 无内滚 → 无第二条滚动条。
+   */
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+/* 全屏抽屉里的预览保持原尺寸、居中展示（不被任何外层宽度挤压） */
+.device-preview-drawer__body {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 9px;
-  padding-top: 6px;
+  align-items: center;
 }
-
-.detail-skeleton__line {
-  height: 8px;
-  border-radius: 4px;
-  background: #e6e8ec;
-}
-
-.detail-skeleton__line.w45 { width: 45%; }
-.detail-skeleton__line.w60 { width: 60%; }
-.detail-skeleton__line.w70 { width: 70%; }
-.detail-skeleton__line.w90 { width: 90%; }
 
 .detail-preview-btn {
   display: flex;
@@ -5625,48 +5722,74 @@ li.blocking button:hover {
 }
 
 /*
- * 详情预览卡：只放 140px 图文骨架示意 + 一个进真机抽屉的按钮。
- * ⚠️ 被替换掉的是「内嵌微型手机壳」方案 —— 在 ~300px 宽的右栏里塞 280px 手机壳，
- * 内部文字只有 6~7px，看得见形状看不清内容；退一步做整块 scale 缩放也只是把
- * 「太矮看不清」换成「太占高度」，两种都做不好校验。真正的校验必须交给 1:1 抽屉。
+ * 详情预览卡（2026-10-28 v2）：lx 反馈体验差——此前高度写死（手算 naturalH 兜底），
+ * 手机壳顶部被硬裁掉（看不到封面）、详情图被截断、底部一大截空白。
+ * 重构：① 宽度用 ResizeObserver 量容器实际宽、壳等比缩放占满（右栏 380px 外框、内容宽随
+ * 主题浮动，写死比例会裁边/留白）；② 高度自然等比（壳是固定宽高比，宽定了高就定了），
+ * 整个预览从手机壳顶部完整显示，滚动画布看全；③ 去硬裁、去手算高度。
  */
-.detail-skeleton {
-  display: flex;
-  gap: 10px;
-  height: 140px;
-  padding: 10px;
-  overflow: hidden;
+/* 2026-10-28 v6：.side-card 默认 overflow:hidden，会把完全展开的长预览裁掉 → 本卡放开 */
+.side-card--preview {
+  overflow: visible;
+}
+
+.detail-mini-preview {
+  width: 100%;
+  overflow: visible;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: linear-gradient(180deg, #fbfbfd, #f5f6f8);
+  border-radius: 10px;
+  background: #f7f4ef;
+  padding: 8px 10px 12px;
+  /* 2026-10-28 v5：详情长图异步加载会把页面顶下去（滚动锚定"纠正"=跳），锁掉 */
+  overflow-anchor: none;
+  contain: layout;
 }
 
-.detail-skeleton__cover {
-  flex: none;
-  width: 72px;
-  border-radius: 6px;
-  /* 3:4 封面位，与商品视频/封面口径一致 */
-  background: linear-gradient(160deg, #e9eaee, #dfe1e6);
+/*
+ * 2026-10-29 v9（lx：图片内容没展示完整）：
+ * 去掉 zoom —— zoom 会等比缩放**高度**，把详情长图压扁 13%（clientH 1961 → rectH 1709）。
+ * 手机壳改 width:100% 自适应容器宽，高度自然撑开，图片不变形不裁切。
+ */
+.detail-mini-scale {
+  width: 100%;
 }
 
-.detail-skeleton__lines {
+.detail-mini-scale :deep(.pdp__phone) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.detail-mini-scale :deep(.pdp__bar) {
+  display: none;
+}
+
+/*
+ * 2026-10-29 v7（lx：又出现两个滑动条）：
+ * 之前 v6 把预览「完全展开」→ 右栏 `.editor-aside`(sticky) 被撑到 2000px+，
+ * 超过视口导致 sticky 失效 + 布局错乱，反而出现第二条滚动条。
+ * 正解：预览**限高 520px + 内滚**（不撑爆右栏），但**隐藏内滚滚动条**
+ * （组件里已 scrollbar-width:none + ::-webkit-scrollbar{display:none}）。
+ * 结果：右栏高度正常、sticky 正常，视觉上只有页面唯一一条主滚动条；
+ * 预览详情用滚轮可滚动查看，只是不显示滚动条。
+ */
+.detail-mini-preview :deep(.pdp__screen) {
+  /*
+   * 2026-10-29 v9（lx：图片内容没展示完整）：
+   * v8 用 overflow:hidden 把详情长图裁掉了。配合 .editor-aside 去掉 sticky，
+   * 这里改回完整展开：max-height:none + overflow:visible，内容全铺开、随主滚动条滚。
+   * 无内滚 → 无第二条滚动条。
+   */
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+/* 全屏抽屉里的预览保持原尺寸、居中展示（不被任何外层宽度挤压） */
+.device-preview-drawer__body {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 9px;
-  padding-top: 6px;
+  align-items: center;
 }
-
-.detail-skeleton__line {
-  height: 8px;
-  border-radius: 4px;
-  background: #e6e8ec;
-}
-
-.detail-skeleton__line.w45 { width: 45%; }
-.detail-skeleton__line.w60 { width: 60%; }
-.detail-skeleton__line.w70 { width: 70%; }
-.detail-skeleton__line.w90 { width: 90%; }
 
 .detail-preview-btn {
   display: flex;
@@ -6029,34 +6152,6 @@ li.blocking button:hover {
   white-space: nowrap;
 }
 
-/* ---- 手机预览里的视频项 ---- */
-.pv-gallery__video {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  background: #000;
-}
-
-.pv-gallery__video-el {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.pv-gallery__video-tag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, .55);
-  color: #fff;
-  font-size: 11px;
-  letter-spacing: .03em;
-  pointer-events: none;
-}
-
 .spec-tag-editor {
   display: flex;
   flex-wrap: wrap;
@@ -6349,304 +6444,14 @@ li.blocking button:hover {
   width: 100%;
   border: 1px solid var(--border, #e4e9f2);
   border-radius: 10px;
+  /* ⚠️ 保持 hidden 保圆角：内部 `.editor-body.is-auto-height` 已不内滚，外层无需放开 */
   overflow: hidden;
   background: #fff;
 }
 
-.preview-phone {
-  position: relative;
-  width: 360px;
-  margin: 0 auto;
-  border: 10px solid #1a1a1a;
-  border-radius: 28px;
-  background: #f5f6f8;
-  overflow: hidden;
-}
-
-.preview-notch {
-  width: 120px;
-  height: 18px;
-  margin: 8px auto 0;
-  border-radius: 10px;
-  background: #111;
-}
-
-.preview-scroll {
-  max-height: 560px;
-  overflow: auto;
-  padding-bottom: 72px;
-  background: #f5f6f8;
-}
-
-.pv-gallery {
-  position: relative;
-  height: 280px;
-  background: #eef1f6;
-}
-
-.pv-gallery :deep(.el-carousel),
-.pv-gallery :deep(.el-carousel__container) {
-  height: 280px !important;
-}
-
-.pv-gallery :deep(.el-carousel__item) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #eef1f6;
-}
-
-.pv-gallery img {
-  width: 100%;
-  height: 280px;
-  object-fit: cover;
-  display: block;
-}
-
-.pv-gallery-empty {
-  height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #99a3b5;
-}
-
-.pv-gallery-count {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 2;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  font-size: 11px;
-}
-
-.pv-header {
-  margin-top: -12px;
-  padding: 16px 14px 12px;
-  border-radius: 14px 14px 0 0;
-  background: #fff;
-  position: relative;
-  z-index: 1;
-}
-
-.pv-price-row {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.pv-yen {
-  color: #ff5000;
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.pv-price {
-  color: #ff5000;
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.pv-origin {
-  margin-left: 6px;
-  color: #aab0bc;
-  font-size: 13px;
-  text-decoration: line-through;
-}
-
-.pv-name {
-  margin-top: 8px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #111;
-  line-height: 1.45;
-}
-
-.pv-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
-  color: #8b93a3;
-  font-size: 12px;
-}
-
-.pv-desc {
-  margin-top: 8px;
-  color: #5b6b82;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.pv-picks,
-.pv-review,
-.pv-detail-card {
-  margin: 10px 0 0;
-  background: #fff;
-}
-
-.pv-picks {
-  padding: 0 14px;
-}
-
-.pv-pick {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  border-bottom: 1px solid #f0f2f5;
-  font-size: 13px;
-}
-
-.pv-pick:last-child {
-  border-bottom: 0;
-}
-
-.pv-pick .k {
-  width: 42px;
-  color: #8b93a3;
-  flex: none;
-}
-
-.pv-pick .v {
-  flex: 1;
-  color: #222;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pv-pick .ar,
-.pv-review .ar {
-  color: #c0c4cc;
-}
-
-.pv-review {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px;
-}
-
-.pv-review-t {
-  font-size: 14px;
-  font-weight: 700;
-  color: #111;
-}
-
-.pv-review-s {
-  margin-top: 4px;
-  font-size: 12px;
-  color: #8b93a3;
-}
-
-.pv-detail-card {
-  padding: 14px 0 20px;
-}
-
-.pv-section-title {
-  padding: 0 14px 10px;
-  font-weight: 700;
-  color: #111;
-  font-size: 14px;
-}
-
-.pv-rich {
-  padding: 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: #334155;
-  word-break: break-word;
-}
-
-.pv-rich :deep(p),
-.pv-rich p {
-  margin: 0.35em 14px;
-}
-
-.pv-rich :deep(p:has(> img:only-child)),
-.pv-rich p:has(> img:only-child) {
-  margin: 0 !important;
-  padding: 0 !important;
-  line-height: 0 !important;
-  font-size: 0 !important;
-}
-
-.pv-rich :deep(img),
-.pv-rich img {
-  max-width: 100%;
-  width: 100%;
-  height: auto;
-  display: block;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  vertical-align: top;
-}
-
-.pv-bottom {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 58px;
-  padding: 0 10px;
-  background: #fff;
-  border-top: 1px solid #eee;
-  box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.04);
-}
-
-.pv-icon-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  color: #666;
-  font-size: 10px;
-  line-height: 1.2;
-  flex: none;
-}
-
-.pv-icon-btn .emoji {
-  font-size: 16px;
-  margin-bottom: 2px;
-}
-
-.pv-btn {
-  flex: 1;
-  height: 40px;
-  border: 0;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: default;
-}
-
-.pv-btn-cart {
-  color: #fff;
-  background: linear-gradient(90deg, #ffb400, #ff9500);
-}
-
-.pv-btn-buy {
-  color: #fff;
-  background: linear-gradient(90deg, #ff785a, #ff5000);
-}
-
-.preview-hint {
-  margin: 12px 0 0;
-  text-align: center;
-  color: #6b7b93;
-  font-size: 12px;
+/* 商品简介 autosize 后，textarea 自身不该再有滚动条（避免与页面主滚动叠加） */
+.content-form-grid :deep(.el-textarea__inner) {
+  overflow-y: hidden;
 }
 
 /* ---- 真机全屏预览抽屉 ---- */
@@ -6689,7 +6494,12 @@ li.blocking button:hover {
 }
 
 .device-preview-drawer__body :deep(.pdp__screen) {
-  height: 620px;
+  /*
+   * 2026-10-29 v8：抽屉里也不再用固定 620px + 内滚（那会再长一条 overlay 滚动条）。
+   * 改为 height:auto + overflow:visible，内容自然展开，由抽屉 body 本身滚动。
+   */
+  height: auto;
+  overflow: visible;
 }
 
 @media (max-width: 1360px) {

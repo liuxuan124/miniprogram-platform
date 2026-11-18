@@ -352,6 +352,11 @@ import { ComponentType } from '@/types/page'
 import TabBarIconDisplay from '@/components/miniapp-builder/TabBarIconDisplay.vue'
 import MinePagePreview from '@/components/miniapp-builder/MinePagePreview.vue'
 import { hydratePreviewDsl } from '@/utils/preview-datasource'
+import {
+  readPreviewContext,
+  toPaywallIdentity,
+  toPlanetIdentity,
+} from '@/utils/previewContext'
 import { expandWarmShellDslComponents } from '@/utils/warmHomeExpand'
 import WarmTabPreview from '@/components/page-builder/renderers/warm/WarmTabPreview.vue'
 import {
@@ -407,6 +412,88 @@ const pageCache = new Map<string, { title: string; bg: string; components: Compo
 const pageBgColor = ref('#f5f6f9')
 const homeTitle = ref('首页')
 const activeScreen = ref('home')
+
+/* ── 预览身份 / 数据状态（2026-10-07）───────────────────────────────────
+   🔴 这里的 query 是**唯一**真源：外部（工作台切换器、书签、分享链接）
+      都通过 URL 传进来。不要在页内再存一份可改的状态 ——
+      会出现"URL 说游客、页面按会员渲染"，且切 URL 时不生效。 */
+const previewCtx = ref(readPreviewContext(route.query))
+
+/**
+ * 🔴 哪些组件会响应身份切换，以及它们各自要的是哪套枚举。
+ *
+ * 实测全仓只有 2 个渲染器读 `component.props.preview_identity`：
+ *   · content_paywall → 'guest' | 'logged_unpaid' | 'unlocked'   （dsl-paywall.ts）
+ *   · planet_hero     → 'guest' | 'member'                        （PlanetHeroRenderer 内硬编码）
+ *
+ * 两套枚举**不兼容**：同一个「已开通会员」在付费墙要写 'unlocked'，
+ * 在星球要写 'member'。所以不能给所有组件塞同一个值 ——
+ * 否则会出现"星球亮了但付费墙没消失"，用户只会以为功能坏了。
+ *
+ * ⚠️ 这里用 `Set` 精确匹配而不是 `includes` 子串：
+ * `content_paywall` 与未来的 `content_paywall_v2`、`planet_hero_banner`
+ * 会被子串匹配搞混，且**不报错**（多写一个枚举只是不生效）。
+ */
+const IDENTITY_AWARE_COMPONENTS = new Map<string, 'paywall' | 'planet'>([
+  ['content_paywall', 'paywall'],
+  ['planet_hero', 'planet'],
+])
+
+/**
+ * 把预览身份注入组件 props。
+ *
+ * ⚠️ 三条硬约束：
+ * 1. 只改 `preview_identity` 这**一个**键，其余字段一律不碰。
+ *    连带覆盖 `paywall`/`isMemberOnly` 之类 = 把预览态存进草稿 = 全网用户变会员。
+ * 2. 组件自己设过 `preview_identity` 时**不覆盖**（显式值优先）。
+ *    否则全局切换器会和组件级设置互相打脸。
+ * 3. 只在**渲染副本**上改，绝不碰 pageCache 里的真实快照。
+ */
+function withPreviewIdentity(components: ComponentInstance[]): ComponentInstance[] {
+  const identity = previewCtx.value.identity
+  return components.map((c) => {
+    const kind = IDENTITY_AWARE_COMPONENTS.get(c.type)
+    // 不认识身份语义的组件 → 原样返回，不做任何写入。
+    // 给一个"完全不看 preview_identity"的组件也写上这个键，
+    // 会在保存草稿时被当成用户配置存下来（预览态泄漏到线上）。
+    if (!kind) return c
+    const raw = (c.props || {}) as Record<string, any>
+    if (raw.preview_identity !== undefined && raw.preview_identity !== null && raw.preview_identity !== '') {
+      return c
+    }
+    const value = kind === 'paywall' ? toPaywallIdentity(identity) : toPlanetIdentity(identity)
+    return { ...c, props: { ...raw, preview_identity: value } }
+  })
+}
+
+/**
+ * 空数据态：把已 hydrate 的列表清零，让组件走自己的空状态分支。
+ *
+ * ⚠️ 只清**渲染数据**，不动配置（limit / 排序 / 数据源类型）——
+ * 运营要检查的是"没数据时文案和按钮对不对"，不是"配置有没有被清掉"。
+ * 把配置也清掉就看不出"这里本来配了 6 条"了。
+ */
+function blankPreviewData(components: ComponentInstance[]): ComponentInstance[] {
+  const LIST_KEYS = ['dataSourceResult', 'items', 'list', 'records', 'data', 'products', 'contents']
+  return components.map((c) => {
+    const props = { ...(c.props || {}) } as Record<string, any>
+    for (const k of LIST_KEYS) {
+      if (Array.isArray(props[k])) props[k] = []
+    }
+    return { ...c, props: props as any }
+  })
+}
+
+/**
+ * 按当前上下文产出渲染用的组件列表。
+ *
+ * 顺序：**先清数据 → 后注入身份**。
+ * 反过来的话 blankPreviewData 会把刚注入的身份一起抹掉（它整体替换 props）。
+ */
+function renderComponents(components: ComponentInstance[]): ComponentInstance[] {
+  const base = previewCtx.value.dataState === 'empty' ? blankPreviewData(components) : components
+  return withPreviewIdentity(base)
+}
 const products = ref<any[]>([])
 const contents = ref<any[]>([])
 const coupons = ref<any[]>([])
@@ -1013,8 +1100,12 @@ async function showSnapshotPage(path: string) {
   if (cached) {
     homeTitle.value = cached.title
     pageBgColor.value = cached.bg
-    activeComponents.value = cached.components
-    homeComponents.value = cached.components
+    // 🔴 缓存里存的是**未加工**的组件，这里每次取出都要重新走 renderComponents。
+    //    直接用 cached.components 的话，缓存命中时就绕过了身份/空数据加工 ——
+    //    症状是"第一次切换有效，切到别的页再切回来就失效了"。
+    const rendered = renderComponents(cached.components)
+    activeComponents.value = rendered
+    homeComponents.value = rendered
     return
   }
   if (!page?.dslContent) {
@@ -1038,8 +1129,12 @@ async function showSnapshotPage(path: string) {
     const rawBg = dsl.page?.background_color || '#f5f6f9'
     homeTitle.value = rawTitle
     pageBgColor.value = rawBg
-    activeComponents.value = rawComponents
-    homeComponents.value = rawComponents
+    // 🔴 写进 pageCache 的是**未经预览加工**的原始组件。
+    //    缓存存真实 DSL，渲染时才加工 —— 否则切一次"空数据"就把缓存污染了，
+    //    切回正常档位还是空的（这类 bug 表现为"清空一次就恢复不了"）。
+    const rendered = renderComponents(rawComponents)
+    activeComponents.value = rendered
+    homeComponents.value = rendered
     pageCache.set(cacheKey, { title: rawTitle, bg: rawBg, components: rawComponents })
 
     void hydratePreviewDsl(dsl).then(({ dsl: hydrated }) => {
@@ -1050,8 +1145,9 @@ async function showSnapshotPage(path: string) {
       if (normalizePath(activeScreen.value) === cacheKey) {
         homeTitle.value = title
         pageBgColor.value = bg
-        activeComponents.value = components
-        homeComponents.value = components
+        const rendered2 = renderComponents(components)
+        activeComponents.value = rendered2
+        homeComponents.value = rendered2
       }
     }).catch(() => {})
   } catch (e: any) {
@@ -1228,7 +1324,11 @@ async function applyDsl(dsl: PageDSL) {
   const { dsl: hydrated } = await hydratePreviewDsl(dsl)
   homeTitle.value = hydrated.page?.name || '首页'
   pageBgColor.value = hydrated.page?.background_color || '#f5f6f9'
-  homeComponents.value = Array.isArray(hydrated.components) ? hydrated.components : []
+  const components = Array.isArray(hydrated.components) ? hydrated.components : []
+  // 🔴 同样走 renderComponents：这是第二条渲染路径（草稿直读），
+  //    漏掉它就会表现成"草稿预览里身份切换无效，快照预览里有效"——
+  //    因为两条路径都会用，只改一条必然对不齐。
+  homeComponents.value = renderComponents(components)
 }
 
 function extractDslFromSnapshot(snapshotJson: string, path: string): PageDSL | null {
@@ -1614,6 +1714,33 @@ watch(
     const path = String(screen || '').replace(/^\//, '').trim()
     if (!path || !snapshotPages.value.length) return
     void showSnapshotPage(path)
+  },
+)
+
+/**
+ * 身份 / 数据状态变化 → 用缓存里的真实组件重新加工渲染。
+ *
+ * 🔴 为什么**不重新拉接口**：身份和数据状态是纯前端渲染态，
+ * 重新 loadPreviewSource 会把整页重新请求一遍并闪一下 ——
+ * 而切身份本该是即时的。
+ *
+ * 🔴 为什么走 showSnapshotPage 的缓存分支：pageCache 存的是原始 DSL，
+ * 重新调用它就能拿到原始组件再加工，不会二次 hydrate（hydrate 会打接口）。
+ */
+watch(
+  () => [route.query.identity, route.query.dataState] as const,
+  () => {
+    previewCtx.value = readPreviewContext(route.query)
+    const path = normalizePath(activeScreen.value)
+    const cached = pageCache.get(path)
+    if (!cached) {
+      // 缓存还没有（首屏 hydrate 未完成）→ 什么都不做，
+      // hydrate 完成后本来就会用最新 previewCtx 渲染一次。
+      return
+    }
+    const rendered = renderComponents(cached.components)
+    activeComponents.value = rendered
+    homeComponents.value = rendered
   },
 )
 

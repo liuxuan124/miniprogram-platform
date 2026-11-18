@@ -1,6 +1,8 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { uploadFile } from '@/api/system'
+// 仓库既有约定：拦截器已提示过的错误不再本地重复提示（见 utils/apiError.ts）
+import { apiErrorMessage, shouldShowLocalError } from '@/utils/apiError'
 
 export function useImageUpload() {
   const uploading = ref(false)
@@ -33,8 +35,17 @@ export function useImageUpload() {
         options.onSuccess(url)
       }
       return url
-    } catch (e: any) {
-      ElMessage.error(e?.message || '上传失败')
+    } catch (e: unknown) {
+      /*
+       * 🔴 2026-10-09 修「一条失败弹两次提示」。
+       *
+       * 上传走的是统一请求层，业务码失败 / 超时 / 断网**都已由拦截器 toast**
+       * 并在 error 上打了 `toastHandled`。原来这里无条件再 `ElMessage.error`，
+       * 实测界面会叠出两条一模一样的「上传失败」。
+       * 沿用仓库既有约定 `utils/apiError.ts#shouldShowLocalError` ——
+       * system/admin-user.vue 等页面就是这么写的，这里之前漏了。
+       */
+      if (shouldShowLocalError(e)) ElMessage.error(apiErrorMessage(e, '上传失败'))
       return null
     } finally {
       uploading.value = false

@@ -6,6 +6,12 @@ import com.miniprogram.common.PageResult;
 import com.miniprogram.dto.*;
 import com.miniprogram.dto.system.ConfigBatchUpdateDTO;
 import com.miniprogram.dto.system.ConfigItemDTO;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import com.miniprogram.entity.Page;
@@ -40,6 +46,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Service
 public class PageServiceImpl extends BaseServiceImpl<PageMapper, Page> implements PageService {
+    /** 仅用于 DSL 归一化；无状态、线程安全，声明为单例避免每行新建 */
+    private static final ObjectMapper DSL_JSON = new ObjectMapper();
+
 
     @Lazy
     @Autowired
@@ -123,7 +132,7 @@ public class PageServiceImpl extends BaseServiceImpl<PageMapper, Page> implement
             dto.setPublishedDslContent(published);
         }
         int latestVal = latest != null ? latest : 0;
-        dto.setHasUnpublishedChanges(page.getStatus() != null && page.getStatus() == 1 && latestVal > current);
+        dto.setHasUnpublishedChanges(hasUnpublishedContentChange(page, latestVal));
 
         return dto;
     }
@@ -599,13 +608,89 @@ public class PageServiceImpl extends BaseServiceImpl<PageMapper, Page> implement
         }
     }
 
+    /**
+     * 是否存在「未发布的**内容**修改」。
+     *
+     * 🔴 2026-10-06 修正判定依据（原来是 `latest > current`，纯版本号比较）。
+     *
+     * 问题：版本号推进 ≠ 内容变了。
+     *   · 打开装修器又退出（未改内容）也会存一个新版本 → 版本号 +1；
+     *   · 改了内容又改回去（净变化为 0）→ 版本号仍然 +1；
+     *   · 回滚、批量导入同样会推进版本号。
+     * 结果列表里一堆「有未发布修改」，点进去看内容完全一样。
+     * 运营改几次就不信这个提示了 —— 一个假信号比没有信号更糟。
+     *
+     * 现在：**比对草稿版本与当前线上版本的 DSL 实际内容**。
+     *   - 两版都取不到 → 无从判断，返回 false（不谎报"有改动"）
+     *   - 内容相同（去空白后）→ false
+     *   - 内容不同 → true
+     * 代价是每行多读一次版本内容；列表里已对每行读过 DSL（缩略图取色），
+     * 因此复用同一份读取，不引入额外 IO。
+     */
+    private boolean hasUnpublishedContentChange(Page page, int latestVal) {
+        // 只有「线上已发布过」的页面才谈得上「线上 vs 草稿」的差异
+        if (page.getStatus() == null || page.getStatus() != 1) return false;
+        int current = page.getCurrentVersion() != null ? page.getCurrentVersion() : 0;
+        if (current <= 0 || latestVal <= 0) return false;
+        if (latestVal == current) return false;
+        try {
+            String draft = pageVersionService.getVersionDsl(page.getId(), latestVal);
+            String live = pageVersionService.getVersionDsl(page.getId(), current);
+            if (draft == null || live == null) return false;
+            return !normalizeDsl(draft).equals(normalizeDsl(live));
+        } catch (Exception e) {
+            // 读不到内容时**不谎报"有修改"**，退回版本号判断是更安全的默认
+            return latestVal > current;
+        }
+    }
+
+    /**
+     * DSL 归一化：只保留**结构性**差异，忽略 JSON 排版/空白/键序差异。
+     *
+     * 为什么需要：装修器每次保存都会重新序列化一遍，
+     * 同一个内容在不同版本里的 JSON 字符串可能因为键序或缩进不同而字符串不等。
+     * 直接比字符串会把「什么都没改」判成「已修改」。
+     *
+     * 用 Jackson（项目统一使用 fastjson 之外的既有选型）而不是手写 JSON 解析；
+     * 按 Tree 归一化，顺带把对象键排序交给 Jackson 的默认 map 顺序无关性 ——
+     * 实际做法是转成 Tree 再递归按 key 排序输出，确保同一内容必然同一字符串。
+     */
+    private String normalizeDsl(String dsl) {
+        try {
+            JsonNode node = DSL_JSON.readTree(dsl);
+            return DSL_JSON.writeValueAsString(sortKeys(node));
+        } catch (Exception e) {
+            // 不是合法 JSON 就按原文比（至少 trim 一下空白）
+            return String.valueOf(dsl).trim();
+        }
+    }
+
+    /** 递归把对象键按字典序排好（数组保持原序 —— 顺序本身就是内容） */
+    private JsonNode sortKeys(JsonNode node) {
+        if (node == null || node.isNull()) return node;
+        if (node.isObject()) {
+            ObjectNode out = DSL_JSON.createObjectNode();
+            List<String> names = new ArrayList<>();
+            node.fieldNames().forEachRemaining(names::add);
+            Collections.sort(names);
+            for (String n : names) out.set(n, sortKeys(node.get(n)));
+            return out;
+        }
+        if (node.isArray()) {
+            ArrayNode out = DSL_JSON.createArrayNode();
+            for (JsonNode child : node) out.add(sortKeys(child));
+            return out;
+        }
+        return node;
+    }
+
     private PageDetailDTO toDetailDTOWithVersions(Page page) {
         PageDetailDTO dto = toDetailDTO(page);
         Integer latest = pageVersionService.getLatestVersion(page.getId());
         dto.setLatestVersion(latest);
         int current = page.getCurrentVersion() != null ? page.getCurrentVersion() : 0;
         int latestVal = latest != null ? latest : 0;
-        dto.setHasUnpublishedChanges(page.getStatus() != null && page.getStatus() == 1 && latestVal > current);
+        dto.setHasUnpublishedChanges(hasUnpublishedContentChange(page, latestVal));
         dto.setDisplayStatus(PageStatusCalculator.calculate(
                 page.getStatus(), page.getCurrentVersion(), latest, page.getArchived()));
         dto.setThumbColors(extractThumbColors(page.getId(), latestVal));

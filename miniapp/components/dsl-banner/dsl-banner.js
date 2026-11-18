@@ -33,6 +33,8 @@ Component({
     titleStyle: '',
     descStyle: '',
     interval: 3000,
+    // 滑动过渡时长（2026-10-06 新增，与 admin BANNER_DURATION 同区间同回落 420）
+    duration: 420,
     // 图片填充模式：cover → aspectFill（等比铺满）/ contain → aspectFit（完整留白）
     imageMode: 'aspectFill',
     indicatorClass: '',
@@ -77,6 +79,14 @@ Component({
         ? Math.min(rawInterval, 8000)
         : 3000
 
+      // 滑动过渡时长（2026-10-06 新增，与 admin 端 BANNER_DURATION 同区间同回落）
+      // ⚠️ 旧页面没有这个字段 → 回落 420，与升级前小程序默认 500 的差异被消除，
+      //    两端表现对齐（admin 端原先就是硬编码 420）。
+      const rawDuration = Number(c.duration)
+      const duration = Number.isFinite(rawDuration) && rawDuration >= 200
+        ? Math.min(rawDuration, 800)
+        : 420
+
       // 原生指示点只用于「圆点」形态，其余形态走自定义指示器
       const showNativeDots = indicatorType === 'dots'
       const customIndicator = indicatorType !== 'none' && indicatorType !== 'dots'
@@ -93,6 +103,7 @@ Component({
         titleStyle: this._titleStyle(c),
         descStyle: this._descStyle(c),
         interval,
+        duration,
         imageMode,
         indicatorClass: customIndicator ? this._indicatorClass(c) : '',
         indicatorStyle: customIndicator ? this._indicatorStyle(c) : '',

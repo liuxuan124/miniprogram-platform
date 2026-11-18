@@ -25,13 +25,13 @@
         <swiper
           :key="instanceKey"
           class="bnr-swiper"
-          :slides-per-view="1"
+          :slides-per-view="rootStylePeek.peekRatio"
           :space-between="0"
           :centered="isPeek"
           :loop="loopEnabled"
           :autoplay="autoplayEnabled"
           :delay="cfg.interval"
-          :speed="420"
+          :speed="cfg.duration"
           :allow-touch-move="allowTouch"
           :grab-cursor="false"
           :watch-overflow-slides="true"
@@ -69,7 +69,12 @@
               </div>
 
               <!-- 文字蒙层 + 标题层级 -->
-              <div v-if="hasText(item)" class="bnr-slide__mask" :style="maskStyle">
+              <div
+                v-if="hasText(item)"
+                class="bnr-slide__mask"
+                :class="{ 'bnr-slide__mask--no-indicator': !showIndicator }"
+                :style="maskStyle"
+              >
                 <div class="bnr-slide__text" :style="textAlignStyle">
                   <p v-if="item.title" class="bnr-slide__title" :style="titleStyle">{{ item.title }}</p>
                   <p v-if="item.subtitle" class="bnr-slide__desc" :style="descStyle">{{ item.subtitle }}</p>
@@ -191,11 +196,23 @@ interface BannerSlide extends BannerImageItem {
   src: string
 }
 
+/**
+ * 单张图的实际 src：正常用原图；加载失败时优先用自定义占位图。
+ * 🔴 2026-10-06 23:25 消费 `image_error_placeholder`：
+ *    该字段面板可配、schema 有、**小程序端已消费**，但 admin 渲染器不读 →
+ *    所见非所得（画布与真机表现不同）。现在两端一致。
+ */
+function slideSrc(item: BannerImageItem, key: string): string {
+  const url = String(item.image || '')
+  if (!looksLikeImageUrl(url)) return ''
+  if (!brokenKeys.value[key]) return url
+  return String(cfg.value.image_error_placeholder || '').trim()
+}
+
 const slides = computed<BannerSlide[]>(() =>
   visibleBannerImages(cfg.value.images).map((item, i) => {
     const key = item.id || `bnr_slide_${i}`
-    const url = String(item.image || '')
-    return { ...item, key, src: looksLikeImageUrl(url) && !brokenKeys.value[key] ? url : '' }
+    return { ...item, key, src: slideSrc(item, key), broken: brokenKeys.value[key] === true }
   }),
 )
 
@@ -219,12 +236,40 @@ const stageStyle = computed<Record<string, string>>(() => {
   return style
 })
 
+/**
+ * 舞台实测宽度（ResizeObserver 写入）：用于把 `peek_gutter` 的 px 露边
+ * 反推成 Swiper 的 slidesPerView。没有它就只能写死 1.18，用户调滑块无反应。
+ */
+const stageWidth = ref(0)
+/** 由 peek_gutter 推出的 slidesPerView（1 = 不露边） */
+const rootStylePeek = ref<{ peekRatio: number; peekPx: number }>({ peekRatio: 1, peekPx: 0 })
+
 const rootStyle = computed<Record<string, string>>(() => {
   const p = cfg.value
   const style: Record<string, string> = {}
   if (p.layout_mode === 'card') {
     style.paddingLeft = `${p.page_padding}px`
     style.paddingRight = `${p.page_padding}px`
+  }
+  /*
+   * 🔴 2026-10-06 23:25 让 `peek_gutter` 真正生效（需求 3.1「左右露出下一张」）。
+   *
+   * 之前这个字段在面板里可配、schema 里归一化，但**渲染器与小程序端都从不读它**
+   * → 运营拖滑块画布纹丝不动，是典型的「可编辑但不生效」。
+   * 露边效果靠 Swiper 的 `slidesPerView` + `centered` 实现：
+   * 视口宽度 = (1 - ratio) × 舞台宽，两侧各露出 ratio/2，
+   * 于是「露出量」可以按 px 精确反推成比例，而不是只靠 slidesPerView 写死 1.18。
+   */
+  if (isPeek.value) {
+    const stageW = stageWidth.value
+    if (stageW > 0) {
+      const peekPx = clampNumber(p.peek_gutter, 0, 120, 1, 20)
+      // 两侧各露 peekPx → 可见宽度 = stageW - 2 * peekPx
+      const visibleRatio = Math.max(0.45, Math.min(0.98, (stageW - peekPx * 2) / stageW))
+      rootStylePeek.value = { peekRatio: visibleRatio, peekPx }
+    }
+  } else {
+    rootStylePeek.value = { peekRatio: 1, peekPx: 0 }
   }
   if (p.shadow === 'soft') style.boxShadow = '0 2px 10px rgba(15, 23, 42, 0.10)'
   else if (p.shadow === 'float') style.boxShadow = '0 10px 28px rgba(15, 23, 42, 0.18)'
@@ -303,6 +348,9 @@ function barStyle(idx: number): Record<string, string | number> {
 /* ---------------- 播放逻辑 ---------------- */
 const autoplayEnabled = computed(() => {
   if (!cfg.value.autoplay) return false
+  // 🔴 面板点了「测试播放」→ 临时解除编辑态的暂停（需求 5：编辑态要有测试入口）。
+  //    只影响画布预览，不改 props.autoplay；退出测试（playing=false）即恢复暂停。
+  if (previewPlayRequest.value === true) return slides.value.length > 1
   // 编辑态不自动轮播：运营看配置时图片一直动会点不准
   if (editLock.value) return false
   return slides.value.length > 1
@@ -423,19 +471,77 @@ watch(
   { flush: 'post' },
 )
 
-/** 容器尺寸变化（切设备/缩放）→ 重算居中与分页偏移 */
+/**
+ * 容器尺寸变化（切设备/缩放）→ 重算居中与分页偏移。
+ * 🔴 2026-10-06 额外记录实测宽度：`peek_gutter`（露边 px）需要靠它反推
+ *    slidesPerView，否则「左右露出」只能写死、用户调滑块无反应。
+ */
 let resizeObserver: ResizeObserver | null = null
 function observeRoot() {
   if (typeof ResizeObserver === 'undefined' || !rootEl.value) return
-  resizeObserver = new ResizeObserver(() => swiper.value?.update())
+  const syncWidth = () => {
+    stageWidth.value = rootEl.value?.clientWidth ?? 0
+  }
+  syncWidth()
+  resizeObserver = new ResizeObserver(() => {
+    syncWidth()
+    swiper.value?.update()
+  })
   resizeObserver.observe(rootEl.value)
 }
+
+/** 面板宽度变化也要重算露边比例（属性面板折叠/展开会改变可用宽度） */
+watch(() => cfg.value.peek_gutter, () => {
+  if (isPeek.value) {
+    const stageW = stageWidth.value
+    if (stageW > 0) {
+      const peekPx = clampNumber(cfg.value.peek_gutter, 0, 120, 1, 20)
+      const visibleRatio = Math.max(0.45, Math.min(0.98, (stageW - peekPx * 2) / stageW))
+      rootStylePeek.value = { peekRatio: visibleRatio, peekPx }
+    }
+  }
+})
 
 onBeforeUnmount(() => {
   destroySwiper()
   resizeObserver?.disconnect()
   resizeObserver = null
+  window.removeEventListener(BANNER_PREVIEW_EVENT, onPanelPreview as EventListener)
 })
+
+/* =====================================================================
+ * 面板 ↔ 画布联动（需求 5）
+ * =====================================================================
+ * 面板用 window CustomEvent 通知，避免把「当前预览第几张 / 是否测试播放」
+ * 一路透传成 props —— 那两个值**只是编辑辅助**：
+ *   · 不写进组件 props（不产生 DSL 字段）
+ *   · 小程序端读不到，不随发布上线
+ *   · 不进撤销历史（切图不该算一次业务改动）
+ * ⚠️ 测试播放时关掉 allowTouch 之外还要放开 autoplay：
+ *    editLock 是「编辑态锁播放」的开关，测试播放要临时解除。
+ */
+const BANNER_PREVIEW_EVENT = 'wb:banner-preview'
+/** 面板请求的预览位置（-1 = 不指定） */
+const previewTarget = ref(-1)
+/** 面板请求的测试播放态（null = 未指定，沿用内部状态） */
+const previewPlayRequest = ref<boolean | null>(null)
+
+function onPanelPreview(e: Event) {
+  const detail = (e as CustomEvent).detail || {}
+  if (typeof detail.index === 'number') {
+    const n = slides.value.length
+    if (n > 0) {
+      const i = Math.max(0, Math.min(n - 1, detail.index))
+      previewTarget.value = i
+      swiper.value?.slideTo(i, 0)
+    }
+  }
+  if (typeof detail.playing === 'boolean') previewPlayRequest.value = detail.playing
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(BANNER_PREVIEW_EVENT, onPanelPreview as EventListener)
+}
 
 queueMicrotask(() => observeRoot())
 </script>
@@ -539,7 +645,17 @@ queueMicrotask(() => observeRoot())
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
-  padding: 26px 12px 12px;
+  /*
+   * 🔴 2026-10-06 底部留白 12 → 28px：与指示器（bottom:8px + 高约 6px）避让。
+   * 原来 12px 时，窄比例（如 2.35:1）下文案最后一行的下沿
+   * 正好压在指示器上 —— 需求「指示器与文案、气泡不能互相遮挡」。
+   * 指示器隐藏时用 .bnr-slide--no-indicator 收回，避免白占空间。
+   */
+  padding: 26px 12px 28px;
+}
+/* 指示器隐藏时无需为它留白 */
+.bnr-slide__mask--no-indicator {
+  padding-bottom: 12px;
 }
 
 .bnr-slide__text {
@@ -628,8 +744,16 @@ queueMicrotask(() => observeRoot())
   padding: 8px 12px 0;
 }
 
-.bnr-indicator--outside .bnr-indicator__bar { background: #d8d2c8; }
-.bnr-indicator--outside .bnr-indicator__bar.is-on { background: var(--el-color-primary, #c08e6e); }
+/*
+ * 🔴 2026-10-06 删除 `outside` 位置对指示器配色的**硬编码覆盖**：
+ *   .bnr-indicator--outside .bnr-indicator__bar { background: #d8d2c8 }        ← 删
+ *   .bnr-indicator--outside .bnr-indicator__bar.is-on { background: var(--el-color-primary) }  ← 删
+ * 后果是：面板里调「激活颜色 / 未激活色」，一旦指示器位置选「图片外侧」就**完全不生效**
+ * —— 又一个「可编辑但不生效」。现在配色统一走 barStyle() 的内联值。
+ *
+ * outside 位置在浅色页面底上，默认色若与背景撞色由用户自行调整，
+ * 不再由代码强行改成一套与面板不一致的颜色。
+ */
 
 .bnr-indicator__dot {
   width: 5px;

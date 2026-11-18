@@ -76,12 +76,68 @@
           />
         </div>
       </template>
+
+      <!--
+        整条标签栏背景（2026-10-11 新增）。
+        🔴 与上面三个颜色字段是**两条通道**，刻意不放进 COLOR_FIELDS：
+          - 那三个是「分段」的前景色 / 激活底色，受「继承品牌色」管辖；
+          - 这一条是**整条栏**的底色（三条外观都吃），继承品牌色不该管它，
+            否则勾上继承后就没法单独给标签栏垫一层底。
+        三态：未设置（空）/ 透明 / 具体颜色 —— 见下方 onBarBgUpdate / onBarTransparentToggle。
+      -->
+      <div class="color-line" :class="{ 'is-inherited': isBarTransparent }">
+        <span class="color-line__lab">
+          标签栏背景
+          <el-tooltip content="整条标签栏的底色（不只激活那一项）。留空 = 跟随默认外观：不吸顶时透明、吸顶时用主题底色。" placement="top" :show-after="200">
+            <span class="pf-q" role="button" tabindex="0">?</span>
+          </el-tooltip>
+        </span>
+        <span v-if="isBarTransparent" class="pf-tag-inherit">透明中</span>
+        <ColorInputRow
+          v-else
+          :model-value="tabStyle.bar_bg"
+          size="small"
+          :show-alpha="true"
+          aria-label="标签栏背景色"
+          @update:model-value="onBarBgUpdate"
+        />
+      </div>
+
+      <div class="switch-row">
+        <span class="switch-row__lab">
+          背景透明
+          <el-tooltip content="整条标签栏不铺底色。适合页面已有通栏背景、或希望滚动时内容直接透到标签栏后面。开启会清掉上面的自定义色。" placement="top" :show-after="200">
+            <span class="pf-q" role="button" tabindex="0">?</span>
+          </el-tooltip>
+        </span>
+        <el-switch
+          :model-value="isBarTransparent"
+          @change="onBarTransparentToggle"
+        />
+      </div>
     </StyleFoldGroup>
 
     <StyleFoldGroup v-model:open="cardOpen" title="卡片与列表" :summary="cardSummary">
+      <!--
+        三层留白从外到内排列，命名必须让运营一眼分清（2026-10-11）：
+          列表外侧留白 = 卡片区 ↔ 组件外边缘
+          卡片下间距   = 卡片 ↔ 卡片
+          卡片内边距   = 卡片内容 ↔ 卡片边缘
+        另外组件自身还有「外边距」（在上一组「布局与间距」），那是组件 ↔ 屏幕/相邻组件。
+      -->
+      <CompactSpacingBox
+        label="列表外侧留白"
+        hint="卡片区与组件外边缘之间的距离，即列表容器的内边距。上下左右可分别设置。与卡片内边距、卡片下间距是三件事。"
+        :model-value="cardStyle.container_pad"
+        :max="CONTAINER_PAD_MAX"
+        :linked="containerPadLinked"
+        @update:linked="containerPadLinked = $event"
+        @update:model-value="onContainerPadPatch"
+      />
+
       <CompactSliderRow
         label="卡片下间距"
-        hint="本卡片与上一条卡片之间的距离。"
+        hint="卡片与卡片之间的距离。与「列表外侧留白」不同：那个是卡片区到组件边缘。"
         :model-value="cardStyle.margin_bottom"
         :min="0"
         :max="40"
@@ -91,7 +147,7 @@
 
       <CompactSliderRow
         label="卡片内边距"
-        hint="卡片内容与卡片边缘的距离。注意与组件整体的外边距是两回事。"
+        hint="卡片内容与卡片自身边缘的距离（卡片「里面」）。与上面两项的外侧留白互不影响。"
         :model-value="cardStyle.padding"
         :min="0"
         :max="28"
@@ -191,14 +247,19 @@
 import { computed, ref } from 'vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
 import ColorFieldRow from './ColorFieldRow.vue'
+import ColorInputRow from '@/components/ColorInputRow.vue'
 import CompactSliderRow from '../CompactSliderRow.vue'
+import CompactSpacingBox from '../CompactSpacingBox.vue'
 import StyleFoldGroup from '../StyleFoldGroup.vue'
 import { usePageStore } from '@/stores/page'
 import {
+  PLANET_BAR_BG_TRANSPARENT,
   PLANET_CARD_RADII,
   PLANET_CLAMP_MAX,
+  PLANET_CONTAINER_PAD_MAX,
   PLANET_SHADOWS,
   PLANET_TAB_STYLES,
+  isPlanetSpacingUniform,
   normalizePlanetCardStyle,
   normalizePlanetTabStyle,
   normalizePlanetVisibility,
@@ -218,6 +279,7 @@ const OFFSET_MODE_OPTIONS = [
 const RADII = PLANET_CARD_RADII
 const SHADOWS = PLANET_SHADOWS
 const CLAMP_MAX = PLANET_CLAMP_MAX
+const CONTAINER_PAD_MAX = PLANET_CONTAINER_PAD_MAX
 const IMAGE_RATIO_OPTIONS = [
   { value: 'square', label: '九宫格 1:1', title: '裁成正方形，版面整齐' },
   { value: 'auto', label: '原图比例', title: '保留原始宽高比，长图不裁' },
@@ -227,6 +289,21 @@ const IMAGE_RATIO_OPTIONS = [
 const tabOpen = ref(true)
 const cardOpen = ref(false)
 const visOpen = ref(false)
+
+/**
+ * 「列表外侧留白」的四向联动态。
+ * 🔴 属**面板级 UI 状态**（不写 store、不进 DSL），切组件必须回到默认联动 ——
+ *    本组件由 PropsPanel 以 `:key="panelKey"` 挂载，切换选中组件时实例被重建，
+ *    这里的 ref 天然复位（同 PropsPanel 里 marginLinked 的处理口径）。
+ *    若只给容器加组件、不加这个 ref，会出现「上一个组件设了分别设置，
+ *    新组件默认四向不同却显示成分别设置」的残留。
+ *
+ * ⚠️ 默认 **false（分别设置）** 而非 true：本字段的默认值是 `上0 / 右16 / 下0 / 左16`
+ *    （= 改动前写死在卡片 margin 里的横向留白），**四向并不一致**。
+ *    标成「四向联动」是在撒谎；标「分别设置」+ 摘要行如实列出四边才是对的。
+ *    想要四向一致时点链条按钮，组件会明确提示「将统一为 0px（上边的值）」。
+ */
+const containerPadLinked = ref(false)
 
 /** 三色字段：与 normalizePlanetTabStyle 的字段名一一对应 */
 const COLOR_FIELDS: Array<{ field: 'active_bg' | 'active_text' | 'text'; label: string; hint: string }> = [
@@ -239,6 +316,9 @@ const tabStyle = computed(() => normalizePlanetTabStyle(data.tabStyle))
 const cardStyle = computed(() => normalizePlanetCardStyle(data.cardStyle))
 const visibility = computed(() => normalizePlanetVisibility(data.visibility))
 
+/** 标签栏是否处于「显式透明」（区别于「未设置」= 空串） */
+const isBarTransparent = computed(() => tabStyle.value.bar_bg === PLANET_BAR_BG_TRANSPARENT)
+
 /** 折叠摘要：全部收起也能扫完配置 */
 const tabSummary = computed(() => {
   const v = tabStyle.value
@@ -250,12 +330,20 @@ const tabSummary = computed(() => {
   ]
   if (v.sticky) parts.push(v.sticky_offset_mode === 'manual' ? `吸顶 ${v.sticky_offset}px` : '吸顶')
   if (v.inherit_brand) parts.push('继承品牌色')
+  // 整条栏底色只在**配了**时才占摘要位置：三态里「未设置」是绝大多数情况，
+  // 每次都显示「栏底默认」会把摘要挤长且没有信息量。
+  if (v.bar_bg === PLANET_BAR_BG_TRANSPARENT) parts.push('栏底透明')
+  else if (v.bar_bg) parts.push('栏底自定义')
   return parts.join(' · ')
 })
 
 const cardSummary = computed(() => {
   const c = cardStyle.value
-  return `圆角 ${c.radius} · 内边距 ${c.padding} · 下间距 ${c.margin_bottom}`
+  const pad = c.container_pad
+  const outer = isPlanetSpacingUniform(pad)
+    ? `外侧 ${pad.top}`
+    : `外侧 ${pad.top}/${pad.right}/${pad.bottom}/${pad.left}`
+  return `圆角 ${c.radius} · ${outer} · 内边距 ${c.padding} · 下间距 ${c.margin_bottom}`
 })
 
 const visSummary = computed(() => {
@@ -294,8 +382,33 @@ function onColorUpdate(payload: { field: string; value: string | null }) {
   patchTabStyle({ [payload.field]: payload.value || '' })
 }
 
+/**
+ * 整条标签栏背景：null（点 × 清除）落回**空串 = 未设置**，不是 'transparent'。
+ * 🔴 「未设置」与「透明」是两种语义，混掉就等于把「清除」变成「透明」——
+ *    吸顶时标签栏不再铺底，滚上来的卡片会从它后面透出来，而运营以为自己只是清了颜色。
+ */
+function onBarBgUpdate(v: string | null) {
+  patchTabStyle({ bar_bg: v || '' })
+}
+
+/** 「背景透明」开关：开 = 'transparent'，关 = 未设置（会清掉自定义色，字段提示里已写明） */
+function onBarTransparentToggle(v: boolean) {
+  patchTabStyle({ bar_bg: v ? PLANET_BAR_BG_TRANSPARENT : '' })
+}
+
 function patchCardStyle(partial: Record<string, unknown>) {
   emit('update', { cardStyle: { ...cardStyle.value, ...partial } })
+}
+
+/**
+ * 列表外侧留白（四向）。
+ * 🔴 CompactSpacingBox 在「分别设置」态只 emit **变动的那一边**，
+ *    而 store 的 updateComponentProps 是浅合并 —— 直接把 partial 当
+ *    `container_pad` 塞进去，会把另外三边整块替换掉（改「上」结果「左右 16 → 0」）。
+ *    必须先与当前值合并，再整对象回写。
+ */
+function onContainerPadPatch(partial: Record<string, number>) {
+  patchCardStyle({ container_pad: { ...cardStyle.value.container_pad, ...partial } })
 }
 
 /**

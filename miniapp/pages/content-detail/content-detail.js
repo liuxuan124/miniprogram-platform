@@ -431,6 +431,21 @@ Page({
     isWarmArticle: false,
     isWarmNote: false,
     statusBarHeight: getStatusBarHeight(),
+    /**
+     * 🔴 2026-10-07 需求六：详情页模板配置。
+     * 缺省值必须与 `services/system.js` 的 `normalizeContentDetailConfig(null)`
+     * **逐字一致** —— 页面先渲染一次再异步覆盖，两边不一致会首屏闪一下旧版式。
+     * （跨端一致性由 admin/src/components/miniapp-builder/contentDetailTemplates.spec.ts 锁）
+     */
+    detailCfg: {
+      template: 'classic',
+      showAuthorCard: true,
+      showTags: true,
+      showReadProgress: true,
+      showRelatedReads: true,
+      showRelatedProducts: true,
+      showRecommend: true,
+    },
   },
 
   onCommentAvatarError(e) {
@@ -470,7 +485,28 @@ Page({
     this._contentId = String(id).trim()
     this.setData({ commentEnabled: getCommentEnabledSync() })
     this._loadMemberWallConfig()
+    this._loadDetailTemplateConfig()
     this._loadArticleDetail(this._contentId)
+  },
+
+  /**
+   * 详情页模板配置（2026-10-07 需求六）。
+   *
+   * ⚠️ **评论不在这里控**：`commentEnabled` 来自全局功能开关
+   *（`getCommentEnabledSync()`），本页再加一个开关就是两个真相源。
+   *
+   * ⚠️ 失败静默：拉不到配置就用 data 里的默认值（=线上结构），
+   * 详情页是核心页面，不能因为一个版式配置读不到就打不开。
+   */
+  _loadDetailTemplateConfig() {
+    SystemService.fetchSystemConfig(false)
+      .then((cfg) => {
+        const dc = cfg && cfg.contentDetailConfig
+        if (dc && typeof dc === 'object') {
+          this.setData({ detailCfg: dc })
+        }
+      })
+      .catch(() => { /* 保留默认：等于改造前线上结构 */ })
   },
 
   _loadMemberWallConfig() {

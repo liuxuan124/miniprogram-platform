@@ -120,6 +120,59 @@ export interface ArticleFeedProps {
   show_category_tabs: boolean
   tab_style: FeedTabStyle
   tab_show_all: boolean
+  /**
+   * 「全部」标签文案（2026-10-07 新增）。
+   * 🔴 原来两端都**硬编码** '全部'：admin `withAllCategoryTab`、miniapp `dsl-article-feed.js:260`。
+   *    运营想改成「推荐 / 全部 / 不限」改不了。
+   * ⚠️ 默认 '全部' = 与升级前逐字一致 → 旧页面外观不变。
+   */
+  tab_all_label: string
+  /**
+   * 是否让选中色继承品牌主色（2026-10-07 新增）。
+   * 🔴 原来选中色**写死** `var(--theme-primary)`，换品牌色时导航跟着变 ——
+   *    这本身是合理默认，但运营想给导航单独指定品牌色时就无能为力。
+   * ⚠️ 默认 true = 完全保持现状（跟随品牌色）。
+   * ⚠️ 置 false 时才使用下面两个 tab_active_* 字段。
+   */
+  tab_inherit_brand: boolean
+  /** 选中态文字色（仅 tab_inherit_brand=false 时生效）。空 = 与未选中同色 */
+  tab_active_color: string
+  /** 选中态背景色（仅 tab_inherit_brand=false 时生效）。空 = 不铺底 */
+  tab_active_bg: string
+  /** 未选中态文字色。空 = 用主题次要灰 */
+  tab_text_color: string
+  /** 导航条背景色。空 = 按形态取默认（pill/segmented 白、underline 透明） */
+  tab_bg: string
+  /** 导航条圆角 px。0 = 直角 */
+  tab_radius: number
+  /** 导航条内边距 - 水平 px */
+  tab_padding_x: number
+  /** 导航条内边距 - 垂直 px */
+  tab_padding_y: number
+  /** 分类项之间的间距 px */
+  tab_gap: number
+  /** 分类项字号 px */
+  tab_font_size: number
+  /** 分类项字重 */
+  tab_font_weight: number
+  /** 分类项圆角 px */
+  tab_item_radius: number
+  /** 分类项横向内边距 px */
+  tab_item_padding_x: number
+  /**
+   * 导航条底部分隔线颜色。空 = 不画线。
+   * ⚠️ 默认 '' = 不画（pill/segmented 原来就没有底线；underline 原来用 border-bottom:0）。
+   */
+  tab_divider_color: string
+  /**
+   * 下划线形态的指示线颜色。空 = 跟随选中文字色。
+   * 仅 tab_style==='underline' 时生效。
+   */
+  tab_indicator_color: string
+  /** 下划线厚度 px。仅 underline 形态生效 */
+  tab_indicator_size: number
+  /** 导航条与下方文章列表的间距 px */
+  tab_margin_bottom: number
 
   /* ---- 加载与分页 ---- */
   load_mode: FeedLoadMode
@@ -185,8 +238,27 @@ export interface ArticleFeedProps {
   card_margin: number
   title_font_size: number
   title_bold: boolean
+  /**
+   * 标题颜色（2026-10-07 新增）。
+   * ⚠️ 默认 '' = 走 CSS 变量（旧页面外观不变）。
+   * 📌 与「导航未选中色」完全独立：改导航不影响文章标题，反之亦然。
+   */
+  title_color: string
   subtitle_font_size: number
   subtitle_color: string
+  /**
+   * 卡片圆角（2026-10-07 新增）。
+   * 🔴 原先面板上有个叫「卡片圆角」的控件，实际绑的是 `cover_radius`（改的是**封面**圆角）
+   *    —— 面板文案与实际作用对象不符。现拆开：cover_radius 只管封面，card_radius 只管卡片。
+   * ⚠️ 默认 12 = 原 CSS `var(--card-radius, 12px)` 的兜底值 → 旧页面外观不变。
+   */
+  card_radius: number
+  /**
+   * 卡片背景色（2026-10-07 新增）。
+   * ⚠️ 默认 '' = 各版式沿用原硬编码（card #fff / list 透明 / editorial 透明）。
+   *    刻意不给 '#fff'：list 与 editorial 原本就是透明底，填死会让它们变白卡片。
+   */
+  card_bg: string
 
   /* ---- 来源标签（沿用既有字段） ---- */
   show_source_tag: boolean
@@ -211,9 +283,48 @@ export const PAGE_SIZE = { min: 5, max: 30, step: 1, fallback: 10 } as const
 export const MAX_COUNT = { min: 0, max: 200, step: 1, fallback: 0 } as const
 export const ITEM_GAP = { min: 4, max: 24, step: 1, fallback: 8 } as const
 export const CARD_MARGIN = { min: 0, max: 24, step: 1, fallback: 0 } as const
+/** 卡片圆角：默认 12 = 原 CSS var(--card-radius, 12px) 的兜底值 */
+export const CARD_RADIUS = { min: 0, max: 24, step: 1, fallback: 12 } as const
 export const TITLE_FONT_SIZE = { min: 11, max: 24, step: 1, fallback: 13 } as const
 export const SUBTITLE_FONT_SIZE = { min: 9, max: 18, step: 1, fallback: 11 } as const
 export const EXCERPT_LINES = { min: 1, max: 3, step: 1, fallback: 2 } as const
+
+/* =====================================================================
+ * 分类导航外观（2026-10-07）
+ * ---------------------------------------------------------------------
+ * 🔴🔴 需求背景：导航栏的 **18 个外观维度全部硬编码在渲染器的 <style scoped> 里**
+ *   （nav 背景 #fff、tab 文字色 #94a3b8、字号 14px、圆角 8px、gap 8px…），
+ *   面板上**一个字段都没有** → 运营想改导航配色完全无从下手。
+ *
+ * ⚠️⚠️ 所有 fallback **必须等于原硬编码值**，否则旧页面外观会变：
+ *   tab_bg=''            → 按形态取默认（pill/segmented #fff、underline transparent），
+ *                          刻意**不填 '#fff'**：underline 形态原本是透明，填死会让它变白底
+ *   tab_text_color=''    → 未选中色走 CSS 的 #94a3b8
+ *   tab_inherit_brand=true → 选中色继续跟随 var(--theme-primary)
+ *   tab_indicator_size=2 → 与原 `inset 0 -2px 0` 的 2px 逐字一致
+ */
+export const TAB_FONT_SIZE = { min: 11, max: 20, step: 1, fallback: 14 } as const
+export const TAB_FONT_WEIGHT_OPTIONS = [
+  { value: 400, label: '常规' },
+  { value: 500, label: '中等' },
+  { value: 600, label: '半粗' },
+  { value: 700, label: '加粗' },
+] as const
+export const TAB_PADDING_X = { min: 0, max: 24, step: 1, fallback: 12 } as const
+export const TAB_PADDING_Y = { min: 0, max: 20, step: 1, fallback: 6 } as const
+export const TAB_GAP = { min: 0, max: 24, step: 1, fallback: 8 } as const
+export const TAB_RADIUS = { min: 0, max: 24, step: 1, fallback: 0 } as const
+export const TAB_ITEM_RADIUS = { min: 0, max: 20, step: 1, fallback: 8 } as const
+export const TAB_ITEM_PADDING_X = { min: 4, max: 24, step: 1, fallback: 14 } as const
+export const TAB_INDICATOR_SIZE = { min: 1, max: 6, step: 1, fallback: 2 } as const
+export const TAB_MARGIN_BOTTOM = { min: 0, max: 24, step: 1, fallback: 10 } as const
+
+/** 导航形态说明（供可视化预设与提示文案复用，避免三处各写一遍） */
+export const FEED_TAB_STYLE_DESC: Record<FeedTabStyle, string> = {
+  pill: '圆角胶囊块，选中项铺浅色底',
+  underline: '极简文字，选中项下方一条指示线',
+  segmented: '整条浅底凹槽，选中项为白色块',
+}
 
 /** 置顶上限：需求明确最多 3 篇 */
 export const PIN_MAX_LIMIT = 3
@@ -305,6 +416,25 @@ export const ARTICLE_FEED_DEFAULT_PROPS: ArticleFeedProps = {
   show_category_tabs: false,
   tab_style: 'pill',
   tab_show_all: true,
+  // 🔴 导航外观默认值全部「等于原硬编码值」或留空由 CSS 兜底 → 旧页面外观零变化
+  tab_all_label: '全部',
+  tab_inherit_brand: true,
+  tab_active_color: '',
+  tab_active_bg: '',
+  tab_text_color: '',
+  tab_bg: '',
+  tab_radius: TAB_RADIUS.fallback,
+  tab_padding_x: TAB_PADDING_X.fallback,
+  tab_padding_y: TAB_PADDING_Y.fallback,
+  tab_gap: TAB_GAP.fallback,
+  tab_font_size: TAB_FONT_SIZE.fallback,
+  tab_font_weight: 400,
+  tab_item_radius: TAB_ITEM_RADIUS.fallback,
+  tab_item_padding_x: TAB_ITEM_PADDING_X.fallback,
+  tab_divider_color: '',
+  tab_indicator_color: '',
+  tab_indicator_size: TAB_INDICATOR_SIZE.fallback,
+  tab_margin_bottom: TAB_MARGIN_BOTTOM.fallback,
 
   load_mode: 'infinite',
   page_size: PAGE_SIZE.fallback,
@@ -347,8 +477,11 @@ export const ARTICLE_FEED_DEFAULT_PROPS: ArticleFeedProps = {
   card_margin: CARD_MARGIN.fallback,
   title_font_size: TITLE_FONT_SIZE.fallback,
   title_bold: false,
+  title_color: '',
   subtitle_font_size: SUBTITLE_FONT_SIZE.fallback,
   subtitle_color: '#94a3b8',
+  card_radius: CARD_RADIUS.fallback,
+  card_bg: '',
 
   show_source_tag: false,
   source_tag_position: 'meta',
@@ -484,6 +617,31 @@ export function normalizeArticleFeedProps(raw: Record<string, any> | undefined |
     show_category_tabs: p.show_category_tabs === undefined ? false : !!p.show_category_tabs,
     tab_style: pickEnum(p.tab_style, ['pill', 'underline', 'segmented'] as const, 'pill'),
     tab_show_all: p.tab_show_all === undefined ? true : !!p.tab_show_all,
+    // ⚠️ 字符串字段一律用 `typeof === 'string'` 判空再兜底，
+    //    不能用 `|| default` —— 那会把「显式填空字符串」误当成「没配」。
+    tab_all_label: typeof p.tab_all_label === 'string' && p.tab_all_label.trim()
+      ? p.tab_all_label.trim()
+      : '全部',
+    tab_inherit_brand: p.tab_inherit_brand === undefined ? true : !!p.tab_inherit_brand,
+    tab_active_color: typeof p.tab_active_color === 'string' ? p.tab_active_color.trim() : '',
+    tab_active_bg: typeof p.tab_active_bg === 'string' ? p.tab_active_bg.trim() : '',
+    tab_text_color: typeof p.tab_text_color === 'string' ? p.tab_text_color.trim() : '',
+    tab_bg: typeof p.tab_bg === 'string' ? p.tab_bg.trim() : '',
+    tab_divider_color: typeof p.tab_divider_color === 'string' ? p.tab_divider_color.trim() : '',
+    tab_indicator_color: typeof p.tab_indicator_color === 'string' ? p.tab_indicator_color.trim() : '',
+    tab_radius: clampFeedNumber(p.tab_radius, TAB_RADIUS.min, TAB_RADIUS.max, TAB_RADIUS.step, TAB_RADIUS.fallback),
+    tab_padding_x: clampFeedNumber(p.tab_padding_x, TAB_PADDING_X.min, TAB_PADDING_X.max, TAB_PADDING_X.step, TAB_PADDING_X.fallback),
+    tab_padding_y: clampFeedNumber(p.tab_padding_y, TAB_PADDING_Y.min, TAB_PADDING_Y.max, TAB_PADDING_Y.step, TAB_PADDING_Y.fallback),
+    tab_gap: clampFeedNumber(p.tab_gap, TAB_GAP.min, TAB_GAP.max, TAB_GAP.step, TAB_GAP.fallback),
+    tab_font_size: clampFeedNumber(p.tab_font_size, TAB_FONT_SIZE.min, TAB_FONT_SIZE.max, TAB_FONT_SIZE.step, TAB_FONT_SIZE.fallback),
+    // 字重只认四个档位；脏值（如 650、'bold'、null）回落 400
+    tab_font_weight: ([400, 500, 600, 700] as const).includes(Number(p.tab_font_weight) as 400)
+      ? Number(p.tab_font_weight) as 400 | 500 | 600 | 700
+      : 400,
+    tab_item_radius: clampFeedNumber(p.tab_item_radius, TAB_ITEM_RADIUS.min, TAB_ITEM_RADIUS.max, TAB_ITEM_RADIUS.step, TAB_ITEM_RADIUS.fallback),
+    tab_item_padding_x: clampFeedNumber(p.tab_item_padding_x, TAB_ITEM_PADDING_X.min, TAB_ITEM_PADDING_X.max, TAB_ITEM_PADDING_X.step, TAB_ITEM_PADDING_X.fallback),
+    tab_indicator_size: clampFeedNumber(p.tab_indicator_size, TAB_INDICATOR_SIZE.min, TAB_INDICATOR_SIZE.max, TAB_INDICATOR_SIZE.step, TAB_INDICATOR_SIZE.fallback),
+    tab_margin_bottom: clampFeedNumber(p.tab_margin_bottom, TAB_MARGIN_BOTTOM.min, TAB_MARGIN_BOTTOM.max, TAB_MARGIN_BOTTOM.step, TAB_MARGIN_BOTTOM.fallback),
 
     load_mode: pickEnum(p.load_mode, ['infinite', 'button', 'pager'] as const, 'infinite'),
     page_size: clampFeedNumber(p.page_size, PAGE_SIZE.min, PAGE_SIZE.max, PAGE_SIZE.step, PAGE_SIZE.fallback),
@@ -532,6 +690,9 @@ export function normalizeArticleFeedProps(raw: Record<string, any> | undefined |
     item_gap: clampFeedNumber(p.item_gap, ITEM_GAP.min, ITEM_GAP.max, ITEM_GAP.step, ITEM_GAP.fallback),
     card_margin: clampFeedNumber(p.card_margin, CARD_MARGIN.min, CARD_MARGIN.max, CARD_MARGIN.step, CARD_MARGIN.fallback),
     title_font_size: clampFeedNumber(p.title_font_size, TITLE_FONT_SIZE.min, TITLE_FONT_SIZE.max, TITLE_FONT_SIZE.step, TITLE_FONT_SIZE.fallback),
+    title_color: typeof p.title_color === 'string' ? p.title_color.trim() : '',
+    card_radius: clampFeedNumber(p.card_radius, CARD_RADIUS.min, CARD_RADIUS.max, CARD_RADIUS.step, CARD_RADIUS.fallback),
+    card_bg: typeof p.card_bg === 'string' ? p.card_bg.trim() : '',
     title_bold: p.title_bold === undefined ? false : !!p.title_bold,
     subtitle_font_size: clampFeedNumber(p.subtitle_font_size, SUBTITLE_FONT_SIZE.min, SUBTITLE_FONT_SIZE.max, SUBTITLE_FONT_SIZE.step, SUBTITLE_FONT_SIZE.fallback),
     subtitle_color: String(p.subtitle_color || ARTICLE_FEED_DEFAULT_PROPS.subtitle_color),

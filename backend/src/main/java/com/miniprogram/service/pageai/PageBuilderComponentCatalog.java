@@ -224,6 +224,81 @@ public final class PageBuilderComponentCatalog {
         add("warm_mine", "暖阁我的模板", "content", "none", null,
                 "暖阁我的壳,个人中心壳",
                 "title", "", "tap", "");
+        // ══ 2026-10-07 补齐：装修器新增 23 个组件，此前目录只登记 58/81，
+        // PageBuilderComponentCatalogTest 因此失败、mvn package 整体跑不通。
+        // 🔴 propKeys 不是猜的 —— 逐个从 components/page-builder/*/*/schema.ts
+        //    的 `export interface *Props` 提取（组件默认值与归一化的单一真相源），
+        //    audio 从 props/AudioProps.vue 实测。凭组件名编字段会让 AI 搭出
+        //    渲染器读不到的配置，且不报错。
+        add("planet_qa_card", "星球精选问答卡", "planet", "content", "",
+                "星球精选问答卡",
+                "title,subtitle,items,limit,summaryLines,showViews,showLikes,moreText,moreLink,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("planet_ask_banner", "星球提问引导条", "planet", "none", null,
+                "星球提问引导条",
+                "title,subtitle,hostAvatar,hostName,hostRole,answeredCount,responseSla,ctaText,showSla,askLink,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("planet_members_strip", "星球成员条", "planet", "none", null,
+                "星球成员条",
+                "title,members,maxVisible,showName,showMoreBubble,moreCount,emptyText,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("planet_challenge_card", "星球挑战卡", "planet", "none", null,
+                "星球挑战卡",
+                "title,cycleStart,cycleEnd,totalDays,checkedDays,streakDays,ctaText,doneText,showCalendar,calendarMax,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("planet_benefit_card", "星球权益卡", "planet", "none", null,
+                "星球权益卡",
+                "planetName,tagline,benefits,price,originalPrice,priceUnit,ctaText,ctaLink,badge,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("op_creator_banner", "创作者推广横幅", "marketing", "none", null,
+                "创作者推广横幅",
+                "slogan,statusTag,showStatus,incomeText,ctaText,ctaLink,bgColor,accentColor,tagColor", "margin_left,margin_right", "tap", "");
+        add("op_quote_card", "金句引用卡", "content", "none", null,
+                "金句引用卡",
+                "quote,author,authorTitle,showQuoteMark,align,fontSize,bgColor,accentColor,paperTint", "margin_left,margin_right", "tap", "");
+        add("op_smart_group_card", "智能社群卡", "marketing", "none", null,
+                "智能社群卡",
+                "groupName,memberScale,qrImage,qrTip,benefits,fallbackWechat,showFallback,ctaText,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("op_referral_banner", "裂变邀请横幅", "marketing", "none", null,
+                "裂变邀请横幅",
+                "incentive,invitedCount,targetCount,rewards,ctaText,showProgress,progressColor,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("op_gated_download_card", "门槛下载卡", "marketing", "none", null,
+                "门槛下载卡",
+                "cover,title,description,pageCount,fileSize,unlockMode,ctaText,leadFields,showMeta,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("h_peek_carousel", "横向 peek 轮播", "content", "none", null,
+                "横向 peek 轮播",
+                "title,cards,peekRatio,cardHeight,gap,showDots,bgColor,accentColor,emptyText", "margin_left,margin_right", "tap", "");
+        add("h_comparison_card", "横向对比卡", "content", "none", null,
+                "横向对比卡",
+                "title,leftLabel,rightLabel,leftPoints,rightPoints,leftNote,rightNote,highlightRight,leftColor,rightColor,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("h_metric_strip", "横向指标条", "content", "none", null,
+                "横向指标条",
+                "title,metrics,columns,showDivider,valueColor,labelColor,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("h_filter_chips", "横向筛选片", "content", "none", null,
+                "横向筛选片",
+                "title,chips,activeIndex,showCount,showAllChip,allLabel,bgColor,accentColor,activeColor", "margin_left,margin_right", "tap", "");
+        add("h_split_banner", "左右分栏横幅", "marketing", "none", null,
+                "左右分栏横幅",
+                "leftTitle,leftSub,leftIcon,leftBg,leftLink,rightTitle,rightSub,rightIcon,rightBg,rightLink,showArrow,ratio,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("content_faq_accordion", "常见问题手风琴", "content", "content", "",
+                "常见问题手风琴",
+                "title,items,defaultOpenIndex,accordionMode,showExpandAll,collapsedHint,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("content_mini_audio", "迷你音频条", "content", "none", null,
+                "迷你音频条",
+                "title,audioUrl,cover,duration,speeds,defaultSpeed,showCover,showSpeed,accentColor,bgColor", "margin_left,margin_right", "tap", "");
+        add("content_milestone_tracker", "历程节点追踪", "content", "none", null,
+                "历程节点追踪",
+                "title,milestones,showStatus,lineColor,activeIndex,bgColor,accentColor", "margin_left,margin_right", "tap", "");
+        add("layout_overlap_wrapper", "层叠容器", "layout", "none", null,
+                "层叠容器",
+                "overlap,bgColor,radius,showHint,hintText,padding,borderColor", "margin_left,margin_right", "tap", "");
+        add("layout_paper_sheet", "纸张层", "layout", "none", null,
+                "纸张层",
+                "bgColor,radius,padding,shadow,borderColor,showPlaceholder,placeholderText,title", "margin_left,margin_right", "tap", "");
+        add("layout_flexible_grid", "弹性栅格层", "layout", "none", null,
+                "弹性栅格层,自由栅格",
+                "ratio,gap,alignItems,bgColor,showCellHints,radius,padding,accentColor", "margin_left,margin_right", "tap", "");
+        add("layout_sticky_wrapper", "吸顶层", "layout", "none", null,
+                "吸顶层",
+                "enabled,stickyTop,bgColor,zIndex,showPlaceholder,placeholderText,showShadow,radius,padding", "margin_left,margin_right", "tap", "");
+        add("audio", "音频播放器", "content", "none", null,
+                "音频播放器",
+                "src,url,audio_url,title,artist,subtitle,cover", "margin_left,margin_right", "tap", "");
     }
 
     private PageBuilderComponentCatalog() {

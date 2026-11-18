@@ -1,8 +1,16 @@
 <!-- components/dsl-note-feed/dsl-note-feed.wxml — 笔记瀑布流（小红书双列） -->
 <view class="dsl-note-feed dsl-note-feed--xhs dsl-note-feed--xhs {{layout === 'wechat' ? 'dsl-note-feed--wechat' : ''}}" style="{{gutterStyle}} {{bgStyle}} {{styleString}}">
+  <!--
+    🔴 2026-10-07 套上此前「后台可配但真机不生效」的导航外观。
+    改动前本组件对 nav_bg / tab_bar_bg / tab_divider_color / tab_gap /
+    tab_text_color / sub_tab_* / card_bg / search_icon_color 的 grep 命中全是 0，
+    运营在编辑器里看到的效果上线后完全变了。现在每层挂各自的样式串，
+    空值时为空串 → 继续走 wxss 原样式 → 旧页面外观零变化。
+  -->
+  <view wx:if="{{showTypeTabs || showCategoryTabs}}" class="dsl-note-feed__nav-wrap" style="{{navWrapStyle}}">
   <!-- 内容类型大 Tab：笔记 / 长文 / 好物 -->
-  <view wx:if="{{showTypeTabs}}" class="dsl-note-feed__types">
-    <view class="dsl-note-feed__types-tabs">
+  <view wx:if="{{showTypeTabs}}" class="dsl-note-feed__types" style="{{typeTabsBarStyle}}">
+    <view class="dsl-note-feed__types-tabs" style="{{typeTabItemStyle}}">
       <view
         wx:for="{{typeTabs}}"
         wx:key="label"
@@ -15,22 +23,23 @@
         <view class="dsl-note-feed__type-bar" wx:if="{{activeType === index && tabActiveEffect === 'bar'}}" style="{{activeBarStyle}}" />
       </view>
     </view>
-    <view wx:if="{{showSearch}}" class="dsl-note-feed__search" catchtap="onTapSearch">
+    <view wx:if="{{showSearch}}" class="dsl-note-feed__search" style="{{searchIconStyle}}" catchtap="onTapSearch">
       <view class="dsl-note-feed__search-lens" />
     </view>
   </view>
 
-  <view wx:if="{{showCategoryTabs}}" class="dsl-note-feed__tabs-bar">
+  <view wx:if="{{showCategoryTabs}}" class="dsl-note-feed__tabs-bar" style="{{tabsBarStyle}}">
     <scroll-view class="dsl-note-feed__tabs" scroll-x enhanced show-scrollbar="{{false}}">
       <view
         wx:for="{{categoryTabs}}"
         wx:key="id"
         class="dsl-note-feed__tab {{activeTabId === item.id ? 'is-active' : ''}}"
-        style="{{activeTabId === item.id ? activeTabStyle : ''}}"
+        style="{{tabsItemStyle}}{{activeTabId === item.id ? (tabsActiveStyle || activeTabStyle) : ''}}"
         data-id="{{item.id}}"
         catchtap="onTapTab"
       >{{item.name}}</view>
     </scroll-view>
+  </view>
   </view>
 
   <view wx:if="{{layout === 'wechat'}}" class="dsl-note-feed__wechat-row" style="{{listStyle}}">
@@ -39,7 +48,7 @@
         wx:for="{{displayData}}"
         wx:key="id"
         class="dsl-note-feed__wechat-card"
-        style="{{itemCardStyle}}"
+        style="{{itemCardStyle}}{{cardBgStyle}}"
         data-id="{{item.id}}"
         bindtap="onTapNote"
       >
@@ -49,6 +58,7 @@
             class="dsl-note-feed__wechat-cover"
             src="{{item.cover_url}}"
             mode="aspectFill"
+            style="{{item.cover_img_style_fixed}}"
             lazy-load
           />
           <text wx:else class="dsl-note-feed__glyph">📷</text>
@@ -67,7 +77,7 @@
       wx:for="{{displayData}}"
       wx:key="id"
       class="dsl-note-feed__list-card"
-      style="{{itemCardStyle}}"
+      style="{{itemCardStyle}}{{cardBgStyle}}"
       data-id="{{item.id}}"
       data-product="{{item.is_product === true}}"
       bindtap="onTapNote"
@@ -78,6 +88,7 @@
           class="dsl-note-feed__list-cover"
           src="{{item.cover_url}}"
           mode="aspectFill"
+          style="{{item.cover_img_style_fixed}}"
           lazy-load
         />
         <text wx:else class="dsl-note-feed__glyph">📷</text>
@@ -103,26 +114,40 @@
       wx:for="{{displayData}}"
       wx:key="id"
       class="dsl-note-feed__card {{!item.cover_url && item.summary && textCard ? 'dsl-note-feed__card--text' : ''}}"
-      style="{{itemCardStyle}}"
+      style="{{itemCardStyle}}{{cardBgStyle}}"
       data-id="{{item.id}}"
       data-product="{{item.is_product === true}}"
       bindtap="onTapNote"
     >
       <!--
-        已知封面比例时：padding-top 置 0，改用 mode="widthFix" 让 <image> 按原始
-        比例自然撑开父容器高度（竖长信息图完整显示，不再被 aspectFill 裁切）。
-        未知比例时：保持原有 padding-top:125% + aspectFill，视觉不回退。
+        🔴 2026-10-11 封面改为「按内容类型可覆盖」，解析在 JS（decorateCoverFields）：
+          · item.cover_configured = false（后台没配过封面）→ 沿用历史行为：
+            比例已知时 padding-top 置 0 + mode="widthFix"（按原图比例撑开，
+            竖长信息图完整显示），未知比例时保持 125% 盒 + aspectFill。
+          · item.cover_configured = true → 按该卡**自身内容类型**解析出的
+            「比例 / 显示方式 / 裁切焦点」渲染（与编辑器同一规则）。
+        两个分支都留在这里，是为了让老页面（从未配置过封面）观感零变化。
       -->
       <view
         wx:if="{{item.cover_url || !textCard || !item.summary}}"
         class="dsl-note-feed__art {{item.cover_url ? '' : 'dsl-note-feed__art--empty'}}"
-        style="{{item.cover_ratio_known ? 'padding-top:0' : ''}}"
+        style="{{item.cover_configured ? item.cover_art_style : (item.cover_ratio_known ? 'padding-top:0' : '')}}"
       >
+        <!--
+          🔴 2026-10-11：补 binderror。
+          此前没有任何加载失败处理 —— <image> 裂了、但外层 .dsl-note-feed__art
+          仍保留比例盒，真机上就是「卡片顶部一大块空白」。
+          失败时把该条按「无封面」重绘：清掉 cover_url → 自动走 __art--empty
+          （200rpx 灰底 + 📷 占位），不再有巨大空白，也不影响其余卡片。
+        -->
         <image
           wx:if="{{item.cover_url}}"
-          class="dsl-note-feed__cover {{item.cover_ratio_known ? 'dsl-note-feed__cover--fix' : ''}}"
+          class="dsl-note-feed__cover {{(item.cover_configured ? item.cover_fix : item.cover_ratio_known) ? 'dsl-note-feed__cover--fix' : ''}}"
           src="{{item.cover_url}}"
-          mode="{{item.cover_ratio_known ? 'widthFix' : 'aspectFill'}}"
+          mode="{{item.cover_configured ? item.cover_img_mode : (item.cover_ratio_known ? 'widthFix' : 'aspectFill')}}"
+          style="{{item.cover_configured ? item.cover_img_style : ''}}"
+          data-index="{{index}}"
+          binderror="onCoverError"
           lazy-load
         />
         <text wx:else class="dsl-note-feed__glyph">📷</text>

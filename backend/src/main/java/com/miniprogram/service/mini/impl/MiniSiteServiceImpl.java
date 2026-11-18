@@ -233,6 +233,8 @@ public class MiniSiteServiceImpl implements MiniSiteService {
             site.setStatus("pending");
             site.setSummary("导航/主题/品牌等有未上线改动");
             site.setChangedKeys(new ArrayList<>(draft.keySet()));
+            // 站点草稿一旦提升就随发布上线
+            site.setPublishable(true);
             items.add(site);
         }
 
@@ -265,11 +267,20 @@ public class MiniSiteServiceImpl implements MiniSiteService {
             item.setPath(page.getPath());
             item.setStatus(status);
             item.setSummary("pending".equals(status) ? "已上线页面有未发布改动" : "绑定页尚未首次上线");
+            /*
+             * 🔴 2026-10-12：只有**被底部导航绑定**的页面才会随发布上线
+             * （`buildPreflight()` 只遍历 boundIds）。原来这里不标 publishable，
+             * 前端就把未绑定页的未发布版本也报成"待发布"，点发布却被后端拒。
+             */
+            item.setPublishable(boundIds.contains(page.getId()));
             items.add(item);
         }
 
         vo.setItems(items);
         vo.setTotal(items.size());
+        // 与发布口径同源：站点草稿 + 绑定页脏版本
+        long publishable = items.stream().filter(i -> Boolean.TRUE.equals(i.getPublishable())).count();
+        vo.setPublishableTotal((int) publishable);
         return vo;
     }
 
@@ -566,6 +577,22 @@ public class MiniSiteServiceImpl implements MiniSiteService {
 
     private void fillBrand(MiniSiteVO vo, Map<String, String> effective) {
         Map<String, Object> brand = parseJsonMap(effective.get("miniappBrandConfig"));
+
+        // 🔴 2026-10-06：把**完整**品牌配置回传，而不只是 name/slogan 两个字段。
+        //   前端的发布前检查要核对 Logo / 品牌眉题 / 分享标题，
+        //   如果这里只给 name+slogan，前端永远读不到 → 报假告警。
+        //
+        //   ⚠️ 同时补齐两个历史遗留的兜底字段（不新增业务含义，只做兼容）：
+        //   · logo      —— 部分前端读brand.logo 而非 logoUrl
+        //   · brandEyebrow —— 前端检查用的就是这个键名
+        //   这两个键在 miniappBrandConfig 里可能不存在，
+        //   补上后前端两种读法都能拿到同一个值，不会再各说各话。
+        String logoUrl = firstText(brand.get("logoUrl"), brand.get("logo"), "");
+        String eyebrow = firstText(brand.get("brandEyebrow"), brand.get("eyebrow"), "");
+        if (!logoUrl.isEmpty()) brand.putIfAbsent("logo", logoUrl);
+        if (!eyebrow.isEmpty()) brand.putIfAbsent("brandEyebrow", eyebrow);
+        vo.setBrand(brand);
+
         String name = firstText(
                 brand.get("appName"),
                 effective.get("site_name"),

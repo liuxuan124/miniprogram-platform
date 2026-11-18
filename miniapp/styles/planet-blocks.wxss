@@ -257,8 +257,14 @@
   background: var(--bg);
   box-shadow: 0 4rpx 12rpx rgba(120, 72, 40, 0.08);
 }
+/* 整条标签栏背景（后台「标签栏背景」字段）走 scroll-view 的**行内 style**，
+   优先级高于以上三档兜底（渐变 / 不透明 / 跟随通栏底色）——
+   运营显式配的底色必须压过默认，所以这里不写对应类，也不用 !important。 */
 
+/* 卡片区容器：横向/纵向留白由行内 padding 下发（列表外侧留白，后台可调四向）。
+   box-sizing 必须显式声明 —— box-sizing 不继承，不写会与 min-height 叠加成虚高空态。 */
 .pl-feed-wrap {
+  box-sizing: border-box;
   min-height: 960rpx;
 }
 .pl-segs__inner {
@@ -310,9 +316,12 @@
 }
 
 /* 卡片：margin-bottom / padding / border-radius / box-shadow 由行内样式接管，
-   这里的值只是「运营什么都没配」时的兜底，与后台预览默认值一致。 */
+   这里的值只是「运营什么都没配」时的兜底，与后台预览默认值一致。
+   🔴 2026-10-11 横向留白（原 32rpx = 16px）搬到 `.pl-feed-wrap` 的行内 padding ——
+      对应后台新增的「列表外侧留白」字段。两处都留就是
+      「容器 32rpx + 卡片 32rpx = 64rpx」的双重留白。 */
 .pl-fd {
-  margin: 0 32rpx 24rpx;
+  margin: 0 0 24rpx;
   border-radius: 32rpx;
   background: var(--sheet);
   box-shadow: var(--shadow-s);

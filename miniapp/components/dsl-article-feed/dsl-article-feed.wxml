@@ -1,18 +1,35 @@
 <!-- components/dsl-article-feed/dsl-article-feed.wxml — 文章流（无限加载） -->
 <view class="dsl-article-feed {{showCategoryTabs ? 'dsl-article-feed--tabs' : ''}}" style="{{styleString}}">
-  <view wx:if="{{showCategoryTabs}}" class="dsl-article-feed__tabs-bar">
-    <view class="dsl-article-feed__tabs">
+  <!--
+    🔴 2026-10-07：导航形态（tab_style）与外观字段接上（原先端上完全读 tab_style，
+       后台选「极简下划线/分段选择器」真机永远是胶囊）。
+       · tabsBarStyle / tabsItemStyle：面板配的背景/内边距/字号/圆角等，未配则为空串 → 走 wxss 原样式
+       · tabStyleClass：pill / underline / segmented 三形态
+    ⚠️ 选中态仍是 activeTabStyle 内联（品牌色或面板指定色），优先级最高。
+  -->
+  <view
+    wx:if="{{showCategoryTabs}}"
+    class="dsl-article-feed__tabs-bar dsl-article-feed__tabs-bar--{{tabStyleClass}}"
+    style="{{tabsBarStyle}}"
+  >
+    <scroll-view
+      class="dsl-article-feed__tabs"
+      scroll-x="{{true}}"
+      scroll-with-animation="{{true}}"
+      scroll-into-view="{{activeTabAnchorId}}"
+    >
       <view class="dsl-article-feed__tabs-inner">
         <view
           wx:for="{{categoryTabs}}"
           wx:key="name"
-          class="dsl-article-feed__tab {{activeTabId === item.id ? 'is-active' : ''}}"
-          style="{{activeTabId === item.id ? activeTabStyle : ''}}"
+          id="{{item.anchorId}}"
+          class="dsl-article-feed__tab"
+          style="{{tabsItemStyle}}{{activeTabId === item.id ? ';' + activeTabStyle : ''}}"
           data-id="{{item.id}}"
           catchtap="onTapTab"
         >{{item.name}}</view>
       </view>
-    </view>
+    </scroll-view>
   </view>
 
   <view wx:if="{{layout === 'compact'}}" class="dsl-article-feed__list" style="{{listStyle}}">

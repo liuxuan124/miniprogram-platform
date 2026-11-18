@@ -164,7 +164,14 @@
       </div>
 
       <div v-if="listError" class="empty-box">{{ listError }} <button type="button" class="btn sm" @click="fetchUsers">重试</button></div>
+      <!--
+        2026-10-30（lx：表格错位 / 多列文字挤压重叠）：
+        `.group` 只负责外观（背景 + 圆角 + 描边），且**不设 overflow** ——
+        否则会裁掉行内「更多」下拉菜单（.rowmenu 是 position:absolute 溢出到行外）。
+        横向滚动交给内层 `.group-scroll`，两者职责分离。
+      -->
       <div v-else class="group">
+        <div class="group-scroll">
         <div class="chead">
           <input type="checkbox" :checked="allSelected" @change="toggleAll" aria-label="全选" />
           <span style="flex:1;padding-left:0">用户</span>
@@ -254,8 +261,13 @@
               title="打角色标签"
               @click="tagOne(u)"
             >标签</button>
-            <button type="button" class="link" title="更多操作" @click="toggleRowMenu(u.id)">更多</button>
-            <div v-if="rowMenuId === u.id" class="rowmenu" @click.stop>
+            <button type="button" class="link" title="更多操作" @click="toggleRowMenu(u.id, $event)">更多</button>
+            <div
+              v-if="rowMenuId === u.id"
+              class="rowmenu"
+              :style="{ top: rowMenuPos.top + 'px', right: rowMenuPos.right + 'px' }"
+              @click.stop
+            >
               <button type="button" class="link" @click="openDetail(u); rowMenuId = null">用户画像</button>
               <button
                 type="button"
@@ -276,6 +288,8 @@
               >删除账号</button>
             </div>
           </div>
+        </div>
+        <!-- /.group-scroll（横向滚动层，见 .group 上方注释） -->
         </div>
       </div>
 
@@ -746,8 +760,31 @@ function togglePhone(id: number) {
 }
 /** V121：行内「更多」下拉，同一时刻只开一个 */
 const rowMenuId = ref<number | null>(null)
-function toggleRowMenu(id: number) {
-  rowMenuId.value = rowMenuId.value === id ? null : id
+/**
+ * 行内「更多」菜单的 fixed 坐标（2026-10-30）。
+ * 表格外层必须 overflow-x:auto 才能保证列宽不被压缩，而 CSS 规范会把另一轴
+ * 的 visible 变成 auto → 绝对定位菜单纵向会被裁。所以菜单改 position:fixed，
+ * 坐标在这里按触发按钮的位置算（右对齐、下移 6px，贴近原视觉）。
+ */
+const rowMenuPos = ref<{ top: number; right: number }>({ top: 0, right: 0 })
+/** 菜单打开时间戳：给滚动关闭加宽限期，避免「刚打开就被自己的 scroll 关掉」 */
+let rowMenuOpenedAt = 0
+function toggleRowMenu(id: number, ev?: MouseEvent) {
+  if (rowMenuId.value === id) {
+    rowMenuId.value = null
+    return
+  }
+  const btn = (ev?.currentTarget || ev?.target) as HTMLElement | null
+  if (btn) {
+    const r = btn.getBoundingClientRect()
+    rowMenuPos.value = {
+      top: r.bottom + 6,
+      // 菜单右边缘与按钮右边缘对齐（原来 right:0 的等效效果）
+      right: Math.max(8, window.innerWidth - r.right),
+    }
+  }
+  rowMenuOpenedAt = Date.now()
+  rowMenuId.value = id
 }
 /** 封禁状态缓存：行内菜单要显示「封禁」还是「解封」，不能每行都去拉一次接口 */
 const bannedIds = ref<Set<number>>(new Set())
@@ -1796,6 +1833,12 @@ onMounted(async () => {
   // V121：点空白处关掉行内「更多」菜单。挂在 document 上用捕获阶段，
   // 菜单自身的 @click.stop 才拦得住，不会出现「点菜单项却先被关掉」。
   document.addEventListener('click', onDocClick, true)
+  /*
+   * 2026-10-30：菜单是 position:fixed（表格必须横向滚动，绝对定位会被裁）。
+   * 页面/表格滚动后它会脱离按钮 → 滚动即关闭，避免「菜单飘在别处」。
+   * 捕获阶段 + passive，不阻塞滚动。
+   */
+  window.addEventListener('scroll', onScrollCloseRowMenu, true)
   // 直连 dup=1 时先把互斥筛选归位，再拉列表（否则会拿到空交集）
   if (dupMode.value) resetFilters()
   // 先拉角色，列表里的角色列与筛选 chips 都要用
@@ -1813,7 +1856,19 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('click', onDocClick, true)
+  window.removeEventListener('scroll', onScrollCloseRowMenu, true)
 })
+
+/** 2026-10-30：fixed 菜单在滚动后脱锚 → 滚动即关闭 */
+function onScrollCloseRowMenu() {
+  if (rowMenuId.value === null) return
+  /*
+   * 🔴 打开菜单的那一次点击可能伴随 layout 变化触发的 scroll（尤其触控板惯性滚动），
+   *    会立刻把刚打开的菜单关掉（表现为「点了没反应」）。加 250ms 宽限期。
+   */
+  if (Date.now() - rowMenuOpenedAt < 250) return
+  rowMenuId.value = null
+}
 
 function onDocClick(e: MouseEvent) {
   if (rowMenuId.value === null) return

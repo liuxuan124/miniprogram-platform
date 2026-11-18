@@ -35,8 +35,9 @@
     :selected="selected"
     :label="ComponentTypeLabels[component.type] || component.type"
     :component-style="component.style"
+    :component-type="String(component.type)"
     :stack-on-top="component.type === ComponentType.Nav || component.type === ComponentType.Banner || component.type === ComponentType.ProductList || component.type === ComponentType.BrandHeader"
-    :toolbar-always-below="component.type === ComponentType.BrandHeader || component.type === ComponentType.Nav || component.type === ComponentType.Banner"
+    :toolbar-always-below="toolbarBelow"
     :allow-save-as-block="canSaveAsBlock"
     @select="emit('select')"
     @delete="emit('delete')"
@@ -88,6 +89,23 @@ const props = defineProps<{
   previewMode?: boolean
   fabOnly?: boolean
 }>()
+
+/**
+ * 工具条一律放在组件**下方**。
+ *
+ * 🔴 2026-10-06 改口径。原来是「首批名单」式判断
+ *   （BrandHeader / Nav / Banner + index===0），
+ *   漏了「品牌问候条 WarmGreet」等后来新增的组件 ——
+ *   于是问候条排在第 2 位时工具条回到 `top:-32px`，压在**上一个组件**身上，
+ *   用户看着工具条以为在编辑上面那个（归属混淆，正是需求要解决的核心痛点）。
+ *
+ * 为什么统一放下方而不是逐个判断：
+ *   · 上方空间不稳定（第一个组件上方被裁、负边距组件上方是别的内容）；
+ *   · 下方永远是「自己的下一段空白」，视觉归属明确；
+ *   · 列表最后一个组件的下方也不会被裁（工具条在 .phone-screen 内有富余高度）。
+ * 真正需要单独判断的是「有没有空间」——那是 CSS/布局问题，不该由组件类型名单承担。
+ */
+const toolbarBelow = computed(() => true)
 
 const emit = defineEmits<{
   select: []

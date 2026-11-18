@@ -107,9 +107,19 @@ function blockStyle(b: { kind: string; weight: number }, i: number) {
     <!-- 兜底：没有骨架但有图 -->
     <img v-else-if="showImg" class="tpl-art-img" :src="fallbackImg" alt="" loading="lazy" />
 
-    <!-- 明确占位：不用素材凑 -->
-    <div v-else class="tpl-skel__empty">
-      <span>暂无预览</span>
+    <!--
+      🔴 2026-10-06 兜底：既没有结构、也没有封面图时，
+      原来卡片是完全空白的 —— 看起来像加载失败。
+      现在明确显示「示意封面 / 该模板暂无结构与封面图」，让人知道是数据缺失。
+
+      ⚠️ 原来这里还有一个 `v-else` 的「暂无预览」占位，
+      与本块构成两个并列 v-else → 编译报
+      「v-else/v-else-if has no adjacent v-if」。
+      本块信息更全（说明了原因），那个一并移除。
+    -->
+    <div v-else class="tpl-cover-none">
+      <span class="tpl-cover-none-t">示意封面</span>
+      <span class="tpl-cover-none-s">该模板暂无结构与封面图</span>
     </div>
   </div>
 </template>
@@ -130,13 +140,52 @@ function blockStyle(b: { kind: string; weight: number }, i: number) {
      再叠加 blocks 的 flex-wrap，实际渲染出来是一条**又窄又空**的白条，
      内容块几乎看不见 —— 截图里就是这样。
      现在：宽度按容器比例给足、高度按手机比例，块区用 flex 撑满。 */
+/* 🔴 2026-10-06：容器改为 16:10 后，手机外框要相应加宽 ——
+   原来 46% 在宽扁容器里渲染成一条细白条（已修过一次但比例又变了）。
+   现在给到 52%，并用 min-height 兜底，避免极窄容器下压扁。 */
+/* 🔴 无内容时的兜底：说清是示意，不假装有图。
+   ⚠️ 这里原来有**两份** `.tpl-cover-none` 定义（一次改颜色、一次加副标题），
+      SCSS 不报错、后者静默胜出 → 前者里的 color/font-size 全丢，
+      表现为"斜纹底上的字颜色莫名变了"。
+      已合并成一份。改这个块前先确认下面没有第二份同名定义。 */
+.tpl-cover-none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--saas-sunken, #f1f5f9),
+    var(--saas-sunken, #f1f5f9) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  text-align: center;
+  color: var(--saas-ink-3, #6b7280);
+  font-size: 12px;
+}
+.tpl-cover-none-t {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--saas-ink-2, #374151);
+}
+.tpl-cover-none-s {
+  font-size: 11px;
+  color: var(--saas-ink-3, #6b7280);
+  padding: 0 8px;
+}
+
 .tpl-skel__phone {
   position: absolute;
   top: 8%;
   left: 50%;
   transform: translateX(-50%);
-  width: 46%;
+  width: 52%;
   height: 84%;
+  min-width: 54px;
   display: flex;
   flex-direction: column;
   border-radius: 8px;

@@ -27,28 +27,33 @@
       <div v-else-if="!displayCoupons.length" class="cp-preview-empty">暂无可用优惠券</div>
 
       <!-- 券列表 -->
-      <div v-else class="cp-list" :class="[`is-${cfg.layout}`, `theme-${cfg.theme}`]" :style="listStyle">
-        <div
-          v-for="(item, i) in displayCoupons"
-          :key="item.id"
-          class="cp-card"
-          :class="{ 'is-dim': item.state !== 'claim' }"
-          :style="cardStyle"
-          @click.stop="onClaim(item)"
-        >
-          <span class="cp-card__amount" :style="{ fontSize: `${cfg.amount_size}px`, color: amountColor(item) }">
-            {{ item.displayValue }}
-          </span>
-          <span class="cp-card__body">
-            <span class="cp-card__name" :style="{ fontSize: `${cfg.desc_size + 1}px` }">{{ item.name }}</span>
-            <span class="cp-card__cond" :style="{ fontSize: `${cfg.desc_size}px` }">{{ item.condition }}</span>
-          </span>
-          <span
-            class="cp-card__btn"
-            :style="btnStyle(item)"
-          >{{ item.buttonText }}</span>
+      <template v-else>
+        <!-- 🔴 无券时画布给「示例券」：否则运营拖任何字号/风格/布局滑块都看不到变化，
+             会误判成「这些控件改不了」。真机不显示示例券。 -->
+        <div v-if="demoMode" class="cp-demo-note">{{ demoNote }}</div>
+        <div class="cp-list" :class="[`is-${cfg.layout}`, `theme-${cfg.theme}`]" :style="listStyle">
+          <div
+            v-for="(item, i) in displayCoupons"
+            :key="item.id"
+            class="cp-card"
+            :class="{ 'is-dim': item.state !== 'claim' }"
+            :style="cardStyle"
+            @click.stop="onClaim(item)"
+          >
+            <span class="cp-card__amount" :style="{ fontSize: `${cfg.amount_size}px`, color: amountColor(item) }">
+              {{ item.displayValue }}
+            </span>
+            <span class="cp-card__body">
+              <span class="cp-card__name" :style="{ fontSize: `${cfg.desc_size + 1}px` }">{{ item.name }}</span>
+              <span class="cp-card__cond" :style="{ fontSize: `${cfg.desc_size}px` }">{{ item.condition }}</span>
+            </span>
+            <span
+              class="cp-card__btn"
+              :style="btnStyle(item)"
+            >{{ item.buttonText }}</span>
+          </div>
         </div>
-      </div>
+      </template>
     </template>
   </div>
 </template>
@@ -227,7 +232,43 @@ async function loadCoupons() {
   }
 }
 
-const displayCoupons = computed(() => remoteCoupons.value.slice(0, cfg.value.display_limit))
+/**
+ * 编辑态示例券。
+ * 🔴 目的只有一个：让「字号 / 券背景 / 金额色 / 按钮色 / 票券风格 / 排列布局」这些
+ *   样式控件在**没有任何已发布券**时也能看到效果。以前这里没有兜底，画布只有一句
+ *   「暂无可用优惠券」，运营拖滑块毫无反馈 → 会报「这些控件改了没用」。
+ */
+const DEMO_COUPONS: Array<{ id: string; name: string; displayValue: string; condition: string }> = [
+  { id: 'demo-coupon-1', name: '新客立减券', displayValue: '¥10', condition: '满100可用' },
+  { id: 'demo-coupon-2', name: '全场通用券', displayValue: '¥30', condition: '满199可用' },
+  { id: 'demo-coupon-3', name: '会员折扣券', displayValue: '8.5折', condition: '无门槛' },
+]
+
+/** 仅在「非预览 + 没在请求 + 没失败 + 确实一张券都没有」时进入示例态 */
+const demoMode = computed(() => (
+  !props.previewMode
+  && !loadingRemote.value
+  && !loadFailed.value
+  && !remoteCoupons.value.length
+))
+
+/** 示例态说明：把「真机会不会显示」一次讲清楚，免得运营以为画布有券就上线了 */
+const demoNote = computed(() => (
+  cfg.value.auto_hide_when_empty
+    ? '示例券 · 当前没有可用券且已开启「自动隐藏」，真机不渲染这块'
+    : '示例券 · 当前没有可用券，真机显示「暂无可用优惠券」'
+))
+
+const displayCoupons = computed<DisplayCoupon[]>(() => {
+  if (demoMode.value) {
+    return DEMO_COUPONS.slice(0, cfg.value.display_limit).map((d) => ({
+      ...d,
+      state: 'claim' as CouponDisplayState,
+      buttonText: resolveButtonText('claim', cfg.value),
+    }))
+  }
+  return remoteCoupons.value.slice(0, cfg.value.display_limit)
+})
 
 /* ---------------- 交互 ---------------- */
 
@@ -312,6 +353,18 @@ watch(
   border: 1px dashed #e3e8f0;
 }
 
+/* 示例态说明条：轻量、不抢券卡视觉 */
+.cp-demo-note {
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #9a8b7c;
+  background: #faf7f2;
+  border: 1px dashed #e6ded2;
+  border-radius: 6px;
+}
+
 .cp-list {
   display: flex;
 }
@@ -329,6 +382,28 @@ watch(
 .cp-list.is-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 🔴 双列时卡片只有 ~160px 宽，横排「面额 54px + 文字 + 按钮 60px」会把券名/条件挤成
+   一个省略号（用户看到的就是「字挤在一起看不见」）。改成竖排：面额 → 券名/条件 → 按钮。 */
+.cp-list.is-grid .cp-card {
+  flex-direction: column;
+  gap: 3px;
+  align-items: stretch;
+}
+
+.cp-list.is-grid .cp-card__amount {
+  min-width: 0;
+  text-align: left;
+}
+
+.cp-list.is-grid .cp-card__body {
+  flex: none;
+}
+
+.cp-list.is-grid .cp-card__btn {
+  align-self: flex-start;
+  margin-top: 2px;
 }
 
 .cp-list.is-stack {
@@ -398,16 +473,23 @@ watch(
 /* ---------- 风格：经典锯齿撕边 ---------- */
 .cp-list.theme-tear .cp-card {
   border-radius: 8px;
+}
 
-  /* 右侧锯齿：用 mask 打出一排半圆缺口，比 clip-path 兼容性好 */
-  -webkit-mask-image: linear-gradient(#000 0 0), repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 12px);
-  mask-image: linear-gradient(#000 0 0), repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 12px);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  -webkit-mask-position: 0 0, 100% 0;
-  -webkit-mask-size: 100% 100%, 6px 100%;
-  mask-size: 100% 100%, 6px 100%;
-  mask-repeat: no-repeat, repeat-y;
+/* 右侧一排密集半圆缺口。
+   🔴 原来用双层 mask（linear + repeating-linear）打缺口，但第二层 mask-size 只有 6px，
+   而渐变的不透明段是 8px → 整条始终不透明，**缺口从未渲染出来**，撕边与圆角看起来一模一样。
+   改用伪元素 + radial-gradient 画缺口：不依赖 mask-composite，在浅色券底上也能看见。 */
+.cp-list.theme-tear .cp-card::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 5px;
+  content: '';
+  pointer-events: none;
+  background-image: radial-gradient(circle at 100% 50%, rgba(0, 0, 0, 0.16) 2px, transparent 2.5px);
+  background-repeat: repeat-y;
+  background-size: 5px 10px;
 }
 
 /* ---------- 风格：内凹打孔卡片 ---------- */
@@ -422,7 +504,9 @@ watch(
   width: 10px;
   height: 20px;
   content: '';
-  background: #fff;
+  /* 🔴 打孔缺口：原来写死 #fff，在浅色券底（白/暖米）上完全看不见 —— 三种风格看起来没区别。
+     改用半透明深色，在任何浅色券底上都能读出「两侧半圆打孔」。 */
+  background: rgba(0, 0, 0, 0.14);
   border-radius: 50%;
   transform: translateY(-50%);
 }

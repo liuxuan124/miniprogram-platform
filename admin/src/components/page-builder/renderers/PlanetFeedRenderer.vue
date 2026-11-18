@@ -3,8 +3,8 @@
   <section class="pf" :class="{ 'has-bg': hasSectionBg }" :style="rootStyle">
     <div
       class="pf__segments"
-      :class="[`is-${tabStyle.variant}`, { 'is-sticky': tabStyle.sticky }]"
-      :style="stickyTop > 0 ? { top: `${stickyTop}px` } : undefined"
+      :class="[`is-${tabStyle.variant}`, { 'is-sticky': tabStyle.sticky, 'is-offset': stickyTop > 0 }]"
+      :style="segmentsStyle"
     >
       <button
         v-for="(seg, i) in segs"
@@ -17,7 +17,7 @@
         @click="onSegTap(seg.key, seg)"
       >{{ seg.label }}</button>
     </div>
-    <div class="pf__feed">
+    <div class="pf__feed" :style="feedStyle">
       <article
         v-for="item in items"
         :key="item.uid || item.id"
@@ -66,6 +66,7 @@ import {
   normalizePlanetTabStyle,
   normalizePlanetVisibility,
   planetShadowCss,
+  planetSpacingCss,
   resolvePlanetDefaultSeg,
   resolvePlanetStickyOffset,
   PLANET_DEFAULT_FEED,
@@ -187,15 +188,49 @@ function segmentStyle(seg: { key: string }): Record<string, string> {
 }
 
 /**
- * 卡片：外间距 / 内边距 / 圆角 / 阴影。
+ * 标签栏行内样式：吸顶偏移 + 整条栏底色。
+ *
+ * 🔴 两件事**合成一个 style 对象**，不能各写一处绑定 —— 元素只有一个 style 属性，
+ *    重复绑定后者会覆盖前者。
+ * 🔴 `bar_bg` 有值就内联下发，且**内联优先级高于 CSS** 里吸顶默认底色与
+ *    `.has-bg` 的跟随色 —— 这正是要的：运营显式配的底色必须压过兜底。
+ *    未设置（''）时不下发，交给 CSS 的三档兜底（渐变 / 不透明 / 跟随通栏底色）。
+ */
+const segmentsStyle = computed<Record<string, string> | undefined>(() => {
+  const s: Record<string, string> = {}
+  if (stickyTop.value > 0) s.top = `${stickyTop.value}px`
+  const bg = ts.value.bar_bg
+  if (bg) {
+    s.background = bg
+    // 同时下发变量：与 --pf-bg 同思路，供 CSS 侧需要时复用
+    s['--pf-bar-bg'] = bg
+  }
+  return Object.keys(s).length ? s : undefined
+})
+
+/**
+ * 列表容器内边距 = 「卡片与组件外边缘之间的留白」。
+ *
+ * 🔴 改这块前这里是写死在卡片 margin 上的 `0 16px`，运营既看不见也调不了。
+ *    现在留在卡片上的只有 `margin-bottom`（卡片之间），横向留白整块搬到这里；
+ *    默认值 16 与之等价 → 旧配置外观不变。
+ */
+const feedStyle = computed<Record<string, string>>(() => ({
+  padding: planetSpacingCss(cardCfg.value.container_pad),
+}))
+
+/**
+ * 卡片：卡片之间的下间距 / 内边距 / 圆角 / 阴影。
  *
  * ⚠️ 底色不在这里设 —— 交给 CSS 的 `.pf.has-bg .pf__card` 处理。
  * 之前想过在这里内联 `rgba(...,.82)`，但那样会出现「样式真源分散在两处」：
  * 内联与 CSS 同时存在时，改 CSS 不生效、改内联不生效，很难排查。
  * 单一真源 = CSS（带 `has-bg` 条件），内联只管几何。
+ * ⚠️ 横向 margin 已归 0（2026-10-11）：横向留白改由 `.pf__feed` 的 padding 承担，
+ *    两处都留就是「容器 16 + 卡片 16 = 32」的双重留白。
  */
 const cardStyle = computed<Record<string, string>>(() => ({
-  margin: `0 16px ${cardCfg.value.margin_bottom}px`,
+  margin: `0 0 ${cardCfg.value.margin_bottom}px`,
   padding: `${cardCfg.value.padding}px ${cardCfg.value.padding + 1}px ${Math.max(6, cardCfg.value.padding - 4)}px`,
   borderRadius: `${cardCfg.value.radius}px`,
   boxShadow: planetShadowCss(cardCfg.value.shadow),
@@ -239,12 +274,19 @@ const footerText = computed(() => {
 /* 吸顶：top 由 stickyTop 动态注入（页面上方有顶栏/公告时自动下沉，避免层叠穿透）；
    预览容器没有真实滚动上下文，这里主要用于与真机保持同一套类名口径 */
 .pf__segments.is-sticky { position: sticky; top: 0; z-index: 10; background: linear-gradient(180deg,#fdf6ec 72%,transparent); }
-/* 下沉后渐变背景不够盖住下方内容，改成不透明底 + 投影，否则滚动时内容透上来 */
-.pf__segments.is-sticky[style] { background: #fdf6ec; box-shadow: 0 2px 6px rgba(120,72,40,.08); }
+/*
+ * 下沉后渐变背景不足以盖住下方内容，改成不透明底 + 投影，否则滚动时内容透上来。
+ * 🔴 2026-10-11：判据由 `[style]`（属性选择器）改为 `is-offset` 类。
+ *    因为标签栏现在**即使没有偏移也可能带行内 style**（整条栏底色 bar_bg），
+ *    属性选择器会把「只配了底色、没有偏移」的标签栏也切成不透明底，
+ *    直接盖掉运营选的色 —— 用类名才是表达「有没有偏移」的正确方式。
+ * ⚠️ 行内 `bar_bg` 优先级高于本规则，运营显式配的底色始终胜出。
+ */
+.pf__segments.is-offset { background: #fdf6ec; box-shadow: 0 2px 6px rgba(120,72,40,.08); }
 /* 配了通栏底色时，吸顶条跟随同一色（--pf-bg 由 rootStyle 下发），
    否则顶部会留一条米白，与下面的底色割裂成两块 */
 .pf.has-bg .pf__segments.is-sticky { background: var(--pf-bg, #fdf6ec); }
-.pf.has-bg .pf__segments.is-sticky[style] { background: var(--pf-bg, #fdf6ec); }
+.pf.has-bg .pf__segments.is-offset { background: var(--pf-bg, #fdf6ec); }
 .pf__segment { flex: none; padding: 7px 14px; color: #6b5443; font-family: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.4; white-space: nowrap; background: #fffaf3; cursor: pointer; transition: color 0.15s, background 0.15s; }
 
 /* —— 三种外观 —— */
@@ -260,7 +302,10 @@ const footerText = computed(() => {
 .pf__segments.is-text .pf__segment { padding: 8px 11px; background: transparent; }
 .pf__segments.is-text .pf__segment.on { color: #c2410c; background: transparent; }
 
-.pf__feed { min-height: 480px; }
+/* 卡片区容器：横向/纵向留白由 feedStyle 行内 padding 下发（列表外侧留白）。
+   box-sizing 必须显式声明 —— box-sizing 不继承，.pf 的 border-box 传不到这里，
+   否则 min-height 会与 padding 叠加成一个虚高的空态。 */
+.pf__feed { box-sizing: border-box; min-height: 480px; }
 /* 卡片底色默认值（米白）。配了组件通栏背景时由 cardStyle 覆盖成半透明。 */
 .pf__card { background: #fffdf9; transition: box-shadow 0.15s; }
 /* 置顶卡：默认是暖色渐变；配了通栏背景时同样让位（保持「置顶仍有区分度」但不遮死底色） */

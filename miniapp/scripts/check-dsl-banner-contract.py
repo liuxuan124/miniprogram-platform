@@ -76,7 +76,7 @@ for h in sorted(handlers):
 # ---------- 4. JS 中被 WXML 依赖的关键字段 ----------
 for required in ("current", "resolvedImages", "layoutMode", "layoutClass",
                  "swiperStyle", "shadowStyle", "maskStyle", "titleStyle",
-                 "descStyle", "interval", "indicatorClass", "indicatorStyle",
+                 "descStyle", "interval", "duration", "indicatorClass", "indicatorStyle",
                  "customIndicator", "showNativeDots"):
     if required not in available:
         errors.append(f"JS 缺少派生字段: {required}")

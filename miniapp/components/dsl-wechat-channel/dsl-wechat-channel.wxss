@@ -1,0 +1,230 @@
+/* components/dsl-wechat-channel/dsl-wechat-channel.wxss — 视频号组件
+   色值与后台画布 WeChatChannelRenderer.vue 同值（两端一致铁律） */
+
+.wch {
+  width: 100%;
+}
+
+.wch-card {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ---------- 内嵌视频（同层组件需确定高度） ---------- */
+.wch-video {
+  display: block;
+  width: 100%;
+  height: 422rpx;
+}
+
+/* ---------- 卡片信息区 ---------- */
+.wch-body__title {
+  padding: 22rpx 26rpx 0;
+  font-size: 28rpx;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #2c2a26;
+}
+
+.wch-source {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 26rpx 24rpx;
+}
+
+.wch-source__ava {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: #b4430f;
+  color: #ffffff;
+  font-size: 24rpx;
+  flex: none;
+}
+
+.wch-source__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24rpx;
+  color: #6f6b63;
+}
+
+.wch-source__follow {
+  flex: none;
+  padding: 4rpx 20rpx;
+  border: 1rpx solid #b4430f;
+  border-radius: 22rpx;
+  color: #b4430f;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+/* ---------- 媒体区（跳转 / 降级封面卡，16:9） ---------- */
+.wch-media {
+  position: relative;
+  width: 100%;
+  padding-top: 56.25%;
+  background: #efe9e0;
+}
+
+.wch-media__cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wch-media__ph {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  color: #b8b2a4;
+}
+
+.wch-media__play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.wch-media__play::after {
+  content: '';
+  position: absolute;
+  left: 38rpx;
+  top: 26rpx;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 20rpx 0 20rpx 32rpx;
+  border-color: transparent transparent transparent #ffffff;
+}
+
+.wch-media__badge {
+  position: absolute;
+  right: 16rpx;
+  top: 16rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx 6rpx 10rpx;
+  background: rgba(0, 0, 0, 0.42);
+  border-radius: 20rpx;
+  color: #ffffff;
+  font-size: 20rpx;
+  line-height: 1;
+}
+
+.wch-media__badge-icon {
+  position: relative;
+  width: 26rpx;
+  height: 20rpx;
+  border: 3rpx solid #ffffff;
+  border-radius: 8rpx;
+  box-sizing: border-box;
+}
+
+.wch-media__badge-icon::after {
+  content: '';
+  position: absolute;
+  left: 8rpx;
+  top: 4rpx;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 5rpx 0 5rpx 8rpx;
+  border-color: transparent transparent transparent #ffffff;
+}
+
+.wch-media__jump {
+  position: absolute;
+  left: 50%;
+  bottom: 24rpx;
+  transform: translateX(-50%);
+  padding: 8rpx 24rpx;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 22rpx;
+  color: #ffffff;
+  font-size: 22rpx;
+  white-space: nowrap;
+}
+
+/* ---------- 主页入口模式 ---------- */
+.wch-profile {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 30rpx 26rpx;
+}
+
+.wch-profile__ava {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #efe9e0;
+  flex: none;
+}
+
+.wch-profile__img {
+  width: 100%;
+  height: 100%;
+}
+
+.wch-profile__ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 36rpx;
+  color: #b8b2a4;
+}
+
+.wch-profile__mid {
+  flex: 1;
+  min-width: 0;
+}
+
+.wch-profile__name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #2c2a26;
+}
+
+.wch-profile__desc {
+  margin-top: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 22rpx;
+  color: #a09a8e;
+}
+
+.wch-profile__btn {
+  flex: none;
+  padding: 14rpx 30rpx;
+  background: #b4430f;
+  border-radius: 30rpx;
+  color: #ffffff;
+  font-size: 24rpx;
+  line-height: 1.4;
+}

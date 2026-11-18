@@ -1,7 +1,7 @@
 <template>
   <div
     class="render-float-button"
-    :class="{ 'is-preview': previewMode, 'is-overlay': fabOnly, selected }"
+    :class="{ 'is-preview': previewMode, 'is-overlay': fabOnly, selected, 'is-pill': isPill }"
   >
     <div
       class="float-fab"
@@ -19,8 +19,23 @@
       @mouseenter="expandFab"
       @mouseleave="onMouseLeave"
     >
-      <img v-if="iconImage" :src="iconImage" class="float-fab__img" alt="" />
-      <span v-else class="float-fab__emoji">{{ displayEmoji }}</span>
+      <img
+        v-if="iconImage"
+        :src="iconImage"
+        class="float-fab__img"
+        :style="{ filter: iconFilter }"
+        alt=""
+      />
+      <img
+        v-else-if="iconSrc"
+        :src="iconSrc"
+        class="float-fab__img"
+        :style="{ filter: iconFilter }"
+        alt=""
+      />
+      <span v-else class="float-fab__emoji" :style="{ color: cfg.icon_color }">{{ displayEmoji }}</span>
+      <!-- 胶囊形态的展示文案 -->
+      <span v-if="isPill" class="float-fab__label" :style="{ color: cfg.text_color }">{{ labelText }}</span>
     </div>
   </div>
 </template>
@@ -28,18 +43,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { normalizeUploadUrl } from '@/api/system'
+import { describeFloatAction, normalizeFloatButtonProps, resolveFloatIcon } from '../floatButton/floatButtonSchema'
 import type { ComponentInstance } from '@/types/page'
 
-const ICON_MAP: Record<string, string> = {
-  service: '🎧',
-  cart: '🛒',
-  home: '🏠',
-  top: '⬆️',
-  phone: '📞',
-}
-
-const IDLE_MS = 2200
 const EDGE_GAP = 8
+/** 预览里给「底部导航 + 安全区」留的占位高度（真机由端上按实测避让） */
+const NAV_SAFE_PX = 56
 
 const props = defineProps<{
   component: ComponentInstance
@@ -79,27 +88,35 @@ function getFabBounds(el?: HTMLElement | null) {
   return { width, height, layer }
 }
 
-const edgeHideEnabled = computed(() => props.component.props?.edge_hide !== false)
-const draggableEnabled = computed(() => {
-  const p = props.component.props || {}
-  if (p.allow_drag === true) return true
-  return p.draggable !== false
-})
-const iconImage = computed(() => normalizeUploadUrl(String(props.component.props?.icon_image || '')))
+/** 🔴 归一化后的配置 —— 与内容面板、样式面板、端上**同一口径** */
+const cfg = computed(() => normalizeFloatButtonProps(props.component.props as Record<string, unknown>))
+const edgeHideEnabled = computed(() => cfg.value.edge_hide)
+const draggableEnabled = computed(() => cfg.value.draggable)
 
-const displayEmoji = computed(() => {
-  const emoji = String(props.component.props?.icon_emoji || '').trim()
-  if (emoji) return emoji
-  const icon = String(props.component.props?.icon || 'service')
-  if (ICON_MAP[icon]) return ICON_MAP[icon]
-  if (icon && !/^[a-z_]+$/i.test(icon)) return icon
-  return '🎧'
+/**
+ * 🔴 图标**只有这一个**解析入口。
+ * 重构前这里自己写了一份（**优先** `icon_emoji`），面板另写一份（只认 `icon` key）→
+ * 配置里只有 `icon_emoji: '✍️'` 时就会「面板选中客服、画布显示写作图标」。
+ */
+const icon = computed(() => resolveFloatIcon(cfg.value))
+const iconImage = computed(() => (icon.value.source === 'image' ? normalizeUploadUrl(icon.value.src) : ''))
+const iconSrc = computed(() => (icon.value.source === 'builtin' ? icon.value.src : ''))
+const displayEmoji = computed(() => icon.value.emoji)
+/** 图标色只对 emoji/文字生效；内置 PNG 保持原色（留空 = 不处理），避免默认把彩色图标反白 */
+const iconFilter = computed(() => {
+  const c = String(cfg.value.icon_color || '').trim().toLowerCase()
+  if (c === '#ffffff' || c === '#fff') return 'brightness(0) invert(1)'
+  return 'none'
 })
+const shape = computed(() => cfg.value.shape)
+/** 胶囊形态才显示文案；**空文案自动退化为圆形**，不会出现空胶囊 */
+const labelText = computed(() => (shape.value === 'pill' ? String(cfg.value.label || '').trim() : ''))
+const isPill = computed(() => shape.value === 'pill' && !!labelText.value)
 
-const fabSize = computed(() => Math.min(72, Math.max(40, Number(props.component.props?.size || 52))))
+const fabSize = computed(() => cfg.value.size)
 
 const positionKey = computed(() => {
-  const raw = String(props.component.props?.position || 'right_bottom')
+  const raw = String(cfg.value.dock || 'right_bottom')
   if (raw === 'bottom-right' || raw === 'right_bottom') return 'right_bottom'
   if (raw === 'bottom-left' || raw === 'left_bottom') return 'left_bottom'
   if (raw === 'right_middle' || raw === 'right-center') return 'right_middle'
@@ -109,18 +126,21 @@ const positionKey = computed(() => {
 
 const fabStyle = computed(() => {
   const size = fabSize.value
-  const opacity = Math.min(100, Math.max(40, Number(props.component.props?.opacity ?? 100))) / 100
-  const color = String(props.component.props?.color || props.component.props?.button_color || '#0f766e')
-  const ox = Number(props.component.props?.offset_x ?? 16)
-  const oy = Number(props.component.props?.offset_y ?? 100)
+  const opacity = cfg.value.opacity / 100
+  const color = cfg.value.color
+  const pill = isPill.value
+  const ox = cfg.value.offset_x
+  // 🔴 避让底部导航 + 安全区：非「中部停靠」时整体上抬 NAV_SAFE_PX
+  const oy = cfg.value.offset_y
+    + (cfg.value.avoid_nav && !positionKey.value.includes('middle') ? NAV_SAFE_PX : 0)
   const style: Record<string, string> = {
-    width: `${size}px`,
+    width: pill ? 'auto' : `${size}px`,
     height: `${size}px`,
     minWidth: `${size}px`,
     background: color,
     opacity: String(opacity),
-    borderRadius: '50%',
-    padding: '0',
+    borderRadius: pill ? '999px' : '50%',
+    padding: pill ? '0 16px' : '0',
     overflow: 'hidden',
     transition: dragging.value
       ? 'opacity 0.15s ease'
@@ -216,7 +236,7 @@ function scheduleDock() {
   dockTimer = setTimeout(() => {
     snapDragToEdge()
     docked.value = true
-  }, IDLE_MS)
+  }, cfg.value.edge_delay)
 }
 
 function onMouseLeave() {
@@ -301,17 +321,13 @@ function onFabClick() {
     emit('select-hint')
     return
   }
-  const action = String(props.component.props?.action_type || 'link')
-  let message = '悬浮按钮'
-  if (action === 'top') message = '返回顶部'
-  else if (action === 'phone') message = `拨打 ${props.component.props?.phone || ''}`
-  else if (action === 'ai') message = '打开客服'
-  else message = `跳转 ${props.component.props?.link_url || '(未设置链接)'}`
+  // 与面板的「结果摘要」同一个函数，避免两处各写一份描述
+  const message = describeFloatAction(cfg.value)
   emit('preview-action', {
     tab: 'home',
     message,
     detailType: 'float_button',
-    detailTitle: props.component.props?.title || '悬浮按钮',
+    detailTitle: cfg.value.name || '悬浮按钮',
     detailDesc: message,
   })
 }
@@ -335,6 +351,14 @@ watch(edgeHideEnabled, (enabled) => {
 </script>
 
 <style lang="scss" scoped>
+/* 胶囊形态：图标 + 文案横排（圆形形态下 labelText 恒空，不渲染） */
+.float-fab__label {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
 .render-float-button {
   position: relative;
 }

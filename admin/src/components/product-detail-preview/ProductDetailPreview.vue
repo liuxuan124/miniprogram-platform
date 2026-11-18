@@ -67,13 +67,42 @@
 
         <!-- 虚拟资料包 digital -->
         <template v-else-if="group === 'digital'">
-          <!-- digital_classic -->
+          <!-- digital_classic（2026-10-28：接真实数据，无数据回落示意） -->
           <div v-if="templateId === 'digital_classic'" class="pv pv-dg pv-dg--classic">
-            <div class="pv__cover pv__cover--video"><span class="pv__back">‹</span><span class="pv__play">▶</span><span class="pv__badge">视频</span></div>
+            <div class="pv__cover pv__cover--video">
+              <template v-if="coverUrl">
+                <img class="pv__cover-img" :src="coverUrl" alt="" />
+                <span v-if="!gainList.length && !aboutLines.length" class="pv__play">▶</span>
+              </template>
+              <template v-else>
+                <span class="pv__back">‹</span>
+                <span class="pv__play">▶</span>
+                <span class="pv__badge">视频</span>
+              </template>
+            </div>
             <div class="pv__eb-tt"><b class="warm">{{ name || '资料包标题' }}</b></div>
-            <div class="pv__price"><b>¥{{ price || '19.9' }}</b></div>
-            <div class="pv__gains"><div class="pv__gains-h">你将获得</div><div class="pv__gains-card"><div v-for="n in 3" :key="n" class="pv__gains-li">· 权益 {{ n }}</div></div></div>
-            <div class="pv__notice">虚拟商品说明</div>
+            <div class="pv__price">
+              <b v-if="priceText">¥{{ priceText }}</b>
+              <b v-else class="pv__price--pending">价格待定</b>
+              <s v-if="Number(originalPrice) > Number(price || 0)">¥{{ originalPrice }}</s>
+            </div>
+            <!-- 与端上同口径：gains 为空整块不渲染，绝不放假权益误导运营 -->
+            <div v-if="gainList.length" class="pv__gains">
+              <div class="pv__gains-h">你将获得</div>
+              <div class="pv__gains-card">
+                <div v-for="(g, i) in gainList" :key="i" class="pv__gains-li">· {{ g }}</div>
+              </div>
+            </div>
+            <!-- 商品详情：渲染 detail 富文本（与端上 richContent 同源同口径），无则回落简介 -->
+            <div class="pv__about-h">商品详情</div>
+            <template v-if="detailHtml">
+              <div class="pv__rich" v-html="detailHtml"></div>
+            </template>
+            <template v-else-if="aboutLines.length">
+              <div class="pv__about"><p v-for="(line, i) in aboutLines" :key="i">{{ line }}</p></div>
+            </template>
+            <p v-else class="pv__about-empty">商家暂未填写详情，可先咨询客服了解。</p>
+            <div class="pv__notice">{{ typeLabel || '虚拟商品' }} · 支付后立即开通，虚拟内容不支持退款</div>
             <div class="pv__cta">立即购买</div>
           </div>
           <!-- digital_checklist -->
@@ -96,7 +125,13 @@
         <template v-else>
           <!-- physical_classic -->
           <div v-if="templateId === 'physical_classic'" class="pv pv-ph pv-ph--classic">
-            <div class="pv__swiper"><span class="pv__back">‹</span><div class="pv__dots"><i class="on"></i><i></i><i></i></div></div>
+            <!-- 2026-10-29（lx：商品主图没完整展示）：原 swiper 是空壳，没渲染真实主图。
+                 接真实轮播图（第 1 张作主图封面），无图回落渐变占位。 -->
+            <div class="pv__swiper">
+              <span class="pv__back">‹</span>
+              <img v-if="coverUrl" class="pv__swiper-img" :src="coverUrl" alt="" />
+              <div class="pv__dots"><i class="on"></i><i v-if="(images||[]).length>1"></i><i v-if="(images||[]).length>2"></i></div>
+            </div>
             <div class="pv__ph-tt"><b>{{ name || '商品标题' }}</b><span class="pv__muted">已售 128 · 库存 50</span></div>
             <div class="pv__price"><b>¥{{ price || '88' }}</b><span class="pv__price-tag">券后</span><span class="pv__price-tag">会员价 ¥78</span></div>
             <div class="pv__picks"><div class="pv__pick"><span>规格</span><b>请选择</b><i>›</i></div><div class="pv__pick"><span>优惠券</span><b>领取</b><i>›</i></div><div class="pv__pick"><span>服务</span><b>快递发货</b><i>›</i></div></div>
@@ -137,10 +172,68 @@ const props = defineProps<{
   name?: string
   /** 售价 */
   price?: string | number
+  /** 原价（划线价，可空） */
+  originalPrice?: string | number
+  /**
+   * 2026-10-28 补真实数据通道（lx 反馈「预览没有正确展示内容」）：
+   * 组件原本是纯模板样式示意（权益 1/2/3 等全为写死占位），运营以为是bug。
+   * 现在传了真实数据就渲染真实数据；不传仍回落示意骨架（保住「看模板样式」用途）。
+   */
+  /** 商品简介（digital/ebook 模板的「关于本包」段） */
+  description?: string
+  /**
+   * 详情富文本 HTML（product.detail）。与端上 richContent 同源：
+   * 端上「商品详情」区优先渲染它（seamlessDetailImages 拼图去缝），无则回落 description 文本。
+   * 这里渲染前做同款去缝处理（v-html，内容来自自家编辑器，无外部输入面）。
+   */
+  detailHtml?: string
+  /** 卖点/权益列表（「你将获得」段；空数组 = 端上同样不渲染该区块） */
+  gains?: string[]
+  /** 轮播图（第 1 张作封面；端上口径 coverUrl = images[0] || mainImage） */
+  images?: string[]
+  /** 商品类型标签（如「资料包」「电子书」） */
+  typeLabel?: string
+  /** 无图占位字（如品牌字「暖」） */
+  placeholderMark?: string
 }>()
 
 const templateMeta = computed<ProductDetailTemplate | null>(() => findTemplate(props.templateId))
 const group = computed(() => templateMeta.value?.group || 'physical')
+
+/* ---- 真实数据归一 ---- */
+const coverUrl = computed(() => (props.images && props.images[0]) || '')
+const gainList = computed(() => (Array.isArray(props.gains) ? props.gains.filter(Boolean) : []))
+const aboutLines = computed(() => {
+  const d = (props.description || '').trim()
+  return d ? d.split(/\n+/).map((s) => s.trim()).filter(Boolean) : []
+})
+const priceText = computed(() => {
+  const n = Number(props.price)
+  return Number.isFinite(n) && n > 0 ? String(props.price) : ''
+})
+
+/**
+ * 详情富文本：与端上 seamlessDetailImages 同款去缝（img 全宽、块级、零边距），
+ * 保证 admin 预览和小程序看到的详情拼图一致。
+ */
+const detailHtml = computed(() => {
+  const raw = (props.detailHtml || '').trim()
+  if (!raw || !raw.includes('<')) return ''
+  const seamless =
+    'display:block;width:100%;max-width:100%;height:auto;margin:0;padding:0;border:0;border-radius:0;vertical-align:top;'
+  let out = raw.replace(/<img\b([^>]*)>/gi, (_, attrs: string) => {
+    const styleMatch = attrs.match(/\sstyle\s*=\s*("([^"]*)"|'([^']*)')/i)
+    if (styleMatch) {
+      return `<img${attrs.replace(styleMatch[0], ` style="${seamless}${styleMatch[2] || styleMatch[3] || ''}"`)}>`
+    }
+    return `<img${attrs} style="${seamless}">`
+  })
+  out = out.replace(
+    /<(p|div)(\s[^>]*)?>\s*(<img\b[^>]*>)\s*<\/\1>/gi,
+    '<$1 style="margin:0;padding:0;line-height:0;font-size:0;">$3</$1>',
+  )
+  return out
+})
 </script>
 
 <style scoped lang="scss">
@@ -173,6 +266,8 @@ const group = computed(() => templateMeta.value?.group || 'physical')
 }
 
 .pdp__phone {
+  /* 2026-10-28：壳随内容自然撑高（此前屏固定 460px + 内部滚动，与右栏画布滚动双滚打架=晃）；
+     屏高 auto + max-height 兜底，内容多时屏内滚、默认随右栏单滚看全。 */
   align-self: center;
   width: 280px;
   padding: 8px;
@@ -183,10 +278,21 @@ const group = computed(() => templateMeta.value?.group || 'physical')
 
 .pdp__screen {
   position: relative;
-  height: 460px;
+  height: auto;
+  max-height: 70vh;
   overflow-y: auto;
   background: #fff;
   border-radius: 14px;
+  /*
+   * 2026-10-29（lx：又出现两个滑动条）：
+   * 预览区在右栏是「限高 + 内滚」模式，但内滚会再长一条滚动条。
+   * 隐藏本屏区的滚动条（仍可滚轮滚动），视觉上只留页面唯一一条主滚动条。
+   */
+  scrollbar-width: none; /* Firefox */
+}
+
+.pdp__screen::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Edge */
 }
 
 .pdp__statusbar {
@@ -277,7 +383,10 @@ const group = computed(() => templateMeta.value?.group || 'physical')
 }
 
 .pv__cover--video {
-  height: 150px;
+  /* 2026-10-29（lx：商品主图没完整展示）：主图是 1:1 正方形，原来固定 height:150px 的扁容器
+     把 contain 的图缩到 150px 高、左右大片留白 → 主图看着被压小/不完整。改 1:1 等比容器。 */
+  aspect-ratio: 1;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -685,6 +794,70 @@ const group = computed(() => templateMeta.value?.group || 'physical')
   border-radius: 4px;
 }
 
+/* 2026-10-28：真实数据渲染的补充样式 */
+.pv__cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* 2026-10-28：cover 会把顶部标题裁掉（lx 截图），改 contain 完整显示；
+     空隙用与图底色接近的暖白兜底，视觉上仍是整幅封面 */
+  object-fit: contain;
+  background: #f6f3ee;
+}
+
+.pv__price s {
+  margin-left: 4px;
+  color: #b9a897;
+  font-size: 10px;
+}
+
+.pv__price--pending {
+  color: #b9a897;
+}
+
+.pv__about-h {
+  padding: 6px 12px 0;
+  color: #6b4a2b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pv__about {
+  padding: 4px 12px 6px;
+}
+
+.pv__about p {
+  margin: 2px 0;
+  color: #5a4a3a;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+/* 2026-10-28：详情富文本（与端上 rich-content 同口径：全宽拼图去缝） */
+.pv__rich {
+  padding: 0 0 4px;
+  font-size: 0;
+  line-height: 0;
+}
+
+.pv__rich :deep(img) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  vertical-align: top;
+}
+
+.pv__about-empty {
+  padding: 4px 12px 8px;
+  color: #b9a897;
+  font-size: 11px;
+}
+
 .pv__checklist-h {
   display: flex;
   justify-content: space-between;
@@ -764,8 +937,20 @@ const group = computed(() => templateMeta.value?.group || 'physical')
 
 .pv__swiper {
   position: relative;
-  height: 180px;
+  /* 2026-10-29（lx：商品主图没完整展示）：实物主图 1:1，原固定 height:180px 扁容器
+     会把 contain 的图压小留白、cover 裁内容。改 1:1 等比容器，主图完整展示。 */
+  aspect-ratio: 1;
+  height: auto;
   background: linear-gradient(135deg, #e9d9c8, #c08e6e);
+}
+
+.pv__swiper-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #f6f3ee;
 }
 
 .pv__dots {

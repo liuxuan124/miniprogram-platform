@@ -141,3 +141,7 @@ admin/.sb-panel.css
 
 # 临时验证 harness（代码零引用）
 .nf2-harness/
+.deploy-state/
+.tmp-preview/
+admin/.*-harness/
+admin/vite.*-harness.config.ts

@@ -299,10 +299,12 @@ export function normalizeCouponProps(
     layout: normalizeCouponLayout(p.layout, p.style_type),
     theme: pickString(p.theme, ['tear', 'punch', 'rounded'] as const, 'tear'),
 
-    // 字号沿用旧字段名（DSL 不变，只是面板搬家）
-    title_size: clampNumber(p.title_font_size, COUPON_TITLE_SIZE.min, COUPON_TITLE_SIZE.max, 1, COUPON_TITLE_SIZE.fallback),
-    amount_size: clampNumber(p.amount_font_size, COUPON_AMOUNT_SIZE.min, COUPON_AMOUNT_SIZE.max, 1, COUPON_AMOUNT_SIZE.fallback),
-    desc_size: clampNumber(p.desc_font_size ?? p.subtitle_font_size, COUPON_DESC_SIZE.min, COUPON_DESC_SIZE.max, 1, COUPON_DESC_SIZE.fallback),
+    // 🔴 字号双名兼容：面板按新字段名（title_size / amount_size / desc_size）写入，
+    //    历史 DSL 仍存旧字段名（title_font_size / amount_font_size / desc_font_size）。
+    //    只读旧名会导致「面板改了没反应」（面板写 *_size、归一化读 *_font_size → 恒回落默认值）。
+    title_size: clampNumber(p.title_size ?? p.title_font_size, COUPON_TITLE_SIZE.min, COUPON_TITLE_SIZE.max, 1, COUPON_TITLE_SIZE.fallback),
+    amount_size: clampNumber(p.amount_size ?? p.amount_font_size, COUPON_AMOUNT_SIZE.min, COUPON_AMOUNT_SIZE.max, 1, COUPON_AMOUNT_SIZE.fallback),
+    desc_size: clampNumber(p.desc_size ?? p.desc_font_size ?? p.subtitle_font_size, COUPON_DESC_SIZE.min, COUPON_DESC_SIZE.max, 1, COUPON_DESC_SIZE.fallback),
 
     bg_color: String(p.bg_color || COUPON_DEFAULT_PROPS.bg_color),
     amount_color: String(p.amount_color || COUPON_DEFAULT_PROPS.amount_color),

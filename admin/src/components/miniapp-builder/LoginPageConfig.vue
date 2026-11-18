@@ -47,11 +47,31 @@
             <span class="color-hint">{{ modelValue.themeColorSecondary || '#EA580C' }}</span>
           </el-form-item>
         </template>
-        <el-form-item v-else label="全局主色">
-          <span class="color-swatch" :style="{ background: globalTheme.primaryColor }" />
-          <span class="color-hint">{{ globalTheme.primaryColor || '未设置' }}</span>
-          <span class="color-hint color-hint--faint">在「品牌导航」里改全局主色</span>
-        </el-form-item>
+        <template v-else>
+          <el-form-item label="全局主色">
+            <span class="color-swatch" :style="{ background: globalTheme.primaryColor }" />
+            <span class="color-hint">{{ globalTheme.primaryColor || '未设置' }}</span>
+            <!-- 与「我的页」同一处修正：入口名如实写「配品牌」+ 给可点的跳转 -->
+            <el-button
+              text
+              size="small"
+              class="theme-goto"
+              @click="emit('goto-brand')"
+            >前往「配品牌」修改</el-button>
+          </el-form-item>
+          <el-form-item label="全局辅色">
+            <span
+              class="color-swatch"
+              :style="{ background: globalTheme.secondaryColor || globalTheme.primaryColor }"
+            />
+            <span class="color-hint">{{ globalTheme.secondaryColor || globalTheme.primaryColor || '未设置' }}</span>
+          </el-form-item>
+          <p class="theme-order-tip">
+            <b>生效顺序</b>：本页独立配色（选「页面独立」且填了主色）
+            ＞ 全局品牌色（「配品牌」里的主色 / 辅色）＞ 默认配色。
+            版式皮肤自带的装饰色不跟随品牌色。
+          </p>
+        </template>
       </el-form>
 
       <el-form label-width="100px" size="small" class="compact-form">
@@ -206,17 +226,23 @@ import {
   resolveLoginModules,
   normalizeLoginHeaderStyle,
   normalizeLoginCardStyle,
-  DEFAULT_THEME,
 } from '@/types/miniapp'
+// 🔴 同「我的页」：品牌默认色取与端上对锁的那一套（暖橙），不用 types/miniapp 的克莱因蓝
+import { BRAND_FALLBACK_THEME } from '@/utils/theme'
 
 const props = defineProps<{
   modelValue: LoginPageConfig
   /** 全局品牌色：仅用于「继承全局」时展示当前实际生效值 */
   globalTheme?: { primaryColor?: string; secondaryColor?: string }
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: LoginPageConfig] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: LoginPageConfig]
+  /** 「继承全局」逃生口：跳到「配品牌」改全局主色（跳转与未保存保护由宿主决定） */
+  'goto-brand': []
+}>()
 
-const globalTheme = computed(() => props.globalTheme || DEFAULT_THEME)
+
+const globalTheme = computed(() => props.globalTheme || BRAND_FALLBACK_THEME)
 
 /** 模块显隐（缺字段按 true，= 线上现状） */
 const modules = computed(() => resolveLoginModules(props.modelValue.modules))
@@ -290,6 +316,21 @@ function updateField(key: string, value: any) {
 }
 .color-hint { font-size: 12px; color: #6b7280; margin-left: 8px; }
 .color-hint--faint { color: #9aa3b2; margin-left: 12px; }
+
+/* 「前往配品牌修改」：继承态下的唯一出口（与「我的页」同一套样式） */
+.theme-goto { margin-left: auto; }
+/* 生效顺序说明 */
+.theme-order-tip {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  color: #6b7280;
+  font-size: 11.5px;
+  line-height: 1.6;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 6px;
+}
+.theme-order-tip b { color: #475569; }
 
 /* ===== 内容模块开关网格 ===== */
 .module-grid {

@@ -1,5 +1,7 @@
 // utils/theme.js — 将后台主题写入 page CSS 变量，让 var(--brand) 等全局生效
 const { USE_LOCAL_SOURCE, WARM_THEME_CONFIG } = require('../data/warm-source')
+// 🔴 2026-10-07 统一主题核心（与 admin/src/utils/theme.ts 同一套规则）
+const themeCore = require('./theme-core')
 const DEFAULT_PRIMARY = '#C2410C'
 
 function resolveTheme(theme) {
@@ -43,6 +45,20 @@ function mix(hex, target, ratio) {
   )
 }
 
+/**
+ * 生成页面 CSS 变量。
+ *
+ * 🔴 2026-10-07 改造说明（务必读）：
+ * 下面**前 10 个变量保持逐字不变**（仍用本文件的 `mix()` 算法，不是
+ * theme-core 的 `shade()`）—— 因为这两个函数的插值口径不同
+ * （mix 是与指定色线性插值，shade 是与黑/白按比例靠拢），
+ * 换算结果不同。改掉会让**所有旧页面视觉变化**，违反需求十三
+ * 「旧配置外观不变」。
+ *
+ * 改造只在**末尾追加** 9 个新变量（表面/文字/边框/圆角/行高/密度）——
+ * 这三类能力原来在真机上完全没有，组件里大量硬编码。
+ * 新变量的取值走 theme-core.resolveTheme()，与 admin 端同一套规则。
+ */
 function buildThemeCssVars(theme) {
   const t = theme || {}
   const primary = t.primaryColor || t.tabBarActiveColor || DEFAULT_PRIMARY
@@ -51,7 +67,8 @@ function buildThemeCssVars(theme) {
   const brandDark = mix(primary, '#000000', 0.22)
   const brandSoft = mix(primary, '#ffffff', 0.88)
   const brandMuted = mix(primary, '#7c879d', 0.45)
-  return [
+  // ── 原有 10 个，逐字保留 ──
+  const legacy = [
     `--brand:${primary}`,
     `--brand-dark:${brandDark}`,
     `--brand-deep:${secondary}`,
@@ -62,7 +79,47 @@ function buildThemeCssVars(theme) {
     `--accent:${secondary}`,
     `--bg:${pageBg}`,
     `--page-bg:${pageBg}`,
-  ].join(';')
+  ]
+  // ── 新增 9 个（走统一解析，与 admin 端一致）──
+  const extras = buildExtraThemeVars(t)
+  return legacy.concat(extras).join(';')
+}
+
+/**
+ * 追加的设计 token。
+ *
+ * 走 theme-core.resolveTheme 而非就地取值 —— 这样页面独立覆盖、
+ * 脏值回落、显式 0 区分都自动与 admin 端一致。
+ */
+function buildExtraThemeVars(theme) {
+  try {
+    const r = themeCore.resolveTheme(theme)
+    const th = r.theme
+    const d = th.design || themeCore.DEFAULT_THEME.design
+    return [
+      `--surface:${th.surfaceColor}`,
+      `--text-color:${th.textColor}`,
+      `--text-secondary:${th.textSecondaryColor}`,
+      `--border-color:${th.borderColor}`,
+      `--radius-base:${d.radiusBase}px`,
+      `--radius-sm:${radiusPx(d, 0.5)}`,
+      `--radius-md:${radiusPx(d, 1)}`,
+      `--radius-lg:${radiusPx(d, 1.6)}`,
+      `--line-height:${d.lineHeight}`,
+      `--density:${d.density}`,
+    ].filter(Boolean)
+  } catch (e) {
+    // 解析失败不能拖垮整页主题 → 返回空数组，页面继续用 legacy 变量
+    return []
+  }
+}
+
+function radiusPx(design, k) {
+  const base = design.radiusBase || 12
+  const factor = design.radiusScale === 'sm' ? 0.6
+    : design.radiusScale === 'md' ? 0.85
+    : design.radiusScale === 'lg' ? 1 : 1.2
+  return Math.round(base * factor * k) + 'px'
 }
 
 function getAppThemeConfig() {

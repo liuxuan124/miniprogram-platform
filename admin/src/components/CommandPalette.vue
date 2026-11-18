@@ -74,7 +74,10 @@ const routes = [
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   const visibleRoutes = routes.filter((r) => {
-    if (r.featureModule && !featureModulesStore.isEnabled(r.featureModule)) return false
+    // 与侧栏同口径：模块开关未就绪时不过滤（否则命令面板也会「少一半入口」）
+    if (r.featureModule && featureModulesStore.loaded && !featureModulesStore.isEnabled(r.featureModule)) {
+      return false
+    }
     return true
   })
   if (!q) return visibleRoutes

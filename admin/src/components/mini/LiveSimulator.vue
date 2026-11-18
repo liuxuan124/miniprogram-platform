@@ -82,13 +82,57 @@ const mark = computed(() => props.logoMark || props.appName.slice(0, 1) || '·')
             </div>
           </div>
 
-          <!-- 内容占位：明确标注这里不画内容，避免误以为预览失真 -->
+          <!--
+            内容区：**画结构，不画真实内容**。
+
+            🔴 2026-10-06 原来是 5 条灰色横条（`sim__ph`），视觉上像"没画完的草图"
+               —— 一眼看过去像研发留的占位，而不是产品预览。
+               现在改成有辨识度的版式骨架：微缩轮播 + 四宫格金刚区 + 双列内容流。
+               仍然是**示意**（不假造真实内容），但能让运营一眼看出
+               "小程序大概是这个结构"，而不是怀疑预览坏了。
+          -->
           <div class="sim__body">
-            <div class="sim__ph" style="width: 62%; height: 10px" />
-            <div class="sim__ph" style="width: 100%; height: 46px; border-radius: 8px" />
-            <div class="sim__ph" style="width: 88%" />
-            <div class="sim__ph" style="width: 74%" />
-            <div class="sim__ph" style="width: 100%; height: 46px; border-radius: 8px" />
+            <!-- 微缩轮播 -->
+            <div class="sim__banner" :style="{ background: `color-mix(in srgb, ${accent} 14%, #f1f5f9)` }">
+              <span class="sim__banner-dot" :style="{ background: accent }" />
+              <span class="sim__banner-line" :style="{ background: `color-mix(in srgb, ${accent} 30%, #e2e8f0)` }" />
+              <span class="sim__banner-line is-short" :style="{ background: `color-mix(in srgb, ${accent} 20%, #e2e8f0)` }" />
+              <span class="sim__banner-dots">
+                <i :style="{ background: accent }" /><i /><i />
+              </span>
+            </div>
+
+            <!-- 四宫格金刚区 -->
+            <div class="sim__grid4">
+              <div v-for="i in 4" :key="i" class="sim__grid4-cell">
+                <span
+                  class="sim__grid4-ico"
+                  :style="{ background: `color-mix(in srgb, ${accent} ${18 + i * 6}%, #e2e8f0)` }"
+                />
+                <span
+                  class="sim__grid4-lb"
+                  :style="{ background: `color-mix(in srgb, ${accent} 12%, #e2e8f0)` }"
+                />
+              </div>
+            </div>
+
+            <!-- 双列内容流 -->
+            <div class="sim__feed">
+              <div v-for="i in 2" :key="i" class="sim__feed-col">
+                <div
+                  class="sim__feed-thumb"
+                  :style="{ background: `color-mix(in srgb, ${accent} ${10 + i * 5}%, #f1f5f9)` }"
+                />
+                <div
+                  class="sim__feed-line"
+                  :style="{ background: `color-mix(in srgb, ${accent} 22%, #e2e8f0)` }"
+                />
+                <div
+                  class="sim__feed-line is-short"
+                  :style="{ background: `color-mix(in srgb, ${accent} 14%, #e2e8f0)` }"
+                />
+              </div>
+            </div>
           </div>
 
           <!-- 底部 Tab：真实反映 tabs 配置 -->
@@ -111,7 +155,7 @@ const mark = computed(() => props.logoMark || props.appName.slice(0, 1) || '·')
     </div>
 
     <p class="sim__note">
-      实时预览<b>导航与品牌外壳</b>；页面内容请到「页面管理 › 装修」查看。
+      这里展示<b>品牌与底部导航外壳</b>；具体页面内容请到「页面管理 › 装修」编辑和预览。
     </p>
   </div>
 </template>
@@ -231,11 +275,93 @@ const mark = computed(() => props.logoMark || props.appName.slice(0, 1) || '·')
   padding: 12px 18px;
   flex: 1;
 }
-.sim__ph {
-  height: 10px;
-  border-radius: 5px;
-  background: #f1f5f9;
+/* ── 内容区结构骨架（2026-10-06）───────────────────────────────────────
+   原来是 5 条 `sim__ph` 灰条，视觉上像未完成的草图。
+   改成微缩轮播 + 四宫格 + 双列内容流：仍然是示意（不假造内容），
+   但运营能看出"小程序大概是这个结构"，不会怀疑预览坏了。
+   所有颜色都用 color-mix 从品牌主色派生 → 改主色时整屏跟着变。 */
+
+/* 微缩轮播 */
+.sim__banner {
+  position: relative;
+  height: 52px;
+  border-radius: 8px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
 }
+.sim__banner-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  opacity: 0.85;
+}
+.sim__banner-line {
+  height: 5px;
+  width: 70%;
+  border-radius: 3px;
+}
+.sim__banner-line.is-short { width: 42%; }
+.sim__banner-dots {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  display: flex;
+  gap: 3px;
+  i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #cbd5e1;
+  }
+}
+
+/* 四宫格金刚区 */
+.sim__grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 2px 0;
+}
+.sim__grid4-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.sim__grid4-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.sim__grid4-lb {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+/* 双列内容流 */
+.sim__feed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.sim__feed-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sim__feed-thumb {
+  height: 34px;
+  border-radius: 6px;
+}
+.sim__feed-line {
+  height: 4px;
+  border-radius: 2px;
+}
+.sim__feed-line.is-short { width: 60%; }
 
 /* 底部 Tab */
 .sim__tabbar {

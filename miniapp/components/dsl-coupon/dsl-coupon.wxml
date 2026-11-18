@@ -15,6 +15,7 @@
   <view class="dsl-coupon__list" style="{{listStyle}}">
     <view
       class="dsl-coupon__item {{item.state === 'claim' ? '' : 'dsl-coupon__item--dim'}}"
+      style="{{cardStyle}}"
       wx:for="{{displayCoupons}}"
       wx:key="id"
       data-id="{{item.id}}"

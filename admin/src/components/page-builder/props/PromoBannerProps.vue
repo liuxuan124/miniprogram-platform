@@ -155,6 +155,17 @@ import ColorPickerField from '../ColorPickerField.vue'
 import FieldHint from '../FieldHint.vue'
 import LinkPickerField from '../LinkPickerField.vue'
 
+/**
+ * 🔴 2026-10-06 修真实 Bug：`data.value.bg_type` 抛 TypeError。
+ *
+ * `const { props: data } = defineProps(...)` 解构出来的 `data` 是**普通对象**
+ *（Vue 3.5 的响应式解构），**不是 ref** —— 所以 `data.value` 恒为 undefined，
+ * `data.value.bg_type` 直接抛 `Cannot read properties of undefined`。
+ *
+ * 后果不止控制台报错：整块内容面板在 computed 求值时就崩，
+ * Vue 随后卸载该组件树 → 面板变空白、后续字段点不动。
+ * 同文件其余 12 个 *Props.vue 都写 `data.xxx`（正确），只有本文件写成了 `data.value.xxx`。
+ */
 const { props: data } = defineProps<{ props: Record<string, any> }>()
 const emit = defineEmits<{ update: [value: Record<string, any>] }>()
 
@@ -163,18 +174,18 @@ const emit = defineEmits<{ update: [value: Record<string, any>] }>()
  * 保证历史页面（只有 gradient_from/to）外观不变。
  */
 const bgType = computed(() => {
-  if (data.value.bg_type) return data.value.bg_type
-  const hasGradient = Boolean(data.value.gradient_from || data.value.gradient_to)
+  if (data.bg_type) return data.bg_type
+  const hasGradient = Boolean(data.gradient_from || data.gradient_to)
   return hasGradient ? 'gradient' : 'solid'
 })
 
 /** 中间色可选：显式开关优先；未设置时按「是否真的配过色」兜底 */
 const useGradientMid = computed(() => {
-  if (data.value.use_gradient_mid !== undefined) return Boolean(data.value.use_gradient_mid)
-  return Boolean(data.value.gradient_mid)
+  if (data.use_gradient_mid !== undefined) return Boolean(data.use_gradient_mid)
+  return Boolean(data.gradient_mid)
 })
 
-const gradientAngle = computed(() => Number(data.value.gradient_angle ?? 0))
+const gradientAngle = computed(() => Number(data.gradient_angle ?? 0))
 
 const BG_TYPE_OPTIONS = [
   { label: '纯色', value: 'solid' },
@@ -182,7 +193,7 @@ const BG_TYPE_OPTIONS = [
 ]
 
 /** 链接类型：与 LinkPickerField 的 linkType 约定一致 */
-const linkType = computed(() => data.value.button_link_type || 'page')
+const linkType = computed(() => data.button_link_type || 'page')
 </script>
 
 <style scoped>

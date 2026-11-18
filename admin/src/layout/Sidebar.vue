@@ -91,6 +91,7 @@ import { usePermissionStore } from '@/stores/permission'
 import { useFeatureModulesStore } from '@/stores/feature-modules'
 import { useIndustryProfileStore } from '@/stores/industry-profile'
 import { useMiniPending } from '@/composables/useMiniPending'
+import { allowMenuItem as allowByGate } from '@/layout/menuFilter'
 import { PLATFORM_VERSION } from '@/constants/platform'
 import {
   Odometer,
@@ -241,7 +242,8 @@ const brandSubtitle = computed(() =>
 )
 
 if (!featureModulesStore.loaded) {
-  featureModulesStore.load()
+  // ensureLoaded：失败后 3 秒内不重复请求，超过冷却期下次挂载会自动重试
+  void featureModulesStore.ensureLoaded()
 }
 if (!industryProfileStore.loaded) {
   industryProfileStore.load()
@@ -438,12 +440,15 @@ const rawMenuGroups: Array<{ title: string; children: MenuItem[] }> = [
 ]
 
 function allowMenuItem(item: MenuItem): boolean {
-  if (item.featureModule && !featureModulesStore.isEnabled(item.featureModule)) return false
-  if (item.roles?.length && !item.roles.some((r) => permissionStore.roles.includes(r))) {
-    return false
-  }
-  if (!item.permissions?.length) return true
-  return permissionStore.hasAnyPerm(item.permissions)
+  // 🔴 模块开关是异步拉的：**未知时不过滤**（fail-open），否则默认配置里
+  //    product=false 会把「商业变现」下 5 个入口整块吃掉（2026-11-18 实测：
+  //    首次进入只剩「卡券中心」「增长数据」，F5 后才出 7 项）。
+  return allowByGate(item, {
+    modulesLoaded: featureModulesStore.loaded,
+    isModuleEnabled: (key) => featureModulesStore.isEnabled(key),
+    roles: permissionStore.roles,
+    hasAnyPerm: (perms) => permissionStore.hasAnyPerm(perms),
+  })
 }
 
 const menuGroups = computed(() => {

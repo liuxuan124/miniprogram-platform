@@ -59,7 +59,7 @@
                       @click="toggleTab(i)"
                     >
                       <span class="type-tabs__name">{{ tabTitle(t, i) }}</span>
-                      <span class="type-tabs__summary">{{ tabSummary(t) }}</span>
+                      <span class="type-tabs__summary">{{ tabSummary(t) }} · {{ tabLayoutSummary(t, cfg.layout) }}</span>
                     </button>
                     <el-icon class="type-tabs__caret" :class="{ 'is-open': openIndex === i }">
                       <ArrowDown />
@@ -178,16 +178,35 @@
                       <!-- 🔴 原来这里是 4 选项 BuilderSegmented，在 ~300px 内文字互相叠压 -->
                       <div class="type-tabs__row">
                         <span class="type-tabs__key">
-                          本页样式
-                          <FieldHint text="只作用于这一页；「跟随全局」表示用组件顶部「列表样式」的设置" />
+                          本页版式
+                          <FieldHint
+                            :text="t.layout
+                              ? `本页已单独覆盖为「${layoutLabel(t.layout)}」，与其它页签互不影响`
+                              : `跟随组件默认「${layoutLabel(cfg.layout)}」`"
+                          />
                         </span>
                         <div class="type-tabs__ctrl">
                           <GridSegmented
                             :model-value="t.layout"
                             :options="PAGE_LAYOUT_OPTS"
-                            aria-label="本页样式"
+                            aria-label="本页版式"
                             @update:model-value="(v) => updateTypeTab(i, 'layout', v)"
                           />
+                          <!--
+                            🔴 2026-10-07 补「恢复跟随全局」入口。
+                            此前只能把下拉切回「跟随全局」，没有一键按钮，
+                            运营往往不知道这个选项存在。
+                            ⚠️ 只清 `layout` 一个键 —— 数据来源/筛选/排序/分页
+                            全部保留（需求六明确要求）。
+                          -->
+                          <el-button
+                            v-if="t.layout"
+                            class="type-tabs__reset-layout"
+                            size="small"
+                            text
+                            type="primary"
+                            @click.stop="resetTabLayout(i)"
+                          >恢复跟随全局</el-button>
                         </div>
                       </div>
                     </div>
@@ -202,20 +221,44 @@
         </div>
 
         <!-- 顶部辅助功能 -->
-        <div v-if="cfg.type_tabs.length > 1" class="nfp-sec">
+        <!--
+          🔴 2026-10-07 原来整个「顶部辅助」组挂在 `v-if="cfg.type_tabs.length > 1"` 上，
+             于是**没配内容类型页签的页面（type_tabs 为空）连二级分类开关都看不到** ——
+             而「平台分类栏」是独立于第一行页签的能力，不该被它牵连。
+             现在：搜索入口仍属于第一行（跟着 type_tabs 走），
+             二级分类独立显示（它对应的是第二行平台分类栏）。
+        -->
+        <div v-if="cfg.type_tabs.length > 1 || cfg.show_category_tabs !== undefined" class="nfp-sec">
           <div class="nfp-sec__head"><span class="nfp-sec__title">顶部辅助</span></div>
           <el-form label-width="76px" size="small">
-            <el-form-item label="搜索入口">
+            <!--
+              🔴 2026-10-07 消除「两处开关」歧义。
+              此前内容页「搜索入口」与样式页「搜索图标」绑的是**同一个** show_search，
+              两处都能拨、措辞不同 → 用户反馈「内容页开启、样式页显示关闭」。
+              原因：样式页那个开关文案叫「搜索图标」且带一个颜色选择器，
+              看起来像"只管图标颜色"，实际连显隐一起管。
+              现在**显隐只在内容页这一处**，样式页只保留图标颜色，
+              且颜色项仅在开启时出现（已在样式页处理）。
+            -->
+            <el-form-item v-if="cfg.type_tabs.length > 1" label="搜索入口">
               <el-switch
                 :model-value="cfg.show_search"
                 @change="(v: boolean) => patch({ show_search: v })"
               />
-              <FieldHint text="大 Tab 右侧展示搜索圆钮，点击进全局搜索" />
+              <FieldHint text="第一行右侧展示搜索圆钮，点击进全局搜索。图标颜色在样式页配置" />
             </el-form-item>
+            <!--
+              🔴 2026-10-07 修空转控件：原来这里绑的是 `show_sub_tabs`，
+                 而该字段**渲染器和小程序端都不读**（全仓只有 schema/注册表/本面板三处）
+                 —— 运营拨这个开关画布毫无反应。
+                 真正生效的是 `show_category_tabs`（NoteFeedRenderer.vue:170 读它、
+                 dsl-note-feed.js:473 也读它），但面板上**压根没有它的入口**。
+                 现改为绑定真正生效的字段，拨了就能看到效果。
+            -->
             <el-form-item label="二级分类">
               <el-switch
-                :model-value="cfg.show_sub_tabs"
-                @change="(v: boolean) => patch({ show_sub_tabs: v })"
+                :model-value="cfg.show_category_tabs"
+                @change="(v: boolean) => patch({ show_category_tabs: v })"
               />
               <FieldHint text="第二行平台分类标签（全部/亚马逊/TikTok…）的显隐" />
             </el-form-item>
@@ -264,12 +307,26 @@
               />
               <FieldHint text="开启为实心 ♥，关闭为线框 ♡" />
             </el-form-item>
-            <el-form-item label="来源渠道标">
+            <!--
+              🔴 2026-10-07 更名 + 标注作用范围。
+              原名「来源渠道标」与样式页的「来源标签 → 显示标签」并列出现，
+              但两者**字段不同、作用区域不同、端上行为也不同**：
+
+              | | 本项 show_source_badge | 样式页 show_source_tag |
+              |--|--|--|
+              | 作用对象 | 卡片上 `item.source` 小标签 | 来源标签文案 + 按来源筛选 |
+              | 编辑器 | 生效（NoteFeedRenderer.vue:163） | 生效 |
+              | 小程序端 | ❌ 零消费 | ✅ 生效（dsl-note-feed.js:14/17）|
+
+              现改名「来源小标签（仅编辑器）」并写明端上不生效，
+              真机要来源标签请到样式页「⑤ 来源标签与筛选」。
+            -->
+            <el-form-item label="来源小标签">
               <el-switch
                 :model-value="cfg.show_source_badge"
                 @change="(v: boolean) => patch({ show_source_badge: v })"
               />
-              <FieldHint text="展示内容来源平台小 Badge" />
+              <FieldHint text="在卡片上显示来源小标签。仅编辑器预览可见，小程序端不显示；真机来源标签请到样式页配置" />
             </el-form-item>
           </el-form>
         </div>
@@ -343,6 +400,7 @@ import {
   TITLE_LINES_OPTS,
   deriveLegacyFields,
   normalizeNoteFeedProps,
+  tabLayoutSummary,
   tabSummary,
   type NoteContentType,
   type NoteTypeTab,
@@ -409,6 +467,26 @@ function onTabsReorder(next: NoteTypeTab[]) {
 function setTabs(tabs: NoteTypeTab[]) {
   // ⚠️ 同步补齐旧字段，未升级的小程序端才能降级渲染
   emit('update', { type_tabs: tabs.map(deriveLegacyFields) })
+}
+
+/** 版式枚举值 → 中文标签（面板与提示文案统一从这里取，避免三处各写一遍） */
+function layoutLabel(v: string): string {
+  return PAGE_LAYOUT_OPTS.find((o) => o.value === v)?.label
+    || GLOBAL_LAYOUT_OPTS.find((o) => o.value === v)?.label
+    || v
+}
+
+/**
+ * 恢复「跟随全局版式」（2026-10-07）。
+ *
+ * 🔴 只把 `layout` 置空，**不碰**数据来源 / 筛选 / 排序 / 分页 ——
+ * 需求六要求「仅清除对应版式覆盖」。
+ * ⚠️ 用空串而非 undefined：`updateTypeTab` 走的是整对象替换，
+ *    传 undefined 会让该键消失，`normalizeNoteFeedProps` 仍回落全局 ——
+ *    但那样面板上 `t.layout` 为 undefined 会让「已覆盖」提示闪一下。
+ */
+function resetTabLayout(index: number) {
+  updateTypeTab(index, 'layout', '')
 }
 
 function updateTypeTab(index: number, key: keyof NoteTypeTab, value: unknown) {

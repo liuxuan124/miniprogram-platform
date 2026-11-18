@@ -127,6 +127,8 @@ public class ProductServiceImpl extends BaseServiceImpl<ProductMapper, Product>
         BeanUtils.copyProperties(dto, product);
         applyProductTypes(product, dto, dto.getCategoryId());
         product.setImages(toJsonString(dto.getImages()));
+        // 卖点列表：BeanUtils 拷贝的是 List 类型不匹配，显式转 JSON；空列表 = null
+        product.setGains(dto.getGains() == null || dto.getGains().isEmpty() ? null : toJsonString(dto.getGains()));
         // 显式落盘暖升级字段（与 update 对齐；BeanUtils 已拷贝，此处补默认值）
         if (dto.getMemberPrice() != null) product.setMemberPrice(dto.getMemberPrice());
         if (dto.getMemberFree() != null) product.setMemberFree(dto.getMemberFree());
@@ -203,6 +205,10 @@ public class ProductServiceImpl extends BaseServiceImpl<ProductMapper, Product>
         if (dto.getMainImage() != null) product.setMainImage(dto.getMainImage());
         if (dto.getImages() != null) product.setImages(toJsonString(dto.getImages()));
         if (dto.getDescription() != null) product.setDescription(dto.getDescription());
+        // 卖点列表：JSON 数组存储；空列表 = 清空（存 null，端上隐藏「你将获得」）
+        if (dto.getGains() != null) {
+            product.setGains(dto.getGains().isEmpty() ? null : toJsonString(dto.getGains()));
+        }
         if (dto.getDetail() != null) product.setDetail(dto.getDetail());
         if (dto.getPrice() != null) product.setPrice(dto.getPrice());
         if (dto.getOriginalPrice() != null) product.setOriginalPrice(dto.getOriginalPrice());
@@ -670,6 +676,8 @@ public class ProductServiceImpl extends BaseServiceImpl<ProductMapper, Product>
         ProductDetailVO vo = new ProductDetailVO();
         BeanUtils.copyProperties(product, vo);
         vo.setImages(mergeMainAndGallery(product.getMainImage(), parseJsonList(product.getImages())));
+        // 卖点列表：JSON 字符串 → List（解析失败静默为空，与端上「空则隐藏区块」同口径）
+        vo.setGains(parseJsonList(product.getGains()));
         List<String> types = parseTypeList(product.getProductTypes());
         if (types.isEmpty() && StringUtils.hasText(product.getProductType())) {
             types = List.of(ProductTypes.normalizeOne(product.getProductType()));

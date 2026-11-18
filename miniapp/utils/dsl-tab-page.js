@@ -96,7 +96,21 @@ async function loadDslPageState(path, forceRefresh, options) {
     else skeletonFlow.push(item)
   })
   const hasBrandHeader = skeletonFlow.some((item) => item && item.type === 'brand_header')
-  const statusPadPx = useCustomNav && !hasBrandHeader ? layout.statusBarHeight : 0
+  /*
+   * 🔴 2026-10-11 修「搜索按钮与微信右上角胶囊重叠」。
+   *
+   * 自定义导航页（`navigationStyle: "custom"`）**没有系统导航栏** —— 右上角的
+   * 微信胶囊是**浮在页面之上**的，不占文档流。此前这里只留 `statusBarHeight`，
+   * 于是内容从状态栏下方开始，第一行正好落进「胶囊所在的导航栏带」；
+   * 笔记流的搜索按钮就在第一行的最右侧 → 与胶囊重叠、点不到。
+   *
+   * 正确口径 = 留「状态栏 + 导航栏」整条（`nav-layout.totalHeight`，
+   * 其中导航栏高由 `wx.getMenuButtonBoundingClientRect()` 实测得出，非写死 44）。
+   *
+   * ⚠️ 页内有 `brand_header` 组件时仍为 0 —— 那种情况下由该组件自己占据这一条，
+   *    它会用 `capsuleRight` / `navBarHeight` 左右避让胶囊（见 dsl-brand-header.js）。
+   */
+  const statusPadPx = useCustomNav && !hasBrandHeader ? layout.totalHeight : 0
   const pageTitle = (parsed.page && parsed.page.name) || ''
   const pageBackgroundColor = resolvePageBackgroundColor(dsl && dsl.page, getAppThemeConfig())
 

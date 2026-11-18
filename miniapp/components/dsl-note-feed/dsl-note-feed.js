@@ -23,6 +23,17 @@ function applyListEnhancements(rows, config) {
   return filterByContentTags(list, cfg)
 }
 
+/**
+ * 给列表项挂封面渲染字段。
+ * 🔴 放在**每个写 displayData 的出口**（`_commitPage` / `_sliceLocal` /
+ *    `_bootstrapFromRuntime`）而不是只挂在 applyListEnhancements：
+ *    混排页签（「全部」）与商品页签**不走** applyListEnhancements，
+ *    而那正是「按内容类型分别设置封面」最需要生效的场景。
+ */
+function decorateCovers(list, cfg) {
+  return (list || []).map((it) => decorateCoverFields(it, cfg || {}))
+}
+
 function formatLikeCount(n) {
   const num = Math.max(0, Number(n) || 0)
   if (num >= 10000) {
@@ -94,6 +105,109 @@ function resolveCoverRatio(item, coverUrl) {
   return 0
 }
 
+/* ======================================================================
+ * 封面「按内容类型覆盖」（2026-10-11 新增）
+ * ----------------------------------------------------------------------
+ * 后台 noteFeedSchema.resolveNoteCover 的同规则镜像：
+ *   优先级 = **类型级覆盖（按卡片自身内容类型） > 组件全局**
+ *   字段级独立继承：只覆盖「比例」时，显示方式与焦点仍取全局。
+ *
+ * 🔴 旧页面兼容（req「旧页面保持原有效果」）：
+ *   若全局封面字段与 cover_by_type **都从未存在于配置里**，
+ *   返回 null → 该卡继续走历史「按原图比例（cover_ratio_known → widthFix）」
+ *   分支，真机观感零变化。
+ *   一旦运营显式配过任一封面项，才按配置渲染（与编辑器一致）。
+ * ====================================================================== */
+const NOTE_CONTENT_TYPES = ['note', 'article', 'moment', 'product']
+/** 比例 → padding-top 百分比（与后台 coverAspectCss 同数值） */
+const COVER_ASPECT_PCT = { '4:5': 125, '1:1': 100, '3:4': 133.3333, '16:9': 56.25 }
+
+function normalizeTypeKey(v) {
+  const t = String(v == null ? '' : v).trim().toLowerCase()
+  return NOTE_CONTENT_TYPES.indexOf(t) >= 0 ? t : ''
+}
+
+/** 全局封面是否被显式配置过（用于旧页面兼容判定） */
+function coverConfigured(cfg) {
+  const c = cfg || {}
+  if (c.cover_fit !== undefined || c.cover_aspect !== undefined
+    || c.cover_focus_x !== undefined || c.cover_focus_y !== undefined) return true
+  const byType = c.cover_by_type
+  return !!(byType && typeof byType === 'object' && !Array.isArray(byType) && Object.keys(byType).length)
+}
+
+function toFocusOrNull(v) {
+  if (v === undefined || v === null || v === '') return null
+  const n = Number(v)
+  return isFinite(n) ? Math.min(1, Math.max(0, n)) : null
+}
+
+/**
+ * 解析单张卡片的生效封面。
+ * @returns {null|{art:string,fix:boolean,mode:string,img:string,fixed:string}}
+ *          null = 未配置过封面 → 走历史分支
+ */
+function resolveItemCover(item, cfg) {
+  const c = cfg || {}
+  const key = normalizeTypeKey(item && item.content_type)
+  const byType = (c.cover_by_type && typeof c.cover_by_type === 'object' && !Array.isArray(c.cover_by_type))
+    ? c.cover_by_type : {}
+  const ov = (key && byType[key] && typeof byType[key] === 'object') ? byType[key] : {}
+  const ovFit = ov.cover_fit ? String(ov.cover_fit) : ''
+  const ovAspect = ov.cover_aspect ? String(ov.cover_aspect) : ''
+  const ovFx = toFocusOrNull(ov.cover_focus_x)
+  const ovFy = toFocusOrNull(ov.cover_focus_y)
+  const hasOverride = !!(ovFit || ovAspect || ovFx !== null || ovFy !== null)
+  if (!hasOverride && !coverConfigured(c)) return null
+
+  const fit = ovFit || String(c.cover_fit || 'cover')
+  const aspect = ovAspect || String(c.cover_aspect || '4:5')
+  const gFx = toFocusOrNull(c.cover_focus_x)
+  const gFy = toFocusOrNull(c.cover_focus_y)
+  const fx = ovFx !== null ? ovFx : (gFx !== null ? gFx : 0.5)
+  const fy = ovFy !== null ? ovFy : (gFy !== null ? gFy : 0.5)
+
+  if (fit === 'auto') {
+    // 容器不再用 padding-top 撑高，交给图片按自身比例撑开
+    return { art: 'padding-top:0;', fix: true, mode: 'widthFix', img: '', fixed: '' }
+  }
+  const pct = COVER_ASPECT_PCT[aspect] || 125
+  const pos = `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`
+  return {
+    art: `padding-top:${pct}%;`,
+    fix: false,
+    mode: fit === 'contain' ? 'aspectFit' : 'aspectFill',
+    // 裁切焦点：WeChat <image> 对 object-position 支持随基础库/机型而异，
+    // 不支持时静默忽略（不报错、不影响布局），行为回落居中。
+    img: `object-position:${pos};`,
+    // 固定比例容器（图文横滑 / 单列列表）里只取裁切方式与焦点，不动定位
+    fixed: fit === 'contain' ? 'object-fit:contain;' : `object-fit:cover;object-position:${pos};`,
+  }
+}
+
+/** 挂上封面渲染字段；未配置时也给出 `cover_configured=false` 让 wxml 走历史分支 */
+function decorateCoverFields(item, cfg) {
+  const r = resolveItemCover(item, cfg)
+  if (!r) {
+    return Object.assign({}, item, {
+      cover_configured: false,
+      cover_art_style: '',
+      cover_fix: false,
+      cover_img_mode: 'aspectFill',
+      cover_img_style: '',
+      cover_img_style_fixed: '',
+    })
+  }
+  return Object.assign({}, item, {
+    cover_configured: true,
+    cover_art_style: r.art,
+    cover_fix: r.fix,
+    cover_img_mode: r.mode,
+    cover_img_style: r.img,
+    cover_img_style_fixed: r.fixed,
+  })
+}
+
 /** 取时间戳（毫秒）；内容用 publishedAt，商品用 createdAt；取不到返回 0 */
 function pickTimestamp(item) {
   if (!item) return 0
@@ -145,6 +259,8 @@ function normalizeNoteItem(item, index) {
     categoryName: item.categoryName || item.category_name || '',
     sourceTag: item.sourceTag || item.source_tag || '',
     tags: item.tags || item.tagList || item.tag_list,
+    // 内容类型（note/article/moment）：按内容类型覆盖封面时按**卡片自身类型**取值
+    content_type: String(item.contentType || item.content_type || 'note').trim().toLowerCase(),
     _ts: pickTimestamp(item),
   }
 }
@@ -172,6 +288,8 @@ function normalizeProductItem(item) {
     categoryName: '',
     sourceTag: '',
     tags: null,
+    // 商品卡固定为 product，供「按内容类型覆盖封面」解析
+    content_type: 'product',
     _ts: pickTimestamp(item),
   }
 }
@@ -305,6 +423,15 @@ Component({
     likeHeart: false,
     // 大 Tab 样式（v2）
     tabFontStyle: '',
+    // 2026-10-07 补齐导航/卡片外观字段（此前编辑器可配、真机全部不生效）
+    navWrapStyle: '',
+    typeTabsBarStyle: '',
+    typeTabItemStyle: '',
+    tabsBarStyle: '',
+    tabsItemStyle: '',
+    tabsActiveStyle: '',
+    searchIconStyle: '',
+    cardBgStyle: '',
     tabActiveEffect: 'bar',
     activeTypeStyle: '',
     activeBarStyle: '',
@@ -539,13 +666,103 @@ Component({
         const tabActiveStyle = ['bar', 'fill', 'ink'].indexOf(effectRaw) >= 0 ? effectRaw : 'bar'
         const colorRaw = String(config.tab_active_color || '').trim()
         const activeColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(colorRaw) ? colorRaw : resolveThemePrimary()
+        // 指示线色：显式配置优先，缺省沿用激活色（两级继承，与编辑器一致）
+        const indRaw = String(config.tab_indicator_color || '').trim()
+        const indicatorColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(indRaw) ? indRaw : ''
         this.setData({
           tabFontStyle: `font-size:${fontPx * 2}rpx;`,
           tabActiveEffect: tabActiveStyle,
           activeTypeStyle: buildActiveTypeStyle(tabActiveStyle, activeColor),
-          activeBarStyle: `background:${activeColor};`,
+          // 🔴 2026-10-07：指示线颜色此前**硬跟随激活色**，面板配的
+          //    tab_indicator_color 在真机完全不生效。现按字段优先、缺省回落激活色。
+          activeBarStyle: `background:${indicatorColor || activeColor};`,
         })
       }
+
+      /* =================================================================
+       * 导航与卡片外观（2026-10-07）
+       * -----------------------------------------------------------------
+       * 🔴 需求「编辑器和小程序端使用一致的字段语义、默认值及样式计算」。
+       *    改动前本组件对 nav_bg / tab_bar_bg / tab_divider_color /
+       *    tab_gap / sub_tab_bg / sub_tab_active_bg / sub_tab_text_color /
+       *    sub_tab_gap / sub_tab_padding_x / sub_tab_font_size /
+       *    sub_tab_radius / card_bg / search_icon_color
+       *    这些字段的 grep命中数全部是 0 —— 后台配了、真机纹丝不动。
+       *    现在按与编辑器**同口径**补齐：
+       *      · 单位换算统一 ×2（px → rpx）
+       *      · 颜色字段一律做 #rgb/#rrggbb 校验，非法值当未配（与既有 bgColor 同策略）
+       *      · 空值不输出该属性 → 继续走 wxss 原样式 → 旧页面外观零变化
+       * ================================================================= */
+      const hex = (v) => {
+        const t = String(v == null ? '' : v).trim()
+        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(t) ? t : ''
+      }
+      const px = (v, lo, hi, fb) => {
+        const n = Number(v)
+        return Number.isFinite(n) ? Math.max(lo, Math.min(n, hi)) : fb
+      }
+
+      // —— 两层导航容器 ——
+      const navWrap = []
+      if (hex(config.nav_bg)) navWrap.push(`background:${hex(config.nav_bg)};`)
+      const navRadius = px(config.nav_radius, 0, 40, 0)
+      if (navRadius > 0) navWrap.push(`border-radius:${navRadius * 2}rpx;`)
+      this.setData({ navWrapStyle: navWrap.join('') })
+
+      // —— 第一行：内容类型页签 ——
+      const bar = []
+      if (hex(config.tab_bar_bg)) bar.push(`background:${hex(config.tab_bar_bg)};`)
+      const divider = hex(config.tab_divider_color)
+      bar.push(`border-bottom:1rpx solid ${divider || 'transparent'};`)
+      // 容器内边距未配时保持 wxss 原值，故只在显式配了才输出
+      if (config.tab_padding_x !== undefined && config.tab_padding_x !== null) {
+        const p = px(config.tab_padding_x, 0, 48, 12)
+        bar.push(`padding-left:${p * 2}rpx;`, `padding-right:${p * 2}rpx;`)
+      }
+      this.setData({ typeTabsBarStyle: bar.join('') })
+
+      const item = [`gap:${px(config.tab_gap, 0, 48, 18) * 2}rpx;`]
+      const textColor = hex(config.tab_text_color)
+      if (textColor) item.push(`color:${textColor};`)
+      this.setData({ typeTabItemStyle: item.join('') })
+
+      // —— 第二行：平台分类栏 ——
+      const catBar = []
+      const catBg = hex(config.sub_tab_bg)
+      if (catBg) catBar.push(`background:${catBg};`)
+      const catRadius = px(config.sub_tab_radius, 0, 999, 999)
+      if (catRadius < 999) catBar.push(`border-radius:${catRadius * 2}rpx;`)
+      this.setData({ tabsBarStyle: catBar.join('') })
+
+      const catItem = [
+        `font-size:${px(config.sub_tab_font_size, 10, 20, 12) * 2}rpx;`,
+        `margin-right:${px(config.sub_tab_gap, 0, 32, 8) * 2}rpx;`,
+        `padding-left:${px(config.sub_tab_padding_x, 4, 32, 14) * 2}rpx;`,
+        `padding-right:${px(config.sub_tab_padding_x, 4, 32, 14) * 2}rpx;`,
+      ]
+      const catRadiusItem = px(config.sub_tab_radius, 0, 999, 999)
+      if (catRadiusItem < 999) catItem.push(`border-radius:${catRadiusItem * 2}rpx;`)
+      const catText = hex(config.sub_tab_text_color)
+      if (catText) catItem.push(`color:${catText};`)
+      this.setData({ tabsItemStyle: catItem.join('') })
+
+      // 选中态：显式配了底/字色就用，否则走原主题色逻辑
+      const catActiveBg = hex(config.sub_tab_active_bg)
+      const catActiveText = hex(config.sub_tab_active_text)
+      if (catActiveBg || catActiveText) {
+        this.setData({
+          tabsActiveStyle: `${catActiveText ? `color:${catActiveText};` : ''}${catActiveBg ? `background:${catActiveBg};` : ''}`,
+        })
+      } else {
+        this.setData({ tabsActiveStyle: '' })
+      }
+
+      // —— 搜索图标色 ——
+      this.setData({ searchIconStyle: hex(config.search_icon_color) ? `color:${hex(config.search_icon_color)};` : '' })
+
+      // —— 卡片底色 ——
+      const cardBg = hex(config.card_bg)
+      this.setData({ cardBgStyle: cardBg ? `background:${cardBg};` : '' })
 
       if (showTypeTabs) {
         // 大 Tab 模式：由类型驱动数据，首tab直接拉服务端
@@ -715,7 +932,7 @@ Component({
         cfg,
       )
       this.setData({
-        displayData: mapped,
+        displayData: decorateCovers(mapped, cfg),
         page: mapped.length ? 1 : 0,
         hasMore: (runtimeData || []).length >= pageSize,
         footerText: (runtimeData || []).length >= pageSize ? '' : (mapped.length ? '没有更多了' : ''),
@@ -840,7 +1057,9 @@ Component({
     },
 
     _commitPage(data, reset, nextPage, pageSize, mapped) {
-      const merged = reset ? mapped : (this.data.displayData || []).concat(mapped)
+      const cfg = this.data.config || {}
+      const incoming = decorateCovers(mapped, cfg)
+      const merged = reset ? incoming : decorateCovers((this.data.displayData || []).concat(incoming), cfg)
       const hasMore = resolveHasMore(data, nextPage, pageSize, mapped.length)
       this.setData({
         displayData: merged,
@@ -865,10 +1084,14 @@ Component({
     },
 
     _sliceLocal(reset, nextPage, pageSize) {
+      const cfg = this.data.config || {}
       const pool = this._localPool || []
       const start = (nextPage - 1) * pageSize
       const slice = pool.slice(start, start + pageSize)
-      const merged = reset ? slice : (this.data.displayData || []).concat(slice)
+      const merged = decorateCovers(
+        reset ? slice : (this.data.displayData || []).concat(slice),
+        cfg,
+      )
       const hasMore = start + pageSize < pool.length
       this.setData({
         displayData: merged,
@@ -879,6 +1102,32 @@ Component({
         tabLoading: false,
         footerText: hasMore ? '' : (merged.length ? '没有更多了' : ''),
       })
+    },
+
+    /**
+     * 封面加载失败 → 该条按「无封面」重绘。
+     *
+     * 🔴 2026-10-11 补：此前**完全没有失败处理**。<image> 加载失败时不留痕，
+     *    但外层 `.dsl-note-feed__art` 仍保留 `padding-top:125%`（封面比例盒），
+     *    真机上就是「卡片顶部一大块空白」——商品卡首图尤其明显（图裂了/地址 403/被裁）。
+     *    这里清掉该条的 cover_url（+ 比例标记）→ wxml 自动走 `__art--empty`
+     *    （200rpx 灰底 + 📷 占位），既不巨大空白、也不影响其它卡片。
+     *
+     * ⚠️ 只改这一条的显示数据，**不动** DSL、不动分页与后续加载。
+     * ⚠️ 不做「重试」：失败的地址重试大概率还是失败，徒增流量。
+     */
+    onCoverError(e) {
+      const idx = Number(((e && e.currentTarget && e.currentTarget.dataset) || {}).index)
+      if (!Number.isInteger(idx) || idx < 0) return
+      const list = (this.data.displayData || []).slice()
+      const item = list[idx]
+      if (!item || !item.cover_url) return
+      list[idx] = Object.assign({}, item, {
+        cover_url: '',
+        cover_ratio: 0,
+        cover_ratio_known: false,
+      })
+      this.setData({ displayData: list })
     },
 
     onTapNote(e) {

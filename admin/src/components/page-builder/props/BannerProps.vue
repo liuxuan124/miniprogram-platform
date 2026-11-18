@@ -1,8 +1,11 @@
 <template>
   <div class="bnr-props">
-    <el-tabs v-model="activeTab" class="bnr-props__tabs">
-      <!-- ==================== 内容配置 ==================== -->
-      <el-tab-pane label="内容" name="content">
+    <!--
+      🔴 2026-10-06 23:20 去掉内嵌 el-tabs（原先是「内容 / 样式」两个二级页签）。
+      样式那 22 项已抽到 BannerStyleProps.vue 走 PropsPanel 的 stylePanelMap，
+      出现在一级「样式」页签。保留内嵌二级 tab 会造成同一个配置在两处可编辑、
+      状态容易漂移，且运营会以为「样式页看到的才是全部」。
+    -->
         <div class="bnr-sec">
           <div class="bnr-sec__head">
             <span class="bnr-sec__title">轮播图片</span>
@@ -139,290 +142,141 @@
           </el-button>
         </div>
 
-        <el-divider content-position="left">播放逻辑</el-divider>
+        <div class="bnr-sec">
+          <div class="bnr-sec__head">
+            <span class="bnr-sec__title">播放行为</span>
+            <span class="bnr-sec__count">{{ effectiveCount }} 张可播放</span>
+          </div>
         <el-form label-width="76px" size="small">
           <el-form-item label="自动播放">
-            <el-switch :model-value="cfg.autoplay" @change="patch({ autoplay: $event as boolean })" />
-            <FieldHint text="开启后按下方间隔时间自动轮播；编辑态画布内会自动暂停，避免看配置时图片一直动" />
+            <el-switch
+              :model-value="cfg.autoplay"
+              :disabled="effectiveCount <= 1"
+              @change="patch({ autoplay: $event as boolean })"
+            />
+            <FieldHint
+              :text="autoplayHint"
+            />
           </el-form-item>
 
-          <el-form-item label="间隔时间">
-            <div class="bnr-interval">
+          <!--
+            🔴 2026-10-06 间隔时间改用**秒**表达（需求 6.3）。
+            底层仍存毫秒（`interval` 字段不变）→ **旧数据与小程序端完全兼容**，
+            只是输入框显示 `(ms/1000).toFixed(1)` 秒，运营不用再心算「3000ms = 几秒」。
+            ⚠️ 自动播放关闭时整个区块禁用并说明原因（需求 6.5），
+            而不是让用户改一个不生效的数。
+          -->
+          <el-form-item label="切换间隔">
+            <div class="bnr-interval" :class="{ 'is-off': !cfg.autoplay }">
               <el-slider
                 class="bnr-interval__bar"
                 :model-value="cfg.interval"
                 :min="INTERVAL.min"
                 :max="INTERVAL.max"
                 :step="INTERVAL.step"
+                :disabled="!cfg.autoplay"
                 :show-tooltip="false"
                 @update:model-value="(v: number | number[]) => patch({ interval: Number(v) })"
               />
               <el-input-number
                 class="bnr-interval__num"
-                :model-value="cfg.interval"
-                :min="INTERVAL.min"
-                :max="INTERVAL.max"
-                :step="INTERVAL.step"
+                :model-value="intervalSeconds"
+                :min="INTERVAL.min / 1000"
+                :max="INTERVAL.max / 1000"
+                :step="0.5"
+                :precision="1"
+                :disabled="!cfg.autoplay"
                 :controls="false"
                 size="small"
-                @change="(v: number | undefined) => patch({ interval: Number(v) })"
+                @change="(v: number | undefined) => patch({ interval: Math.round((v ?? 3) * 1000) })"
               />
-              <span class="bnr-interval__unit">ms</span>
+              <span class="bnr-interval__unit">秒</span>
             </div>
+            <FieldHint :text="`底层存 ${cfg.interval}ms（小程序端同一份数据）`" />
+          </el-form-item>
+
+          <el-form-item label="滑动时长">
+            <NumSliderRow
+              :model-value="cfg.duration"
+              :min="DURATION.min"
+              :max="DURATION.max"
+              :step="DURATION.step"
+              :fallback="DURATION.fallback"
+              @update:model-value="(v: number) => patch({ duration: v })"
+            />
+            <FieldHint text="切换时的滑动动画耗时，数值越大越慢。仅滑动，不做淡入淡出（端侧表现不一致）" />
           </el-form-item>
 
           <el-form-item label="循环播放">
-            <el-switch :model-value="cfg.loop" @change="patch({ loop: $event as boolean })" />
+            <el-switch
+              :model-value="cfg.loop"
+              :disabled="effectiveCount <= 1"
+              @change="patch({ loop: $event as boolean })"
+            />
           </el-form-item>
 
           <el-form-item label="允许滑动">
             <el-switch :model-value="cfg.allow_touch" @change="patch({ allow_touch: $event as boolean })" />
+            <FieldHint text="关闭后只能点指示器或等自动播放切换，用户不能手势滑动" />
           </el-form-item>
 
-          <el-form-item label="裂图占位">
-            <el-input
-              :model-value="cfg.image_error_placeholder"
-              size="small"
-              placeholder="图片加载失败时的占位图 URL（可选）"
-              @update:model-value="(v: string) => patch({ image_error_placeholder: v })"
-            />
-          </el-form-item>
+          <!-- 单图/零图的诚实提示（需求 6.5、7.2） -->
+          <el-alert
+            v-if="images.length === 0"
+            type="warning"
+            :closable="false"
+            show-icon
+            title="还没有图片，播放行为暂不生效"
+            class="bnr-sec__alert"
+          />
+          <el-alert
+            v-else-if="effectiveCount <= 1"
+            type="info"
+            :closable="false"
+            show-icon
+            :title="singleTip"
+            class="bnr-sec__alert"
+          />
         </el-form>
-      </el-tab-pane>
-
-      <!-- ==================== 样式配置 ==================== -->
-      <el-tab-pane label="样式" name="style">
-        <div class="bnr-sec">
-          <div class="bnr-sec__head"><span class="bnr-sec__title">容器与布局</span></div>
-          <el-form label-width="76px" size="small">
-            <el-form-item label="预设形态">
-              <div class="bnr-modes">
-                <button
-                  v-for="opt in LAYOUT_OPTIONS"
-                  :key="opt.value"
-                  type="button"
-                  class="bnr-mode-card"
-                  :class="{ 'is-on': cfg.layout_mode === opt.value }"
-                  @click="patch({ layout_mode: opt.value })"
-                >
-                  <span class="bnr-mode-card__label">{{ opt.label }}</span>
-                  <span class="bnr-mode-card__desc">{{ opt.desc }}</span>
-                </button>
-              </div>
-            </el-form-item>
-
-            <el-form-item v-if="cfg.layout_mode === 'card'" label="页面边距">
-              <NumSliderRow
-                :model-value="cfg.page_padding"
-                :min="PADDING.min"
-                :max="PADDING.max"
-                :step="PADDING.step"
-                @update:model-value="(v: number) => patch({ page_padding: v })"
-              />
-            </el-form-item>
-
-            <el-form-item v-if="cfg.layout_mode === 'peek'" label="露边宽度">
-              <NumSliderRow
-                :model-value="cfg.peek_gutter"
-                :min="GUTTER.min"
-                :max="GUTTER.max"
-                :step="GUTTER.step"
-                @update:model-value="(v: number) => patch({ peek_gutter: v })"
-              />
-              <FieldHint text="两侧露出上一张/下一张的边缘宽度，越大景深越强" />
-            </el-form-item>
-
-            <el-form-item label="宽高比">
-              <BuilderSegmented
-                :model-value="cfg.aspect"
-                block
-                :options="ASPECT_OPTIONS"
-                @update:model-value="(v) => patch({ aspect: v as BannerAspectKey })"
-              />
-            </el-form-item>
-
-            <el-form-item v-if="cfg.aspect === 'custom'" label="自定义高">
-              <NumSliderRow
-                :model-value="cfg.custom_height"
-                :min="HEIGHT.min"
-                :max="HEIGHT.max"
-                :step="HEIGHT.step"
-                @update:model-value="(v: number) => patch({ custom_height: v })"
-              />
-            </el-form-item>
-
-            <!-- 图片填充模式：cover 等比铺满不留黑边（推荐）/ contain 等比完整留白 -->
-            <el-form-item label="图片填充">
-              <GridSegmented
-                :model-value="cfg.object_fit"
-                :options="OBJECT_FIT_OPTIONS"
-                aria-label="图片填充模式"
-                @update:model-value="(v) => patch({ object_fit: v as BannerObjectFit })"
-              />
-              <FieldHint :text="cfg.object_fit === 'cover' ? '等比铺满容器，不留黑边' : '完整显示整图，上下可能留白'" />
-            </el-form-item>
-
-            <el-form-item label="圆角">
-              <BuilderSegmented
-                :model-value="cfg.radius_preset"
-                block
-                :options="RADIUS_OPTIONS"
-                @update:model-value="(v) => patch({ radius_preset: Number(v) as BannerRadiusKey })"
-              />
-            </el-form-item>
-
-            <el-form-item v-if="cfg.radius_preset === 0" label="自定义圆角">
-              <NumSliderRow
-                :model-value="cfg.radius_custom"
-                :min="0"
-                :max="40"
-                :step="1"
-                @update:model-value="(v: number) => patch({ radius_custom: v })"
-              />
-            </el-form-item>
-
-            <el-form-item label="投影效果">
-              <BuilderSegmented
-                :model-value="cfg.shadow"
-                block
-                :options="SHADOW_OPTIONS"
-                @update:model-value="(v) => patch({ shadow: v as BannerShadowKey })"
-              />
-            </el-form-item>
-          </el-form>
         </div>
 
-        <div class="bnr-sec">
-          <div class="bnr-sec__head"><span class="bnr-sec__title">指示器</span></div>
-          <el-form label-width="76px" size="small">
-            <el-form-item label="形态">
-              <BuilderSegmented
-                :model-value="cfg.indicator_type"
-                block
-                :options="INDICATOR_OPTIONS"
-                @update:model-value="(v) => patch({ indicator_type: v as BannerIndicatorType })"
-              />
-            </el-form-item>
-
-            <template v-if="cfg.indicator_type !== 'none'">
-              <el-form-item label="位置">
-                <BuilderSegmented
-                  :model-value="cfg.indicator_pos"
-                  block
-                  :options="INDICATOR_POS_OPTIONS"
-                  @update:model-value="(v) => patch({ indicator_pos: v as BannerIndicatorPos })"
-                />
-              </el-form-item>
-
-              <el-form-item label="激活颜色">
-                <ColorPickerField
-                  :model-value="cfg.indicator_active_color"
-                  label=""
-                  default-value="#ffffff"
-                  @update:model-value="(v: string) => patch({ indicator_active_color: v })"
-                />
-              </el-form-item>
-
-              <el-form-item label="未激活色">
-                <ColorPickerField
-                  :model-value="cfg.indicator_inactive_color"
-                  label=""
-                  default-value="#ffffff"
-                  @update:model-value="(v: string) => patch({ indicator_inactive_color: v })"
-                />
-              </el-form-item>
-
-              <el-form-item label="未激活透明">
-                <NumSliderRow
-                  :model-value="cfg.indicator_inactive_opacity"
-                  :min="0"
-                  :max="1"
-                  :step="0.05"
-                  :fallback="0.45"
-                  @update:model-value="(v: number) => patch({ indicator_inactive_opacity: v })"
-                />
-              </el-form-item>
-            </template>
-          </el-form>
+        <!--
+          ==================== 面板 ↔ 画布联动（需求 5）===================
+          选中某张图片 → 通知画布切到那张并保持暂停；
+          画布提供上一张/下一张与「当前张 / 总张数」。
+          🔴 这些**只是编辑辅助**：不写进 props（不产生 DSL 字段），
+             小程序端读不到，也不会随发布上线。
+        -->
+        <div v-if="images.length > 0" class="bnr-preview-bar">
+          <span class="bnr-preview-bar__lab">画布预览</span>
+          <button
+            type="button"
+            class="bnr-preview-bar__btn"
+            :disabled="effectiveCount <= 1"
+            aria-label="上一张"
+            title="上一张"
+            @click="stepPreview(-1)"
+          >‹</button>
+          <span class="bnr-preview-bar__idx">{{ previewIndex + 1 }} / {{ effectiveCount }}</span>
+          <button
+            type="button"
+            class="bnr-preview-bar__btn"
+            :disabled="effectiveCount <= 1"
+            aria-label="下一张"
+            title="下一张"
+            @click="stepPreview(1)"
+          >›</button>
+          <el-button
+            size="small"
+            :type="previewPlaying ? 'primary' : 'default'"
+            plain
+            class="bnr-preview-bar__play"
+            :disabled="effectiveCount <= 1"
+            @click="previewPlaying = !previewPlaying"
+          >
+            {{ previewPlaying ? '暂停测试' : '测试播放' }}
+          </el-button>
         </div>
-
-        <div class="bnr-sec">
-          <div class="bnr-sec__head"><span class="bnr-sec__title">文本遮罩与蒙层</span></div>
-          <el-form label-width="76px" size="small">
-            <el-form-item label="底部蒙层">
-              <el-switch :model-value="cfg.overlay" @change="patch({ overlay: $event as boolean })" />
-              <FieldHint text="浅色图片上白字会看不清，开启底部渐变暗蒙层可保证可读性" />
-            </el-form-item>
-
-            <el-form-item v-if="cfg.overlay" label="蒙层浓度">
-              <NumSliderRow
-                :model-value="cfg.overlay_opacity"
-                :min="0"
-                :max="1"
-                :step="0.05"
-                :fallback="0.45"
-                @update:model-value="(v: number) => patch({ overlay_opacity: v })"
-              />
-            </el-form-item>
-
-            <el-form-item label="标题字号">
-              <NumSliderRow
-                :model-value="cfg.title_size"
-                :min="10"
-                :max="28"
-                :step="1"
-                @update:model-value="(v: number) => patch({ title_size: v })"
-              />
-            </el-form-item>
-
-            <el-form-item label="标题对齐">
-              <BuilderSegmented
-                :model-value="cfg.title_align"
-                block
-                :options="TEXT_ALIGN_OPTIONS"
-                @update:model-value="(v) => patch({ title_align: v as BannerTextAlign })"
-              />
-            </el-form-item>
-
-            <el-form-item label="标题颜色">
-              <ColorPickerField
-                :model-value="cfg.title_color"
-                label=""
-                default-value="#ffffff"
-                @update:model-value="(v: string) => patch({ title_color: v })"
-              />
-            </el-form-item>
-
-            <el-form-item label="描述字号">
-              <NumSliderRow
-                :model-value="cfg.desc_size"
-                :min="9"
-                :max="20"
-                :step="1"
-                @update:model-value="(v: number) => patch({ desc_size: v })"
-              />
-            </el-form-item>
-
-            <el-form-item label="描述颜色">
-              <ColorPickerField
-                :model-value="cfg.desc_color"
-                label=""
-                @update:model-value="(v: string) => patch({ desc_color: v })"
-              />
-            </el-form-item>
-
-            <el-form-item label="全局气泡">
-              <el-input
-                :model-value="cfg.action_label"
-                size="small"
-                placeholder="如 查看详情（留空不显示）"
-                @update:model-value="(v: string) => patch({ action_label: v })"
-              />
-            </el-form-item>
-          </el-form>
-        </div>
-      </el-tab-pane>
-    </el-tabs>
 
     <AssetPickerDialog v-model="assetPickerVisible" @select="onPickAsset" />
     <BannerLinkDialog
@@ -435,7 +289,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import draggable from 'vuedraggable'
 import { Delete, CopyDocument, Rank, ArrowUp, ArrowDown, Picture } from '@element-plus/icons-vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
@@ -452,6 +306,7 @@ import {
   BANNER_CUSTOM_HEIGHT,
   BANNER_INDICATOR_OPTIONS,
   BANNER_INDICATOR_POS_OPTIONS,
+  BANNER_DURATION,
   BANNER_INTERVAL,
   BANNER_LAYOUT_OPTIONS,
   BANNER_PEEK_GUTTER,
@@ -476,6 +331,7 @@ const props = defineProps<{ props: Record<string, any> }>()
 const emit = defineEmits<{ update: [value: Record<string, any>] }>()
 
 const INTERVAL = BANNER_INTERVAL
+const DURATION = BANNER_DURATION
 const PADDING = BANNER_PAGE_PADDING
 const GUTTER = BANNER_PEEK_GUTTER
 const HEIGHT = BANNER_CUSTOM_HEIGHT
@@ -507,6 +363,65 @@ const { uploadImage } = useImageUpload()
 const cfg = computed<BannerProps>(() => normalizeBannerProps(props.props))
 const images = computed<BannerImageItem[]>(() => cfg.value.images)
 const visibleCount = computed(() => images.value.filter((i) => i.visible !== false).length)
+
+/* =====================================================================
+ * 播放行为 + 面板↔画布联动（2026-10-06）
+ * ===================================================================== */
+
+/** 实际可播放张数（排除隐藏项）—— 播放/循环/单图提示都按它算 */
+const effectiveCount = computed<number>(() => images.value.filter((i) => i.visible !== false).length)
+
+/** 间隔以「秒」展示（底层仍是毫秒，旧数据与端上零影响） */
+const intervalSeconds = computed<number>(() => Number((cfg.value.interval / 1000).toFixed(1)))
+
+const autoplayHint = computed(() => {
+  if (effectiveCount.value <= 1) return '只有 1 张可见图片，自动播放没有意义，已停用'
+  if (!cfg.value.autoplay) return '关闭后图片不会自动切换，可用下方「测试播放」在编辑器里预览'
+  return '开启后按下方间隔自动轮播；编辑态画布会自动暂停，点「测试播放」可预览'
+})
+
+const singleTip = computed(() => (
+  effectiveCount.value === 0
+    ? '所有图片都被隐藏了，轮播不会显示任何内容'
+    : '只有 1 张可见图片：不会轮播、指示器也不显示'
+))
+
+/** 画布当前预览第几张（编辑辅助状态，不写入 props） */
+const previewIndex = ref(0)
+/** 编辑器里的测试播放开关（不写入 props） */
+const previewPlaying = ref(false)
+
+function stepPreview(delta: number) {
+  const n = effectiveCount.value
+  if (n <= 1) return
+  const next = previewIndex.value + delta
+  previewIndex.value = ((next % n) + n) % n
+}
+
+/** 画布渲染器监听这个 key 来切图/启停（组件内通过 window 事件通信，避免逐层透传 props） */
+const BANNER_PREVIEW_EVENT = 'wb:banner-preview'
+
+function pushPreview() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(BANNER_PREVIEW_EVENT, {
+    detail: { index: previewIndex.value, playing: previewPlaying.value },
+  }))
+}
+
+watch(previewIndex, pushPreview)
+watch(previewPlaying, pushPreview)
+
+/** 删除/隐藏导致张数变化时，把索引夹回合法范围（需求 6.5：索引始终有效） */
+watch(effectiveCount, (n) => {
+  if (n <= 0) { previewIndex.value = 0; return }
+  if (previewIndex.value > n - 1) previewIndex.value = n - 1
+})
+
+/** 面板被销毁时通知画布退出测试播放，避免计时器留在后台（需求 6.6） */
+onBeforeUnmount(() => {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(BANNER_PREVIEW_EVENT, { detail: { index: 0, playing: false } }))
+})
 
 /**
  * vuedraggable 需要可写数组。这里用 computed 的 getter/setter：
@@ -973,6 +888,67 @@ function onThumbError(id?: string) {
 .bnr-interval__num {
   width: 62px;
   flex: none;
+}
+
+/* =====================================================================
+ * 画布预览条（面板↔画布联动，需求 5）
+ * ===================================================================== */
+.bnr-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 6px 9px;
+  background: var(--wb-soft, #fbf8f4);
+  border: 1px solid var(--wb-line, #e8dfd3);
+  border-radius: 6px;
+}
+.bnr-preview-bar__lab {
+  margin-right: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted, #a1897a);
+}
+.bnr-preview-bar__btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-secondary, #6b5b4e);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--wb-line, #e8dfd3);
+  border-radius: 5px;
+  transition: border-color 0.15s, color 0.15s;
+}
+.bnr-preview-bar__btn:hover:not(:disabled) {
+  color: var(--el-color-primary, #b4430f);
+  border-color: var(--el-color-primary, #c08e6e);
+}
+.bnr-preview-bar__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.bnr-preview-bar__idx {
+  min-width: 38px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text, #2a1f17);
+}
+.bnr-preview-bar__play {
+  margin-left: auto;
+}
+
+/* 关闭自动播放时，整块间隔控件淡出表达「当前不生效」 */
+.bnr-interval.is-off {
+  opacity: 0.5;
+}
+
+.bnr-sec__alert {
+  margin-top: 2px;
 }
 
 .bnr-interval__unit {

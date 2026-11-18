@@ -1,5 +1,5 @@
 <template>
-  <div class="mine-page-preview">
+  <div class="mine-page-preview" :style="pageRootStyle">
     <!-- 机内「编辑资料」假页（非真实跳转） -->
     <div v-if="showProfileEdit" class="profile-edit">
       <div class="profile-edit-nav">
@@ -73,122 +73,29 @@
 
     <template v-else>
       <div
-        v-if="showDecorBackground"
+        v-if="showDecorBackground && layoutKey !== 'simple'"
         class="mine-decor"
         :class="`mine-decor--${styleKey}`"
         aria-hidden="true"
-      >
-        <!-- 会员版：丝绸感装饰（柔滑褶皱光泽） -->
-        <svg
-          v-if="styleKey === 'member' || styleKey === 'warm'"
-          class="mine-decor-ribbons"
-          viewBox="0 0 375 220"
-          preserveAspectRatio="xMidYMid slice"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <linearGradient id="silkFoldA" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
-              <stop offset="35%" stop-color="#E8F2FC" stop-opacity="0.28" />
-              <stop offset="65%" stop-color="#B8D0E8" stop-opacity="0.22" />
-              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.4" />
-            </linearGradient>
-            <linearGradient id="silkFoldB" x1="100%" y1="20%" x2="0%" y2="80%">
-              <stop offset="0%" stop-color="#F5FAFF" stop-opacity="0.45" />
-              <stop offset="40%" stop-color="#C5DCF0" stop-opacity="0.18" />
-              <stop offset="70%" stop-color="#9BB8D4" stop-opacity="0.2" />
-              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.38" />
-            </linearGradient>
-            <linearGradient id="silkShine" x1="0%" y1="50%" x2="100%" y2="50%">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-              <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.55" />
-              <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.15" />
-              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-            </linearGradient>
-            <linearGradient id="silkShade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#7A9EBE" stop-opacity="0" />
-              <stop offset="50%" stop-color="#7A9EBE" stop-opacity="0.12" />
-              <stop offset="100%" stop-color="#7A9EBE" stop-opacity="0" />
-            </linearGradient>
-            <filter id="silkSoft" x="-8%" y="-20%" width="116%" height="140%">
-              <feGaussianBlur stdDeviation="2.4" />
-            </filter>
-          </defs>
-
-          <!-- 宽幅丝绸层：柔和波浪褶皱（偏上，避开用户名） -->
-          <g filter="url(#silkSoft)" opacity="0.95">
-            <path
-              class="mine-decor-ribbon mine-decor-ribbon--a"
-              fill="url(#silkFoldA)"
-              d="M-50 -8
-                 C40 -36, 110 30, 190 -4
-                 C260 -28, 310 16, 420 -16
-                 L420 48
-                 C310 68, 250 22, 185 50
-                 C110 82, 40 32, -50 56 Z"
-            />
-            <path
-              class="mine-decor-ribbon mine-decor-ribbon--b"
-              fill="url(#silkFoldB)"
-              d="M-50 48
-                 C50 24, 130 88, 220 56
-                 C290 34, 340 84, 420 54
-                 L420 108
-                 C340 128, 285 82, 215 110
-                 C130 140, 50 92, -50 118 Z"
-            />
-          </g>
-
-          <!-- 丝绸高光条：缎面反光 -->
-          <path
-            class="mine-decor-ribbon mine-decor-ribbon--c"
-            fill="url(#silkShine)"
-            d="M-20 8
-               C70 -16, 150 36, 240 4
-               C300 -14, 350 0, 400 -6
-               L400 10
-               C350 16, 300 2, 242 20
-               C152 48, 70 0, -20 22 Z"
-          />
-          <path
-            fill="url(#silkShine)"
-            opacity="0.55"
-            d="M40 62
-               C120 40, 200 88, 290 60
-               C340 46, 370 64, 410 56
-               L410 70
-               C370 78, 340 60, 292 74
-               C202 100, 120 54, 40 76 Z"
-          />
-          <!-- 轻阴影褶皱 -->
-          <path
-            fill="url(#silkShade)"
-            d="M80 18
-               C140 -2, 190 44, 260 22
-               C300 10, 330 28, 380 18
-               L380 38
-               C330 46, 300 28, 262 40
-               C192 62, 140 16, 80 36 Z"
-          />
-        </svg>
-      </div>
+      />
       <div
         :class="[
+          'mine-page-body',
           `mine-page-body--${styleKey}`,
-          { 'mine-page-body--decor': showDecorBackground },
+          `mine-layout--${layoutKey}`,
+          { 'mine-page-body--decor': showDecorBackground && layoutKey !== 'simple' },
           `mine-header--${headerStyle}`,
           `mine-card--${cardStyle}`,
         ]"
-        :style="pageRootStyle"
       >
-        <!-- 红区：头像资料行，叠在装饰背景上 -->
+        <!-- 紧凑头像区（2026-10-11 改版）：不再有大面积品牌色头图 -->
         <div
           v-if="modules.userHeader"
           class="profile-row profile-row--clickable"
           :class="{
-            'profile-row--on-decor': showDecorBackground,
-            'profile-row--plain': !showDecorBackground,
+            'profile-row--plain': true,
             [`profile-row--${styleKey}`]: true,
+            'profile-row--compact': layoutKey !== 'creator',
           }"
           role="button"
           tabindex="0"
@@ -226,21 +133,52 @@
               </div>
             </template>
             <template v-else>
-              <strong class="user-title">{{ mineConfig.loginTitle || '点击登录，解锁会员权益' }}</strong>
+              <strong class="user-title">{{ mineConfig.loginTitle || '登录后同步阅读记录' }}</strong>
               <span v-if="mineConfig.loginSubtitle" class="user-subtitle">{{ mineConfig.loginSubtitle }}</span>
             </template>
           </div>
+          <!-- 独立橙色登录按钮：未登录唯一入口（登录后让位给设置） -->
+          <button
+            v-if="!effectiveLoggedIn"
+            type="button"
+            class="login-cta"
+            @click.stop="openLoginSheet"
+          >{{ mineConfig.loginButtonText || '登录' }}</button>
+          <button
+            v-else
+            type="button"
+            class="profile-set"
+            aria-label="设置"
+            @click.stop="onSettingsTap"
+          >{{ settingsIconText }}</button>
         </div>
 
         <!-- 数据行：与小程序 mine.wxml 的 .mn-st 对齐 -->
-        <div v-if="modules.stats" class="mine-stats">
+        <!--
+          数据条落点**随版式变**（与端上 mine.wxml 逐条对齐）：
+            · classic → 头部下方**独立成条**（`.mn-st`）
+            · creator → 挪进头卡内（`.mn-st--inline`），所以外层不渲染
+            · simple  → 真机两个分支都没有数据条，这里也不渲染
+          🔴 2026-10-11：**未登录不渲染**（改前渲染成四个「—」，占一整条卡片，
+             首屏像坏掉了）。端上 mine.wxml 同步加了 `isLoggedIn` 条件。
+        -->
+        <div v-if="modules.stats && effectiveLoggedIn && layoutKey === 'creator'" class="mine-stats mine-stats--inline">
           <div v-for="s in MINE_STAT_LABELS" :key="s" class="mine-stats__item">
             <span class="mine-stats__v">{{ statValue(s) }}</span>
             <span class="mine-stats__l">{{ s }}</span>
           </div>
         </div>
 
-        <!-- 绿区：会员信息卡片（搭建侧可关） -->
+        <div v-if="modules.stats && effectiveLoggedIn && layoutKey === 'classic'" class="mine-stats">
+          <div v-for="s in MINE_STAT_LABELS" :key="s" class="mine-stats__item">
+            <span class="mine-stats__v">{{ statValue(s) }}</span>
+            <span class="mine-stats__l">{{ s }}</span>
+          </div>
+        </div>
+
+        <!-- 绿区：会员信息卡片（搭建侧可关）
+             ⚠️ 三种版式**完全一样**：端上 `mn-vip` 没有按 mineTemplate 分支。
+                不要照 `system.js` 注释写成「simple 无会员卡 / creator 换权益网格」。 -->
         <div
           v-if="modules.memberCard && mineConfig.showMemberCard !== false"
           class="member-info-card"
@@ -262,17 +200,27 @@
           >{{ memberCardIconText }}</div>
           <div class="member-info-main">
             <div class="member-info-title">{{ mineConfig.memberCardTitle || '会员中心' }}</div>
-            <div v-if="mineConfig.userProfile.showMemberLevel" class="member-info-level">
-              {{ effectiveLoggedIn ? loggedInLevelLabel : (mineConfig.userProfile.memberLevelLabel || '会员等级') }}
+            <!--
+              2026-10-29（lx：未登录态渲染了无意义的「会员等级」标签）：
+              等级只在**已登录**且开启「显示等级」时才有意义；未登录态直接不渲染，
+              避免出现「会员等级」这种对访客没有任何信息量的占位胶囊。
+            -->
+            <div
+              v-if="effectiveLoggedIn && mineConfig.userProfile.showMemberLevel"
+              class="member-info-level"
+            >
+              {{ loggedInLevelLabel }}
             </div>
             <div class="member-info-benefits">{{ memberBenefitsLine }}</div>
           </div>
+          <!-- 会员卡 CTA：次级权益引导样式（与顶部主登录按钮拉开层级） -->
           <button
             v-if="memberCtaText"
             class="member-cta"
+            :class="{ 'member-cta--login': !effectiveLoggedIn }"
             type="button"
             @click="onMemberCtaClick"
-          >{{ memberCtaText }}</button>
+          >{{ memberCtaText }}<span v-if="!effectiveLoggedIn" class="member-cta__arrow" aria-hidden="true">›</span></button>
         </div>
 
         <!--
@@ -309,7 +257,7 @@
             <span class="mine-block__a">进入 ›</span>
           </div>
           <div v-if="effectiveLoggedIn && previewPlanetItem" class="mn-pl__it mine-pl__it--preview">
-            <span class="mn-pl__lg">🪐</span>
+            <span class="mn-pl__lg">{{ planetIconText }}</span>
             <span class="mn-pl__meta">
               <span class="mn-pl__name">{{ previewPlanetItem.title || '暖阁星球' }}</span>
               <span class="mn-pl__p">本星球会员有效</span>
@@ -355,6 +303,7 @@
 
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { PREVIEW_LOGIN_SHEET_API } from '@/utils/preview-phone-overlay'
 import type { MinePageConfig, MineMenuItem, ThemeConfig, OrderTabKey } from '@/types/miniapp'
 import {
@@ -369,6 +318,11 @@ import {
   normalizeMineCardStyle,
 } from '@/types/miniapp'
 import MenuIconDisplay from './MenuIconDisplay.vue'
+import { resolveMenuIconEmoji } from './menuIconEmoji'
+// 页面视觉令牌（唯一真相源，与 miniapp/pages/mine/mine.wxss 的 AUTO 块对锁）
+import { MINE_ICON_KEYS, minePaletteVars } from './minePalette'
+// 页面版式目录（结构维度：classic / simple / creator）
+import { normalizeMinePageStyle } from './minePageStyles'
 
 /**
  * 预览身份态（1.30 新增）。
@@ -379,12 +333,19 @@ export type MineIdentity = 'guest' | 'loggedin' | 'member'
 
 /** 与 miniapp/pages/mine/mine.js 的 EMPTY_STATS、mine.wxml 的 .mn-quick 保持一致 */
 const MINE_STAT_LABELS = ['收藏', '笔记', '关注', '暖豆']
+/**
+ * 快捷四宫格。
+ * 🔴 2026-10-11：图标不再**写死 emoji**（原为 ⭐️/🕘/📘/💬，与菜单图标两套来源、
+ *    字号与视觉重量都不齐 —— 需求说的「混杂 Emoji」）。
+ *    现在 key 取自 `MINE_ICON_KEYS`，经与端上同一张表 `MENU_ICON_EMOJI` 降级，
+ *    并与端上一样套统一的圆角图标容器。
+ */
 const MINE_QUICK_ITEMS = [
-  { icon: '⭐️', label: '我的收藏' },
-  { icon: '🕘', label: '浏览历史' },
-  { icon: '📘', label: '已购内容' },
-  { icon: '💬', label: '消息' },
-]
+  { iconKey: MINE_ICON_KEYS.quickFavorite, label: '我的收藏' },
+  { iconKey: MINE_ICON_KEYS.quickHistory, label: '浏览历史' },
+  { iconKey: MINE_ICON_KEYS.quickLibrary, label: '已购内容' },
+  { iconKey: MINE_ICON_KEYS.quickNotice, label: '消息' },
+].map((q) => ({ ...q, icon: resolveMenuIconEmoji(q.iconKey) }))
 
 const NICKNAME_MAX_LEN = 10
 
@@ -488,13 +449,25 @@ const headerStyle = computed(() => normalizeMineHeaderStyle(props.mineConfig.hea
 /** 卡片样式：shadow（线上现状）| flat | outline */
 const cardStyle = computed(() => normalizeMineCardStyle(props.mineConfig.cardStyle))
 
-/** 页面根节点：注入生效品牌色变量；页面级背景色优先，空值回落到全局 */
+/**
+ * 页面根节点：注入生效品牌色变量（用于**强调**）+ 页面视觉令牌。
+ *
+ * 🔴 2026-10-11 修：`--mn-page-bg` 原来是**死变量** ——
+ *    `.mine-page-body` 写了 `background: var(--mn-page-bg, #f7f4f1)`，
+ *    但全文件没有任何地方注入它 → 预览**永远**显示 `#f7f4f1`，
+ *    而真机是 `--bg` = `#fdf6ec`（或页面级 `pageBackgroundColor`）。
+ *    同一份配置，两端底色就不一样。
+ *    现在：默认由令牌给出（#FCF5EA），页面级背景色显式配了才覆盖 —— 与端上
+ *    「pageBackgroundColor 为空则跟随底色」的口径一致。
+ */
 const pageRootStyle = computed(() => {
   const pageBg = String(props.mineConfig.pageBackgroundColor || '').trim()
   return {
     '--mine-brand': effectiveTheme.value.primary,
     '--mine-brand-2': effectiveTheme.value.secondary,
-    ...(pageBg ? { background: pageBg } : {}),
+    // 页面令牌（底色/卡片/文字/辅助/强调/圆角/间距）—— 与端上同名同值
+    ...minePaletteVars(),
+    ...(pageBg ? { '--mn-page-bg': pageBg } : {}),
   }
 })
 
@@ -534,6 +507,16 @@ const visibleMenuItems = computed(() => visibleMenuGroups.value.flatMap((g) => g
 const showDecorBackground = computed(() => props.mineConfig.showDecorBackground !== false)
 
 const styleKey = computed(() => resolveMineStyleKey(props.mineConfig))
+
+/**
+ * 页面**版式**键 —— 结构维度（classic / simple / creator）。
+ *
+ * 🔴 与上一行的 `styleKey`（**配色皮肤** warm / basic / member）完全不是一回事：
+ *    `styleKey` 管配色，`layoutKey` 管结构；两者可任意组合。
+ * 端上 `mine.wxml` 按 `mineTemplate` 走三个真实结构分支，预览必须跟着走 ——
+ * 否则运营选了「简约版式」，右侧还是渐变大头图，等于所见非所得。
+ */
+const layoutKey = computed(() => normalizeMinePageStyle(props.mineConfig.template))
 
 const loggedInLevelLabel = computed(() => {
   const custom = (props.mineConfig.userProfile.memberLevelLabel || '').trim()
@@ -710,16 +693,26 @@ const memberBenefitsLine = computed(() => {
  * 会员卡图标：与小程序 `mine.wxml` 的 `.mn-vip__ic` 保持一致。
  * 小程序是**硬编码 emoji 🎫**，不读配置；这里跟随它，保证预览 = 真机。
  */
-const memberCardIconText = '🎫'
+/** 会员卡图标：与端上同一张图标表（改前这里写死 🎫，端上也写死 🎫 —— 现在同源） */
+const memberCardIconText = resolveMenuIconEmoji(MINE_ICON_KEYS.memberCard)
+const planetIconText = resolveMenuIconEmoji(MINE_ICON_KEYS.planet)
+const settingsIconText = resolveMenuIconEmoji(MINE_ICON_KEYS.settings)
 const showMemberCardIcon = computed(() => modules.value.memberCard && props.mineConfig.showMemberCard !== false)
 
+/**
+ * 会员卡右侧 CTA 文案。
+ *
+ * 🔴 2026-10-29（lx：未登录预览出现两个一模一样的「登录」按钮）：
+ *   改前未登录分支直接复用 `mineConfig.loginButtonText` —— 而该字段同时驱动
+ *   顶部「用户头部」的主登录按钮，于是上下相邻渲染出两个同款橙色实心「登录」。
+ *   现在**只读 `memberCardButtonText`**，缺省 `去开通`；
+ *   ⛔ 无论如何都不回落登录按钮文案（那是顶部唯一主 CTA 的专属文案）。
+ */
 const memberCtaText = computed(() => {
-  if (isMemberIdentity.value) return '查看权益'
-  if (effectiveLoggedIn.value) return '查看权益'
-  const raw = (props.mineConfig.loginButtonText || '').trim()
-  // 预览未登录 CTA：优先简洁「登录」，点了只切预览态（非真登录）
-  if (raw && raw !== '微信一键登录') return raw
-  return '登录'
+  // 已登录 / 会员身份：引导看权益
+  if (isMemberIdentity.value || effectiveLoggedIn.value) return '查看权益'
+  const raw = (props.mineConfig.memberCardButtonText || '').trim()
+  return raw || '去开通'
 })
 
 /** 预览与真机一致：点登录唤起半屏 login-sheet */
@@ -727,6 +720,20 @@ function onMemberCtaClick() {
   if (!effectiveLoggedIn.value) {
     openLoginSheet()
   }
+}
+
+/**
+ * 头像区的设置入口。
+ * 端上 `catchtap="onSettingsTap"` 跳到设置页；预览没有真跳转，
+ * 这里与菜单里「设置」项走同一套点击行为（保持「预览 = 真机」的语义一致）。
+ */
+function onSettingsTap() {
+  const item = visibleMenuItems.value.find((it) => isSettingsMenuItem(it))
+  if (item) {
+    onMenuItemClick(item)
+    return
+  }
+  ElMessage.info('预览：设置页在小程序里由菜单里的「设置」项进入')
 }
 
 function tabLabel(key: OrderTabKey): string {
@@ -749,23 +756,18 @@ const mineAccentColors = computed(() => {
   }
 })
 
+/**
+ * 会员卡内联样式。
+ *
+ * 🔴 2026-10-11 改版：会员中心必须是**独立浅色卡片**，不再与头部融为一体。
+ *    改前这里在 `flat` 档下把会员卡背景铺成品牌主色（`background: primary`），
+ *    `outline` 档写死 `#ffffff` + `#d7dde6` 描边 —— 都是**绕过页面令牌的写死值**，
+ *    与端上 `.mn-vip`（深色渐变 + 金色 CTA）又是第三套。
+ *    现在：只下发两个强调色变量，底色/描边/阴影/圆角一律由页面令牌决定
+ *    （与端上 `.mn-vip` 逐条对齐）。
+ */
 const memberCardStyle = computed(() => {
-  const { primary, secondary, flat, outline } = mineAccentColors.value
-  if (outline) {
-    return {
-      background: '#ffffff',
-      border: '1.5px solid #d7dde6',
-      color: '#1f2937',
-      '--mine-accent': primary,
-    }
-  }
-  // 会员版 / 基础版用样式类渐变；flat 时用主题色铺底
-  if (flat) {
-    return {
-      background: primary,
-      '--mine-accent': primary,
-    }
-  }
+  const { primary, secondary } = mineAccentColors.value
   return {
     '--mine-accent': primary,
     '--mine-accent-2': secondary,
@@ -779,108 +781,100 @@ const memberCardStyle = computed(() => {
   animation: fadeIn 0.2s;
 }
 
+/*
+ * 顶部装饰（2026-10-11 改版）
+ * -----------------------------------------------------------------------
+ * 🔴 改前是 220px 高的**整片渐变块**，且按皮肤写死三套色
+ *    （warm `#7c2d12→#b45309→#d97706` / basic 蓝紫 / member 铂金），
+ *    端上又是第四套（`linear-gradient(150deg, brand-dark, brand 58%, accent)`）——
+ *    同一份配置，两端头部完全是两种东西。
+ *    现在：装饰只剩顶部一条**极轻的强调色柔光**（令牌驱动），
+ *    不再承担「头部底色」的角色；`showDecorBackground` 仍有意义（开/关这层柔光）。
+ */
 .mine-decor {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 220px;
+  height: 120px;
   z-index: 0;
   pointer-events: none;
   user-select: none;
-}
-
-.mine-decor--basic {
   background: linear-gradient(
     180deg,
-    #6B8EF5 0%,
-    #7B9CF7 42%,
-    #A8C0FA 78%,
-    rgba(168, 192, 250, 0.12) 100%
+    var(--mn-accent-soft) 0%,
+    rgba(252, 235, 223, 0.45) 46%,
+    rgba(252, 245, 234, 0) 100%
   );
 }
 
-.mine-decor--warm {
-  background: linear-gradient(
-    180deg,
-    #7c2d12 0%,
-    #b45309 42%,
-    #d97706 78%,
-    rgba(217, 119, 6, 0.12) 100%
-  );
-  overflow: hidden;
-}
-
+/* 皮肤差异交给强调色令牌，装饰层不再各自写死色板 */
+.mine-decor--basic,
+.mine-decor--warm,
 .mine-decor--member {
-  /* 铂金冷蓝：上实色 → 中浅 → 底极浅透出 */
   background: linear-gradient(
     180deg,
-    #9BBFE8 0%,
-    #B8D0F0 42%,
-    #D8E6F6 78%,
-    rgba(216, 230, 246, 0.12) 100%
+    var(--mn-accent-soft) 0%,
+    color-mix(in srgb, var(--mn-accent-soft) 45%, transparent) 46%,
+    transparent 100%
   );
-  overflow: hidden;
-}
-
-/* 会员版装饰：丝绸柔光褶皱 */
-.mine-decor-ribbons {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 1;
-}
-
-.mine-decor-ribbon--a {
-  opacity: 0.7;
-}
-
-.mine-decor-ribbon--b {
-  opacity: 0.55;
-}
-
-.mine-decor-ribbon--c {
-  opacity: 0.65;
 }
 
 .mine-page-body {
   position: relative;
   z-index: 1;
   overflow: visible;
-  /* 预览机 notch/状态栏避让：资料行整体下移 */
-  padding-top: 20px;
+  /*
+   * 顶部避让带 = 状态栏 + 导航栏（胶囊所在）；左右 = 页面留白。
+   * 🔴 端上顶部量由 `getNavLayout().totalHeight` 实测给出（pages/mine/mine 是
+   *    navigationStyle:"custom"，胶囊浮在页面上）；预览里没有真实胶囊，
+   *    用同一量级的常量表达这条避让带 —— 改端上口径时这里要同步。
+   * 🔴 这类「横向上距离」统一记在**容器 padding**上，卡片自身不再带左右 margin ——
+   *    两处都留就是双重留白（本仓已记录过同类事故）。
+   */
+  padding: 64px var(--mn-gutter) 0;
   min-height: 100%;
-  /* 页面级背景色（--mn-page-bg）由 pageRootStyle 注入，空值时用回默认底色 */
-  background: var(--mn-page-bg, #f7f4f1);
+  /* 页面底色：令牌默认值；页面级 pageBackgroundColor 由 pageRootStyle 覆盖同名变量 */
+  background: var(--mn-page-bg);
+  color: var(--mn-ink);
 }
 
-/* 资料行落在装饰区顶部；会员卡再往下叠一点（原 28 + 避让 20） */
+/* 装饰背景开启时：顶部避让带略高，给柔光留出空间 */
 .mine-page-body--decor {
-  padding-top: 48px;
+  padding-top: 72px;
 }
 
 /* ===== 1.30 主题继承 / 卡片样式 ===== */
-/* 头部 solid：不用渐变，直接铺品牌色（小程序端 .mn-hero--solid 对齐） */
+/*
+ * 头部 solid：**不再铺品牌色**（改前是 `background: var(--mine-brand)` ——
+ * 正是需求要干掉的「大面积深橙色头部」）。现在它只决定头像区
+ * 「是一张浅色卡还是一片留白」，与端上 `.mn-header--solid .mn-hero` 同步。
+ */
 .mine-header--solid .profile-row {
-  background: var(--mine-brand, #c2410c) !important;
+  padding: 14px;
+  background: var(--mn-card-bg) !important;
   background-image: none !important;
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius);
+  box-shadow: var(--mn-card-shadow);
 }
-/* 卡片 flat：去掉阴影与描边，只留留白 */
+/* 卡片 flat：去掉阴影，仅靠底色与描边分区（与端上 .mn-card--flat 同） */
 .mine-card--flat .member-info-card,
 .mine-card--flat .menu-card,
 .mine-card--flat .mine-quick,
-.mine-card--flat .mine-block {
+.mine-card--flat .mine-block,
+.mine-card--flat .mine-stats,
+.mine-card--flat .profile-row {
   box-shadow: none !important;
 }
-/* 卡片 outline：白底描边 */
+/* 卡片 outline：浅底 + 弱描边、无阴影（令牌驱动，不再写死 #e3e8f0） */
 .mine-card--outline .menu-card,
 .mine-card--outline .mine-quick,
-.mine-card--outline .mine-block {
-  background: #fff;
-  border: 1px solid #e3e8f0;
+.mine-card--outline .mine-block,
+.mine-card--outline .mine-stats,
+.mine-card--outline .member-info-card {
+  background: var(--mn-card-bg);
+  border: 1px solid var(--mn-line);
   box-shadow: none;
 }
 
@@ -946,9 +940,9 @@ const memberCardStyle = computed(() => {
   height: 72px;
   margin: 0 auto;
   padding: 0;
-  border: 2px solid #d7dde6;
+  border: 2px solid var(--mn-line);
   border-radius: 50%;
-  background: #e8eef7;
+  background: var(--mn-card-bg-soft);
   cursor: pointer;
   overflow: hidden;
   display: grid;
@@ -1002,11 +996,11 @@ const memberCardStyle = computed(() => {
 .profile-edit-input {
   height: 40px;
   padding: 0 12px;
-  border: 1px solid #d7dde6;
+  border: 1px solid var(--mn-line);
   border-radius: 8px;
   font-size: 14px;
-  color: #1f2937;
-  background: #fff;
+  color: var(--mn-ink);
+  background: var(--mn-card-bg);
   outline: none;
 
   &:focus {
@@ -1038,7 +1032,7 @@ const memberCardStyle = computed(() => {
 
 .profile-edit-soft {
   font-size: 12px;
-  color: #d97706;
+  color: var(--mn-accent);
   line-height: 1.3;
 }
 
@@ -1065,11 +1059,20 @@ const memberCardStyle = computed(() => {
   }
 }
 
+/* =====================================================================
+ * 紧凑头像区（2026-10-11 改版）
+ * ---------------------------------------------------------------------
+ * 🔴 改前：`.profile-row--on-decor` 走白字、叠在 220px 品牌色装饰块上；
+ *    `--plain` 又是写死的 `#1f2937` + `#e8eef7` 头像底 —— 两套值都与真机无关。
+ *    现在统一为紧凑头像区：坐在页面底色上、文字与描边走令牌（--mn-*），
+ *    强调色只给「独立登录按钮」一处。
+ * ===================================================================== */
 .profile-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 16px 16px;
+  padding: 4px 0 0;
+  color: var(--mn-ink);
 }
 
 .profile-row--clickable {
@@ -1077,48 +1080,41 @@ const memberCardStyle = computed(() => {
   user-select: none;
 }
 
-.profile-row--on-decor {
-  color: #fff;
+/* 头部容器形态由 headerStyle 决定（见 .mine-header--solid）：
+   两个历史类名都收敛到同一套令牌值，避免「同选择器两份定义」。 */
+.profile-row--on-decor,
+.profile-row--plain {
+  color: var(--mn-ink);
 }
 
-/* 会员版：昵称 / 会员至 与铂金主色一致 */
 .profile-row--on-decor.profile-row--member .user-title,
 .profile-row--on-decor.profile-row--member .user-subtitle,
-.profile-row--on-decor.profile-row--member .user-expire-chevron {
-  color: #3A6BB5;
-}
-
-.profile-row--on-decor.profile-row--member .user-subtitle {
-  opacity: 0.92;
-}
-
-.profile-row--on-decor.profile-row--member .user-expire-chevron {
-  opacity: 0.72;
-}
-
+.profile-row--on-decor.profile-row--member .user-expire-chevron,
 .profile-row--on-decor.profile-row--warm .user-title,
 .profile-row--on-decor.profile-row--warm .user-subtitle,
 .profile-row--on-decor.profile-row--warm .user-expire-chevron {
-  color: #fff7ed;
-}
-
-.profile-row--plain {
-  color: #1f2937;
-  padding-top: 16px;
+  color: var(--mn-ink);
 }
 
 .user-avatar {
   width: 52px;
   height: 52px;
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--mn-card-bg-soft);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 26px;
+  font-size: 24px;
   flex-shrink: 0;
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--mn-line);
+  box-shadow: none;
   overflow: hidden;
+}
+
+/* 紧凑版头像小一号（simple 版式 + 非 creator 的头部） */
+.profile-row--compact .user-avatar {
+  width: 46px;
+  height: 46px;
+  font-size: 21px;
 }
 
 .user-avatar-img {
@@ -1129,8 +1125,8 @@ const memberCardStyle = computed(() => {
 }
 
 .profile-row--plain .user-avatar {
-  background: #e8eef7;
-  border-color: #d7dde6;
+  background: var(--mn-card-bg-soft);
+  border-color: var(--mn-line);
   box-shadow: none;
 }
 
@@ -1148,10 +1144,11 @@ const memberCardStyle = computed(() => {
 }
 
 .user-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   display: block;
   line-height: 1.3;
+  color: var(--mn-ink);
 }
 
 .user-nickname {
@@ -1159,7 +1156,7 @@ const memberCardStyle = computed(() => {
   font-weight: 600;
   margin-top: 3px;
   display: block;
-  opacity: 0.92;
+  color: var(--mn-mute);
 }
 
 .user-expire-row {
@@ -1172,174 +1169,130 @@ const memberCardStyle = computed(() => {
 
 .user-subtitle {
   font-size: 11px;
-  opacity: 0.78;
   display: block;
-  line-height: 1.3;
+  line-height: 1.4;
+  color: var(--mn-mute);
 }
 
 .user-expire-chevron {
   font-size: 12px;
   line-height: 1;
-  opacity: 0.55;
   flex-shrink: 0;
+  color: var(--mn-mute);
 }
 
-.profile-row--plain .user-subtitle {
-  opacity: 1;
-  color: #64748b;
-}
+.profile-row--plain .user-subtitle { color: var(--mn-mute); }
 
-.profile-row--plain .user-expire-chevron {
-  opacity: 0.45;
-  color: #94a3b8;
-}
+.profile-row--plain .user-expire-chevron { color: var(--mn-mute); }
 
+/* 等级标签：不再按皮肤给 6 套写死配色，统一用页面强调色的浅底 */
 .user-level {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   font-size: 10px;
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--mn-accent-soft);
+  color: var(--mn-accent);
   padding: 1px 7px;
   border-radius: 99px;
   font-weight: 600;
   line-height: 1.4;
 }
 
-/* 基础版：偏蓝紫哑光 */
-.user-level--basic {
-  background: rgba(200, 220, 255, 0.38);
-  color: #eef4ff;
-}
-
-.user-level--warm {
-  background: rgba(255, 247, 237, 0.28);
-  color: #fff7ed;
-}
-
-/* 会员版：铂金冷蓝 */
-.user-level--member {
-  background: rgba(255, 255, 255, 0.42);
-  color: #3A6BB5;
-}
-
-.profile-row--plain .user-level {
-  background: #f1f5f9;
-  color: #475569;
-}
-
-.profile-row--plain .user-level--basic {
-  background: #e8effe;
-  color: #4a6de8;
-}
-
+.user-level--basic,
+.user-level--warm,
+.user-level--member,
+.profile-row--plain .user-level,
+.profile-row--plain .user-level--basic,
 .profile-row--plain .user-level--member {
-  background: #e8f0fa;
-  color: #3A6BB5;
+  background: var(--mn-accent-soft);
+  color: var(--mn-accent);
 }
 
-.member-info-card {
-  position: relative;
-  margin: 14px 12px 0;
-  padding: 16px;
-  border-radius: 16px;
+/* 独立橙色登录按钮（未登录唯一入口） */
+.login-cta {
+  flex: none;
+  padding: 7px 16px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  background: var(--mn-accent);
   border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(230, 83, 8, 0.22);
+}
+
+/* 头像区的设置入口（已登录时显示，与端上 .mn-hero__set 对齐） */
+.profile-set {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--mn-mute);
+  background: var(--mn-card-bg);
+  border: 1px solid var(--mn-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* =====================================================================
+ * 会员中心 = 独立浅色卡片（2026-10-11 改版）
+ * ---------------------------------------------------------------------
+ * 🔴 改前按皮肤给三套**深色/金属渐变卡**（warm 深棕、basic 蓝紫、member 铂金），
+ *    还带 `0 0 6px 2px` 白色内光圈 —— 与「会员中心使用独立浅色卡片，
+ *    不与头部融为一体」直接冲突，且和端上 `.mn-vip`（又是第四套）对不上。
+ *    现在：一张浅色卡（令牌驱动），强调色只用在 CTA 上；皮肤差异由主题色体现。
+ * ===================================================================== */
+.member-info-card,
+.member-info-card--basic,
+.member-info-card--warm,
+.member-info-card--member {
+  position: relative;
+  margin: var(--mn-gap) 0 0;
+  padding: 16px;
+  border-radius: var(--mn-radius);
+  border: 1px solid var(--mn-line);
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #fff;
-  /* soft light rim + raised feather shadow (no hard stroke) */
-  box-shadow:
-    0 0 6px 2px rgba(255, 255, 255, 0.28),
-    0 10px 18px rgba(0, 0, 0, 0.10),
-    0 3px 6px rgba(0, 0, 0, 0.06);
-  min-height: 88px;
-  overflow: visible;
-}
-
-/*
- * 会员卡图标：与小程序 `mine.wxss` 的 `.mn-vip__ic { font-size: 44rpx }` 对齐
- * （44rpx ≈ 22px），流内排布而非绝对定位。
- */
-.member-info-icon {
-  flex-shrink: 0;
-  font-size: 22px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  margin-right: 10px;
-}
-
-.member-info-card--basic {
-  background: linear-gradient(to right, #6B6FE8 0%, #5B7FEA 52%, #7BA3F5 100%);
-  border: none;
-  box-shadow:
-    0 0 6px 2px rgba(255, 255, 255, 0.28),
-    0 10px 18px rgba(0, 0, 0, 0.10),
-    0 3px 6px rgba(0, 0, 0, 0.06);
-}
-
-.member-info-card--warm {
-  background: linear-gradient(120deg, #3b2110, #5c3418 55%, #7c2d12);
-  color: #f8e3c6;
-  border: none;
-  box-shadow:
-    0 0 6px 2px rgba(255, 236, 210, 0.18),
-    0 10px 18px rgba(60, 30, 10, 0.22),
-    0 3px 6px rgba(60, 30, 10, 0.12);
-}
-
-.member-info-card--warm .member-info-level,
-.member-info-card--warm .member-info-benefits,
-.member-info-card--warm .member-info-title {
-  color: #fbe3bc;
-}
-
-.member-info-card--warm .member-cta {
-  color: #3b2110;
-  background: linear-gradient(135deg, #fbd38d, #e0a355);
-}
-
-.member-info-card--member {
-  /* 铂金卡：左浅紫蓝 → 右天空蓝 + 金属流光 */
-  background:
-    linear-gradient(
-      115deg,
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0) 28%,
-      rgba(255, 255, 255, 0.22) 48%,
-      rgba(255, 255, 255, 0) 68%,
-      rgba(255, 255, 255, 0.35) 100%
-    ),
-    linear-gradient(to right, #E8EEF8 0%, #C8DAF0 48%, #A8C8EC 100%);
-  color: #3A4556;
-  border: none;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.55) inset,
-    0 0 6px 2px rgba(255, 255, 255, 0.35),
-    0 10px 18px rgba(80, 120, 180, 0.14),
-    0 3px 6px rgba(80, 120, 180, 0.08);
+  color: var(--mn-ink);
+  background: var(--mn-card-bg);
+  box-shadow: var(--mn-card-shadow);
+  min-height: 0;
   overflow: hidden;
 }
 
+/* 会员版的流光装饰层：浅色卡上不再需要，关闭（保留选择器以覆盖旧规则） */
 .member-info-card--member::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 0;
-  background: linear-gradient(
-    125deg,
-    transparent 0%,
-    transparent 36%,
-    rgba(255, 255, 255, 0.45) 46%,
-    rgba(200, 220, 245, 0.2) 52%,
-    transparent 62%,
-    transparent 100%
-  );
-  opacity: 0.85;
+  content: none;
+}
+
+/*
+ * 会员卡图标：与端上 `.mn-vip__ic`（68rpx 圆角方 + 图标底，2026-10-11 改版）对齐。
+ * ⚠️ 改前这里是「流内的裸 emoji」，端上是「裸 emoji 44rpx」——
+ *    两端虽然都是 emoji，但没有统一的承载容器，视觉重量参差。
+ */
+.member-info-icon,
+.member-info-card--basic .member-info-icon,
+.member-info-card--warm .member-info-icon,
+.member-info-card--member .member-info-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  line-height: 1;
+  align-self: center;
+  margin-right: 0;
+  border-radius: 10px;
+  background: var(--mn-icon-chip-bg);
 }
 
 .member-info-main {
@@ -1349,76 +1302,94 @@ const memberCardStyle = computed(() => {
   min-width: 0;
 }
 
-.member-info-title {
+.member-info-title,
+.member-info-card--member .member-info-title {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--mn-ink);
+  background: none;
+  -webkit-text-fill-color: currentColor;
 }
 
-.member-info-level {
+.member-info-level,
+.member-info-card--member .member-info-level {
   display: inline-block;
   margin-top: 6px;
   font-size: 10px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--mn-accent-soft);
+  color: var(--mn-accent);
 }
 
-.member-info-card--member .member-info-level {
-  background: #6B9FD9;
-  color: #fff;
-}
-
-.member-info-benefits {
+.member-info-benefits,
+.member-info-card--member .member-info-benefits,
+.member-info-card--warm .member-info-benefits {
   margin-top: 8px;
   font-size: 11px;
-  opacity: 0.9;
   line-height: 1.4;
+  color: var(--mn-mute);
+  opacity: 1;
 }
 
-.member-info-card--member .member-info-benefits {
-  opacity: 0.85;
-  color: #5A6A80;
-}
-
-.member-info-card--member .member-info-title {
-  color: #3A6BB5;
-  background: linear-gradient(180deg, #5B8FD4 0%, #3A6BB5 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.member-cta {
+.member-cta,
+.member-info-card--member .member-cta,
+.member-info-card--warm .member-cta {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  margin-top: 22px;
+  margin-top: 0;
   padding: 7px 14px;
-  background: #fff;
-  color: var(--mine-accent, #5B7FEA);
+  background: var(--mn-accent);
+  color: #fff;
   border: none;
   border-radius: 99px;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(230, 83, 8, 0.2);
 }
 
-.member-info-card--member .member-cta {
-  background: #fff;
-  color: #3A6BB5;
-  border: none;
-  box-shadow: 0 2px 8px rgba(90, 140, 200, 0.16);
+/*
+ * 2026-10-29（lx：未登录态两个一模一样的「登录」按钮、主次不分）：
+ * 未登录时会员卡 CTA 降级为**次级权益引导**——
+ * 暖金浅底 + 细描边 + 深字 + 右侧箭头，与顶部品牌主色实心胶囊形成明确层级差。
+ * 只在未登录分支生效（已登录/会员态仍走上面的实心样式）。
+ */
+.member-cta--login,
+.member-info-card--warm .member-cta--login,
+.member-info-card--member .member-cta--login {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 12px;
+  color: #8a5a1e;
+  background: rgba(255, 252, 245, 0.92);
+  border: 1px solid rgba(180, 130, 60, 0.42);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.member-cta--login:hover {
+  background: #fff8ec;
+  border-color: rgba(180, 130, 60, 0.68);
+}
+
+.member-cta__arrow {
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.72;
 }
 
 .mine-card--outline {
-  background: #ffffff !important;
-  color: #1f2937 !important;
-  border: 1px solid #f0f2f5 !important;
-  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06) !important;
+  background: var(--mn-card-bg) !important;
+  color: var(--mn-ink) !important;
+  border: 1px solid var(--mn-line) !important;
+  box-shadow: var(--mn-card-shadow) !important;
 }
 
 .mine-card--outline .member-info-level {
@@ -1441,10 +1412,10 @@ const memberCardStyle = computed(() => {
 .order-card {
   margin: 12px;
   padding: 14px 12px 10px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
-  border: 1px solid #f0f2f5;
+  background: var(--mn-card-bg);
+  border-radius: var(--mn-radius);
+  box-shadow: var(--mn-card-shadow);
+  border: 1px solid var(--mn-line);
 }
 
 .order-card-header {
@@ -1491,13 +1462,14 @@ const memberCardStyle = computed(() => {
   text-align: center;
 }
 
+/* 卡片统一：圆角 / 间距 / 弱描边 / 弱阴影（2026-10-11 改版） */
 .menu-card {
-  margin: 12px;
-  padding: 0 12px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
-  border: 1px solid #f0f2f5;
+  margin: var(--mn-gap) 0 0;
+  padding: 0 14px;
+  background: var(--mn-card-bg);
+  border-radius: var(--mn-radius);
+  border: 1px solid var(--mn-line);
+  box-shadow: var(--mn-card-shadow);
 }
 
 .preview-menu-list {
@@ -1509,8 +1481,8 @@ const memberCardStyle = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 4px;
-  border-bottom: 1px solid #f0f2f5;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--mn-line);
 
   &:last-child {
     border-bottom: none;
@@ -1521,21 +1493,26 @@ const memberCardStyle = computed(() => {
   cursor: pointer;
 }
 
+/* 菜单图标：与端上 `.mn-menu__ic`（60rpx 圆角方 + 图标底）对齐 */
 .menu-icon {
   flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--mn-icon-chip-bg);
 }
 
 .menu-text {
   flex: 1;
   font-size: 14px;
-  color: #1f2937;
+  color: var(--mn-ink);
   text-align: left;
 }
 
 .menu-chevron {
   flex-shrink: 0;
   font-size: 16px;
-  color: #c0c4cc;
+  color: var(--mn-mute);
   line-height: 1;
 }
 
@@ -1543,42 +1520,62 @@ const memberCardStyle = computed(() => {
 .mine-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 10px 4px 2px;
+  margin-top: var(--mn-gap);
+  padding: 12px 4px;
+  background: var(--mn-card-bg);
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius);
+  box-shadow: var(--mn-card-shadow);
 }
 .mine-stats__item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.mine-stats__v { font-size: 15px; font-weight: 600; color: #fff; opacity: .92; }
-.mine-stats__l { font-size: 11px; color: rgba(255,255,255,.78); }
+.mine-stats__v { font-size: 15px; font-weight: 700; color: var(--mn-ink); }
+.mine-stats__l { font-size: 11px; color: var(--mn-mute); }
 
 .mine-quick {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  background: #fffaf3;
-  border-radius: 14px;
+  background: var(--mn-card-bg);
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius);
+  box-shadow: var(--mn-card-shadow);
   padding: 14px 8px;
-  margin: 10px 0;
+  margin: var(--mn-gap) 0 0;
 }
 .mine-quick__it { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.mine-quick__ic { font-size: 20px; line-height: 1; }
-.mine-quick__tx { font-size: 11px; color: #6b5443; }
+/* 统一图标容器：与端上 `.mn-quick__ic`（76rpx 圆角方 + 图标底）对齐，
+   不同 emoji 也有同一尺寸与留白 —— 这就是需求要的「统一图标风格」。 */
+.mine-quick__ic {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--mn-icon-chip-bg);
+  font-size: 18px;
+  line-height: 1;
+}
+.mine-quick__tx { font-size: 11px; color: var(--mn-ink); }
 
 .mine-block {
-  background: #fffaf3;
-  border-radius: 14px;
+  background: var(--mn-card-bg);
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius);
+  box-shadow: var(--mn-card-shadow);
   padding: 14px;
-  margin: 10px 0;
+  margin: var(--mn-gap) 0 0;
 }
 .mine-block__t { display: flex; align-items: center; justify-content: space-between; }
-.mine-block__h { font-size: 14px; font-weight: 600; color: #2a1c12; }
-.mine-block__a { font-size: 12px; color: #a1897a; }
+.mine-block__h { font-size: 14px; font-weight: 700; color: var(--mn-ink); }
+.mine-block__a { font-size: 12px; color: var(--mn-mute); }
 .mine-block__empty {
   margin-top: 10px;
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
-  color: #a1897a;
-  background: rgba(248,236,221,.5);
-  border-radius: 10px;
+  color: var(--mn-mute);
+  background: var(--mn-card-bg-soft);
+  border-radius: var(--mn-radius-inner);
 }
 
 /* ===== 1.30 已登录态：继续学习 / 我的星球 的条目形态 =====
@@ -1593,26 +1590,26 @@ const memberCardStyle = computed(() => {
 .mine-cont__im {
   width: 52px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--mn-radius-inner);
   flex: none;
-  background: linear-gradient(135deg, #fdeedb, #f6ddbf);
+  background: var(--mn-card-bg-soft);
 }
 .mine-cont__main { flex: 1; min-width: 0; }
 .mine-cont__name {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  color: #2a1c12;
+  color: var(--mn-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mine-cont__pt { display: block; margin-top: 4px; font-size: 11px; color: var(--mute, #a1897a); }
+.mine-cont__pt { display: block; margin-top: 4px; font-size: 11px; color: var(--mn-mute); }
 .mine-cont__go {
   flex: none;
   font-size: 12px;
   color: #fff;
-  background: var(--mine-brand-2, #ea580c);
+  background: var(--mn-accent);
   padding: 6px 14px;
   border-radius: 999px;
   font-weight: 600;
@@ -1623,23 +1620,73 @@ const memberCardStyle = computed(() => {
   gap: 10px;
   margin-top: 10px;
   padding-top: 12px;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid var(--mn-line);
 }
 .mn-pl__lg {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--mn-radius-inner);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  background: linear-gradient(135deg, #fdeedb, #f6ddbf);
+  font-size: 18px;
+  background: var(--mn-icon-chip-bg);
   flex: none;
 }
 .mn-pl__meta { flex: 1; min-width: 0; }
-.mn-pl__name { display: block; font-size: 13px; font-weight: 600; color: #2a1c12; }
-.mn-pl__p { display: block; margin-top: 3px; font-size: 11px; color: #a1897a; }
+.mn-pl__name { display: block; font-size: 13px; font-weight: 600; color: var(--mn-ink); }
+.mn-pl__p { display: block; margin-top: 3px; font-size: 11px; color: var(--mn-mute); }
 .mn-pl__rt { margin-left: auto; text-align: right; flex: none; }
-.mn-pl__rb { display: block; font-size: 11px; font-weight: 700; color: var(--mine-brand, #c2410c); }
+.mn-pl__rb { display: block; font-size: 11px; font-weight: 700; color: var(--mn-accent); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * 页面版式（**结构**维度，2026-10-07 补充需求；2026-10-11 随紧凑头部调整）
+ * -----------------------------------------------------------------------
+ * 🔴 这里的 `mine-layout--*` 与上面的 `styleKey`（配色皮肤 warm/basic/member）
+ *    是两个独立维度，别互相顶替。
+ *
+ * 结构差异**逐条对齐端上 mine.wxml / mine.wxss 的实际实现**：
+ *   · classic → 紧凑头像区 + 数据条独立成条
+ *   · simple  → 紧凑单行头（无卡、头像更小）+ **无数据条**
+ *   · creator → 横向头卡 + 数据条内嵌卡内
+ * 🔴 2026-10-11：三套版式都**不再铺品牌色头图**（需求「去掉大面积深橙色头部」），
+ *    头部统一坐在页面底色上；颜色一律令牌化，不再有「给渐变写的白字」。
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/* 简约：紧凑单行、头像小一号；头部无底色（与端上 .mn-hero--simple 同） */
+.mine-layout--simple .profile-row {
+  padding: 2px 0 0;
+  gap: 10px;
+}
+
+/* 创作者：横向头卡（浅色卡 + 弱描边），与端上 .mn-hero--creator 的卡对齐 */
+.mine-layout--creator .profile-row {
+  margin: 0;
+  padding: 12px;
+  background: var(--mn-card-bg);
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius);
+  box-shadow: var(--mn-card-shadow);
+}
+
+/* 内嵌数据条：与头卡连成一块（上分隔线），仅 creator 使用 */
+.mine-stats--inline {
+  display: flex;
+  margin: var(--mn-gap) 0 0;
+  padding: 10px 0 0;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--mn-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.mine-stats--inline .mine-stats__v {
+  color: var(--mn-ink);
+  opacity: 1;
+}
+.mine-stats--inline .mine-stats__l {
+  color: var(--mn-mute);
+}
 
 </style>

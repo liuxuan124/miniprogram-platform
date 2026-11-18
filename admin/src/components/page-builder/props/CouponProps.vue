@@ -37,7 +37,7 @@
           <div class="cp-field">
             <label class="cp-label">
               筛选条件
-              <FieldHint text="可多选。不勾任何一项 = 全部类型；「新人券」指限定新用户领取的券。" />
+              <FieldHint text="可多选：选多项 = 满足任一项就展示（并集，不是交集）；一项不勾 = 全部。新人券按可领人群判定，满减/折扣按券类型判定，两类条件可以混选。" />
             </label>
             <el-checkbox-group
               class="cp-filter-group"
@@ -59,10 +59,10 @@
           </div>
 
           <div class="cp-field">
-            <label class="cp-label">
-              排序方式
-              <FieldHint text="按面额排序对折扣券按折扣力度折算（几折 → 相当几折让利）。" />
-            </label>
+          <label class="cp-label">
+            排序方式
+            <FieldHint text="按面额排序对折扣券按折扣力度折算（几折 → 相当几折让利）。注意：画布展示后台「已发布」的全部券；真机只展示当前用户可领的券（已领完、等级不符的不展示），两边张数可能不同。" />
+          </label>
             <div class="cp-sorts">
               <button
                 v-for="opt in SORT_OPTIONS"
@@ -161,7 +161,7 @@
         <div class="cp-field">
           <label class="cp-label">
             展示数量
-            <FieldHint text="1~10 张。手动模式超出已选张数时按已选数量展示，不会补空位。" />
+            <FieldHint text="1~10 张。手动模式按已选张数展示：选几张就显示几张，不会补空位。" />
           </label>
           <NumSliderRow
             :model-value="cfg.display_limit"
@@ -174,7 +174,14 @@
           />
           <div v-if="cfg.data_mode === 'manual' && rows.length < cfg.display_limit" class="cp-warn">
             <el-icon><WarningFilled /></el-icon>
-            <span>已选 {{ rows.length }} 张，少于展示数量 {{ cfg.display_limit }}，多余的位会留空。</span>
+            <span>已选 {{ rows.length }} 张，少于展示数量 {{ cfg.display_limit }}：真机就显示 {{ rows.length }} 张，不占位、不留空。</span>
+          </div>
+          <!-- 🔴 手动最多能选 20 张，而「展示数量」上限只有 10 → 超出的那张永远不出现。
+               以前这里没有任何提示：运营选了 5 张、展示数量停在默认 3，只在画布上看到 3 张，
+               只会以为组件坏了。现在按「已选 > 展示数量」提示，并把调节入口点出来。 -->
+          <div v-if="cfg.data_mode === 'manual' && rows.length > cfg.display_limit" class="cp-warn">
+            <el-icon><WarningFilled /></el-icon>
+            <span>已选 {{ rows.length }} 张，超过展示数量 {{ cfg.display_limit }}：只展示前 {{ cfg.display_limit }} 张，其余不会出现（可把「展示数量」调大，最多 {{ LIMIT.max }} 张）。</span>
           </div>
         </div>
       </el-collapse-item>

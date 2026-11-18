@@ -47,11 +47,43 @@
             <span class="color-hint">{{ modelValue.themeColorSecondary || '#EA580C' }}</span>
           </el-form-item>
         </template>
-        <el-form-item v-else label="全局主色">
-          <span class="color-swatch" :style="{ background: globalTheme.primaryColor }" />
-          <span class="color-hint">{{ globalTheme.primaryColor || '未设置' }}</span>
-          <span class="color-hint color-hint--faint">在「品牌导航」里改全局主色</span>
-        </el-form-item>
+        <template v-else>
+          <el-form-item label="全局主色">
+            <span class="color-swatch" :style="{ background: globalTheme.primaryColor }" />
+            <span class="color-hint">{{ globalTheme.primaryColor || '未设置' }}</span>
+            <!--
+              2026-10-11：原来只写「在「品牌导航」里改全局主色」——
+              ① 没有任何可点的入口（用户按提示找不到地方改）；
+              ② 入口名也写错了，工作台里那一步叫「配品牌」，不叫「品牌导航」。
+              现在两件事都补上：如实写出入口名 + 给一个直接跳过去的按钮。
+            -->
+            <el-button
+              text
+              size="small"
+              class="theme-goto"
+              @click="emit('goto-brand')"
+            >前往「配品牌」修改</el-button>
+          </el-form-item>
+          <el-form-item label="全局辅色">
+            <span
+              class="color-swatch"
+              :style="{ background: globalTheme.secondaryColor || globalTheme.primaryColor }"
+            />
+            <span class="color-hint">{{ globalTheme.secondaryColor || globalTheme.primaryColor || '未设置' }}</span>
+          </el-form-item>
+          <!--
+            优先级必须写出来：这套规则由 resolveMineEffectiveTheme 单点定义、
+            后台预览与小程序端共用（两端同函数同语义），
+            但界面上一直没说，用户只能靠试。
+            装饰色一句同样必要：版式皮肤的渐变（会员卡金色渐变等）**不跟随**品牌色，
+            不写清楚会被当成「颜色没生效」。
+          -->
+          <p class="theme-order-tip">
+            <b>生效顺序</b>：本页独立配色（选「页面独立」且填了主色）
+            ＞ 全局品牌色（「配品牌」里的主色 / 辅色）＞ 默认配色。
+            版式皮肤自带的装饰色（如会员卡渐变、头部装饰）不跟随品牌色。
+          </p>
+        </template>
       </el-form>
 
       <el-form label-width="100px" size="small" class="compact-form">
@@ -149,6 +181,18 @@
         </el-form-item>
         <el-form-item label="会员卡名">
           <el-input :model-value="modelValue.memberCardTitle" @input="(v: string) => updateField('memberCardTitle', v)" placeholder="我的会员中心" />
+        </el-form-item>
+        <!--
+          2026-10-29：会员卡右侧按钮文案单独配置。
+          🔴 与上面「按钮文字」**必须分开**——那是顶部用户头部的主登录按钮，
+             两者共用会导致未登录态上下出现两个一模一样的「登录」。
+        -->
+        <el-form-item label="会员卡按钮">
+          <el-input
+            :model-value="modelValue.memberCardButtonText"
+            @input="(v: string) => updateField('memberCardButtonText', v)"
+            placeholder="去开通"
+          />
         </el-form-item>
       </el-form>
     </div>
@@ -386,8 +430,11 @@ import {
   normalizeMineVisibleOn,
   normalizeMineHeaderStyle,
   normalizeMineCardStyle,
-  DEFAULT_THEME,
 } from '@/types/miniapp'
+// 🔴 品牌默认色取 `@/utils/theme` 的那套（与端上 theme-core.js 对锁，暖橙 #C2410C/#EA580C）。
+//    `@/types/miniapp` 里另有一个同名 DEFAULT_THEME（克莱因蓝），
+//    用它当「全局主题缺失」的兜底会出现「后台蓝、真机橙」。
+import { BRAND_FALLBACK_THEME } from '@/utils/theme'
 import MineTargetPicker from './MineTargetPicker.vue'
 import { MINE_MENU_LIBRARY, seedToMenuItem } from './mineTemplates'
 import MenuIconDisplay from './MenuIconDisplay.vue'
@@ -405,13 +452,22 @@ const props = defineProps<{
   /** 全局品牌色：仅用于「继承全局」时展示当前实际生效值 */
   globalTheme?: { primaryColor?: string; secondaryColor?: string }
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: MinePageConfig] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: MinePageConfig]
+  /**
+   * 「继承全局」时的逃生口：跳到「配品牌」去改全局主色。
+   * 组件本身不改全局配置（那是另一处真相源），只负责请求跳转 ——
+   * 跳转与「未保存改动保护」由宿主（工作台）决定。
+   */
+  'goto-brand': []
+}>()
+
 
 /** 条件显示下拉的可选项 */
 const VISIBLE_ON_OPTIONS = (Object.keys(MINE_VISIBLE_ON_LABELS) as Array<keyof typeof MINE_VISIBLE_ON_LABELS>)
   .map((value) => ({ value, label: MINE_VISIBLE_ON_LABELS[value] }))
 
-const globalTheme = computed(() => props.globalTheme || DEFAULT_THEME)
+const globalTheme = computed(() => props.globalTheme || BRAND_FALLBACK_THEME)
 
 const menuItems = ref<MineMenuItem[]>([...props.modelValue.menuItems])
 watch(() => props.modelValue.menuItems, (v) => { menuItems.value = [...v] }, { deep: true })
@@ -675,6 +731,21 @@ function confirmMenuIcon() {
   margin-left: 8px;
 }
 .color-hint--faint { color: #9aa3b2; margin-left: 12px; }
+
+/* 「前往配品牌修改」：继承态下的唯一出口，靠右但不抢焦点 */
+.theme-goto { margin-left: auto; }
+/* 生效顺序说明：与状态条同色系，读起来是「说明」不是「告警」 */
+.theme-order-tip {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  color: #6b7280;
+  font-size: 11.5px;
+  line-height: 1.6;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 6px;
+}
+.theme-order-tip b { color: #475569; }
 
 /* ===== 内容模块开关网格 ===== */
 .module-grid {

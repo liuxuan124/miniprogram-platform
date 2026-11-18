@@ -463,6 +463,13 @@
     styleString="{{comp.styleString}}"
   />
 
+  <!-- 8.5 视频号 wechat_channel（内嵌 channel-video / 跳转 / 主页入口，低版本自动降级） -->
+  <dsl-wechat-channel
+    wx:elif="{{comp.type === 'wechat_channel'}}"
+    config="{{comp.props}}"
+    styleString="{{comp.styleString}}"
+  />
+
   <!-- 8. 品牌介绍 brand_intro -->
   <view
     wx:elif="{{comp.type === 'brand_intro'}}"

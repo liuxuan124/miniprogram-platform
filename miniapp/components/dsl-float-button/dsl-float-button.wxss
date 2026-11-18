@@ -18,5 +18,19 @@
 .dsl-float-button__emoji {
   font-size: 36rpx;
   line-height: 1;
-  color: var(--card);
+  /* 颜色由配置 inline 覆盖；不写死 var(--card) 以免与「图标色」打架 */
+}
+
+/* 胶囊形态：图标 + 文案横排（尺寸与圆角由 inline 样式给，这里只兜排版） */
+.dsl-float-button.is-pill {
+  border-radius: 999rpx;
+  padding: 0 32rpx;
+}
+
+.dsl-float-button__label {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 }

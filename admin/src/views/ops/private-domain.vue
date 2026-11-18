@@ -148,7 +148,7 @@
           <el-input
             v-model="form.groupKey"
             maxlength="64"
-            :disabled="!!form.id || lockedKey"
+            :disabled="!!form.id || !!lockedKey"
             placeholder="如 reader-1，需与装修器里该群的活码标识一致"
           />
           <div class="form-hint">
@@ -374,6 +374,7 @@ function resetForm() {
   form.validUntil = ''
   form.sortOrder = 0
   form.statusBool = true
+  lockedKey.value = ''
 }
 
 function openCreate(groupKey?: string, groupName?: string) {

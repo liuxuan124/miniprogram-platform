@@ -75,6 +75,12 @@ export type PendingChangeItem = {
   status?: MiniPageStatus | string
   summary?: string
   pageId?: number | string
+  /**
+   * 是否会随本次发布上线。
+   * 🔴 只有被底部导航绑定的页面才会随发布上线（后端 `buildPreflight()` 只遍历绑定页），
+   *    未绑定页的历史未发布版本会被算进 `total` 但发不出去。
+   */
+  publishable?: boolean
 }
 
 export type PendingChangesVO = {
@@ -84,6 +90,8 @@ export type PendingChangesVO = {
   /** 后端 /mini/pending-changes 实际返回的字段 */
   siteDraftChanged?: boolean
   pendingCount?: number
+  /** 会随本次发布上线的条数（站点草稿 + 绑定页）；后端未升级时为 undefined */
+  publishableTotal?: number
   total?: number
 }
 

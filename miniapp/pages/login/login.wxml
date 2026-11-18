@@ -11,9 +11,48 @@
     </view>
 
     <view class="brand-hero">
-      <view wx:if="{{showDecorOrbs}}" class="brand-hero__orb brand-hero__orb--one"></view>
-      <view wx:if="{{showDecorOrbs}}" class="brand-hero__orb brand-hero__orb--two"></view>
+      <view wx:if="{{showDecorOrbs && loginTemplate !== 'simple'}}" class="brand-hero__orb brand-hero__orb--one"></view>
+      <view wx:if="{{showDecorOrbs && loginTemplate !== 'simple'}}" class="brand-hero__orb brand-hero__orb--two"></view>
 
+      <!--
+        🔴 2026-10-07 需求六：按模板渲染**真实结构差异**（不是换颜色）。
+        · simple  → 品牌标识收成一行小字、无欢迎语大标题、无装饰球（简洁表单型）
+        · content → 品牌标识 + 欢迎语保留，但顶部插入「内容卖点」条（内容引导型）
+        · brand   → 原大品牌 hero + 装饰球 + 欢迎语（= 改造前线上结构，逐字保留）
+      -->
+
+      <!-- ① 简洁表单型：品牌标识压缩成一行，无欢迎语大标题 -->
+      <block wx:if="{{loginTemplate === 'simple'}}">
+        <view class="brand-identity brand-identity--compact">
+          <image wx:if="{{brandLogoUrl}}" class="brand-mark brand-mark--img brand-mark--sm" src="{{brandLogoUrl}}" mode="aspectFill" binderror="onBrandLogoError" />
+          <view wx:else class="brand-mark brand-mark--sm">{{brandMark}}</view>
+          <view class="brand-copy">
+            <text class="brand-copy__name brand-copy__name--sm">{{brandName}}</text>
+          </view>
+        </view>
+        <text wx:if="{{privacyNoteText}}" class="brand-note">{{privacyNoteText}}</text>
+      </block>
+
+      <!-- ② 内容引导型：品牌 + 欢迎语 + 顶部内容卖点条 -->
+      <block wx:elif="{{loginTemplate === 'content'}}">
+        <view class="brand-identity">
+          <image wx:if="{{brandLogoUrl}}" class="brand-mark brand-mark--img" src="{{brandLogoUrl}}" mode="aspectFill" binderror="onBrandLogoError" />
+          <view wx:else class="brand-mark">{{brandMark}}</view>
+          <view class="brand-copy">
+            <text class="brand-copy__eyebrow">{{brandEyebrow}}</text>
+            <text class="brand-copy__name">{{brandName}}</text>
+          </view>
+        </view>
+        <text class="brand-title">{{heroTitle}}</text>
+        <!-- 内容卖点：登录后可立刻看到什么（内容引导型独有） -->
+        <view class="content-hint">
+          <view class="content-hint__item"><text class="content-hint__ic">📖</text><text>登录后同步收藏与阅读记录</text></view>
+          <view class="content-hint__item" wx:if="{{interceptAction}}"><text class="content-hint__ic">✓</text><text>可继续{{interceptAction}}</text></view>
+        </view>
+      </block>
+
+      <!-- ③ 品牌展示型：原结构，逐字保留 -->
+      <block wx:else>
       <!-- modules.brandIdentity 关掉时整块不渲染，不留空白 -->
       <block wx:if="{{modules.brandIdentity}}">
         <view class="brand-identity">
@@ -42,6 +81,7 @@
           <text class="intercept-tip__icon">✓</text>
           <text>登录后即可{{interceptAction}}</text>
         </view>
+      </block>
       </block>
     </view>
   </view>

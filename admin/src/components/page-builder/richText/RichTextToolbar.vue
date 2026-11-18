@@ -169,11 +169,18 @@ function emitFile(kind: 'image', event: Event) {
 </script>
 
 <style scoped lang="scss">
+/*
+ * 🔴 2026-10-27 布局重构：原来 5 组按钮纵向堆 5 行，宽编辑器里按钮全挤在
+ * 左侧 280px、右侧大片空白，视觉失衡且工具栏占掉半屏高度。
+ * 现改为横向流式：宽容器一行放尽，窄容器（380px 属性面板）按组整体换行。
+ * 组间用竖分隔线，替代原来的虚线横分隔。
+ */
 .rt-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 7px;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  align-items: center;
+  padding: 6px;
   background: #f7f9fc;
   border-bottom: 1px solid #e3e8f0;
 }
@@ -183,12 +190,16 @@ function emitFile(kind: 'image', event: Event) {
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
-  padding-bottom: 5px;
-  border-bottom: 1px dashed #e3e8f0;
+  padding: 0 8px;
+  border-right: 1px dashed #dbe3ee;
+
+  &:first-child {
+    padding-left: 2px;
+  }
 
   &:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
+    padding-right: 2px;
+    border-right: 0;
   }
 }
 
