@@ -16,6 +16,7 @@ import com.miniprogram.mapper.OrderMapper;
 import com.miniprogram.mapper.PaymentMapper;
 import com.miniprogram.mapper.ProductCardCodeMapper;
 import com.miniprogram.mapper.RefundMapper;
+import com.miniprogram.service.MembershipAccessService;
 import com.miniprogram.service.PurchaseEntitlementService;
 import com.miniprogram.service.ReferralCommissionService;
 import com.miniprogram.service.RefundService;
@@ -56,6 +57,7 @@ public class RefundServiceImpl extends BaseServiceImpl<RefundMapper, Refund>
     private final ObjectMapper objectMapper;
     private final FinanceOrderSyncService financeOrderSyncService;
     private final PurchaseEntitlementService purchaseEntitlementService;
+    private final MembershipAccessService membershipAccessService;
     private final ReferralCommissionService referralCommissionService;
     private final ProductCardCodeMapper productCardCodeMapper;
 
@@ -213,6 +215,12 @@ public class RefundServiceImpl extends BaseServiceImpl<RefundMapper, Refund>
                 purchaseEntitlementService.revokeByOrderId(order.getId());
             } catch (Exception e) {
                 log.warn("撤销商品权益失败 orderId={}", order.getId(), e);
+            }
+            try {
+                // 全额退款同步回收会员/星球订阅期：否则用户已拿全额退款仍保留会员权益。
+                membershipAccessService.revokeSubscriptionByOrderId(order.getId());
+            } catch (Exception e) {
+                log.warn("撤销会员订阅失败 orderId={}", order.getId(), e);
             }
             try {
                 referralCommissionService.onOrderRefunded(order.getId());

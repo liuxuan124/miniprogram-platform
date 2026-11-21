@@ -142,6 +142,7 @@
     </block>
 
     <button
+      wx:if="{{agreePrivacy}}"
       class="login-button {{loading ? 'login-button--disabled' : ''}} {{canSubmit ? '' : 'login-button--pending'}}"
       open-type="getPhoneNumber"
       bindgetphonenumber="onOneTapLogin"
@@ -150,6 +151,15 @@
       hover-class="login-button--pressed"
     >
       <text class="login-button__title">{{loading ? '正在登录…' : loginButtonText}}</text>
+    </button>
+    <button
+      wx:else
+      class="login-button login-button--pending"
+      bindtap="onOneTapNeedPrivacy"
+      disabled="{{loading}}"
+      hover-class="login-button--pressed"
+    >
+      <text class="login-button__title">{{loginButtonText}}</text>
     </button>
 
     <block wx:if="{{modules.skipButton}}">

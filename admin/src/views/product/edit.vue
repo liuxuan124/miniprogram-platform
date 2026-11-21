@@ -3635,7 +3635,7 @@ onBeforeRouteLeave((_to, _from, next) => {
   }
 })
 
-onMounted(() => {
+onMounted(async () => {
   fetchCategories()
   // 作者下拉（关联作者用）
   listAuthors()
@@ -3663,7 +3663,14 @@ onMounted(() => {
     })
     .catch(() => { planetCommunities.value = [] })
   if (isEdit.value) {
-    fetchProduct()
+    await fetchProduct()
+    // 🔴 编辑已有商品也要恢复本地草稿：原来只有新建分支调 restoreDraft，
+    // 编辑态「自动保存」写了 localStorage 却从不读回 —— 运营看到「已自动保存」放心离开，
+    // 重新进来 fetchProduct 覆盖成库里的旧值，未提交的改动全部丢失。
+    const restored = restoreDraft()
+    if (restored) {
+      ElMessage.info('已恢复上次未保存的草稿')
+    }
   } else {
     // 新增模式默认一个 SKU（一口价）
     addSku()

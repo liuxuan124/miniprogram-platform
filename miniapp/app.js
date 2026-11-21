@@ -55,7 +55,9 @@ App({
 
       this._restoreAuthState()
       this._checkUpdate()
-      this._loadSystemConfig().then(() => this._ensurePrivacyConsent())
+      // 微信提审规范：冷启动无隐私接口调用时不得强弹协议弹窗拦截游客浏览，
+      // 隐私授权统一在登录页（open-type="agreePrivacyAuthorization"）及原生 __usePrivacyCheck__ 场景触发。
+      this._loadSystemConfig()
       this._warmUpHomeDsl()
     })
 
@@ -225,13 +227,26 @@ App({
       const privacyVer = String(legal.privacy || 'draft')
       const storageKey = `privacy_agreed_${privacyVer}`
       if (StorageUtil.get(storageKey)) return
+      /*
+       * 🔴 微信提审红线：① 不得向用户暴露「草稿版/待法务审核」等内部备注；
+       * ② 弹窗必须提供可点击的《隐私保护指引》入口（wx.openPrivacyContract）。
+       * 这里把「暂不使用」改成「查看隐私指引」，点击后打开官方协议（旧基础库回退到说明弹窗）。
+       */
       wx.showModal({
         title: '隐私与用户协议',
-        content: '请阅读并同意隐私政策与用户协议后继续使用（当前为草稿版，正式文案需法务审核）。',
-        confirmText: '同意',
-        cancelText: '暂不使用',
+        content: '继续使用即表示你已阅读并同意《隐私保护指引》与《用户协议》。',
+        confirmText: '同意并继续',
+        cancelText: '查看隐私指引',
         success: (res) => {
-          if (!res.confirm) return
+          if (!res.confirm) {
+            // 「查看隐私指引」：打开微信官方协议页；旧基础库不支持时给出可理解的说明。
+            if (typeof wx.openPrivacyContract === 'function') {
+              wx.openPrivacyContract({ fail: () => {} })
+            } else {
+              wx.showToast({ title: '请在微信中打开隐私设置查看', icon: 'none' })
+            }
+            return
+          }
           StorageUtil.set(storageKey, Date.now())
           if (this.globalData.isLoggedIn) {
             const { post } = require('./utils/request')

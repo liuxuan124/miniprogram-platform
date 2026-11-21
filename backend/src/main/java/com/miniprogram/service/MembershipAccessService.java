@@ -56,6 +56,12 @@ public interface MembershipAccessService {
      */
     void adminGiftSubscription(Long userId, Long planId, Integer days);
 
+    /**
+     * 全额退款时回收该订单发放的会员/星球订阅（按 orderId 定位），并重算平台镜像到期时间。
+     * 幂等：无该订单订阅时静默返回。
+     */
+    void revokeSubscriptionByOrderId(Long orderId);
+
 
     /**
      * 平台会员权益码判定：优先有效平台订购对应 {@code MembershipPlan.rights}，

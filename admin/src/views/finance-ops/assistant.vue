@@ -2,8 +2,8 @@
   <div class="commerce-wb mw-page">
     <div class="head">
       <div>
-        <h1 class="h1">智能助手</h1>
-        <div class="sub">问账目、写小结、把订单和账单变成记账草稿；所有动作都要你确认</div>
+        <h1 class="h1">财务问答助手</h1>
+        <div class="sub">基于本页真实流水、订单与预算数据回答；规则透明、结论可溯源，不做编造。所有写入动作都要你确认</div>
       </div>
     </div>
 
@@ -11,14 +11,14 @@
       <section class="card chat-panel">
         <div class="chat">
           <div v-if="!messages.length" class="bub-a">
-            可以问我：本月赚了多少、钱花在哪、离目标还差多少；也可以让我把未入账订单整理成记账草稿，或写一份月度经营小结。
+            我可以回答：本月赚了多少、哪类内容最赚钱、这个月花超了吗、帮我写月度小结、把未入账订单记账。所有数字都来自本页真实财务数据。
           </div>
           <template v-for="(m, i) in messages" :key="i">
             <div v-if="m.role === 'u'" class="bub-u">{{ m.text }}</div>
             <div v-else class="bub-a">
-              <div>{{ m.text }}</div>
+              <div class="answer-text">{{ m.text }}</div>
               <div v-if="m.action" style="margin-top: 8px">
-                <button type="button" class="btn sm primary" @click="m.action()">{{ m.actionLabel }}</button>
+                <button type="button" class="btn sm primary" :disabled="loading" @click="runAction(m.action!)">{{ m.action.label }}</button>
               </div>
             </div>
           </template>
@@ -62,30 +62,85 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getFinanceDashboard, getTransactionList, getPendingOrders, syncAllPendingOrders } from '@/api/finance'
+import {
+  getFinanceDashboard,
+  getFinanceTrend,
+  getIncomeCategorySummary,
+  getExpenseCategorySummary,
+  getBudgetAlerts,
+  getTransactionList,
+  getPendingOrders,
+  syncAllPendingOrders,
+} from '@/api/finance'
+import type { FinanceDashboard, FinanceTrendItem, CategorySummary, BudgetAlert } from '@/types/finance'
+import { answerFinanceQuestion, type AssistantAction, type AssistantSnapshot } from '@/utils/financeAssistant'
+import { downloadBlob } from '@/utils/downloadBlob'
 
 defineOptions({ name: 'FinanceOpsAssistant' })
 
 const router = useRouter()
 const input = ref('')
 const txCount = ref(0)
-const dash = ref<any>({})
+const pendingCount = ref(0)
+const loading = ref(false)
+const dash = ref<FinanceDashboard>({} as FinanceDashboard)
+const trend = ref<FinanceTrendItem[]>([])
+const incomeCats = ref<CategorySummary[]>([])
+const expenseCats = ref<CategorySummary[]>([])
+const alerts = ref<BudgetAlert[]>([])
 const messages = ref<
-  { role: 'u' | 'a'; text: string; action?: () => void; actionLabel?: string }[]
+  { role: 'u' | 'a'; text: string; action?: AssistantAction }[]
 >([])
 
-const chips = ['本月赚了多少', '哪类内容最赚钱', '这个月花超了吗', '帮我写月度经营小结', '把这 3 笔订单记账']
+const now = new Date()
+const snapshot = computed<AssistantSnapshot>(() => ({
+  dashboard: dash.value,
+  trend: trend.value,
+  incomeCategories: incomeCats.value,
+  expenseCategories: expenseCats.value,
+  alerts: alerts.value,
+  pendingOrderCount: pendingCount.value,
+  month: now.getMonth() + 1,
+  year: now.getFullYear(),
+}))
+
+const chips = computed(() => [
+  '本月赚了多少',
+  '哪类内容最赚钱',
+  '这个月花超了吗',
+  '帮我写月度经营小结',
+  `把这 ${pendingCount.value} 笔订单记账`,
+])
+
+function monthRange() {
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const last = new Date(y, now.getMonth() + 1, 0).getDate()
+  return { startDate: `${y}-${m}-01`, endDate: `${y}-${m}-${String(last).padStart(2, '0')}` }
+}
 
 async function refreshStats() {
-  const [d, t] = await Promise.all([
+  const range = monthRange()
+  const [d, t, tr, ic, ec, ba, po] = await Promise.all([
     getFinanceDashboard(),
     getTransactionList({ page: 1, pageSize: 1 }),
+    getFinanceTrend(range),
+    getIncomeCategorySummary(range),
+    getExpenseCategorySummary(range),
+    getBudgetAlerts({ handled: false }),
+    getPendingOrders(),
   ])
-  dash.value = (d as any)?.data ?? d
+  dash.value = ((d as any)?.data ?? d ?? {}) as FinanceDashboard
   txCount.value = Number((t as any)?.data?.total ?? 0)
+  trend.value = (((tr as any)?.data ?? tr ?? []) as FinanceTrendItem[])
+  incomeCats.value = (((ic as any)?.data ?? ic ?? []) as CategorySummary[])
+  expenseCats.value = (((ec as any)?.data ?? ec ?? []) as CategorySummary[])
+  alerts.value = (((ba as any)?.data ?? ba ?? []) as BudgetAlert[])
+  const pending = (((po as any)?.data ?? po ?? []) as any[])
+  pendingCount.value = pending.length
 }
 
 async function ask(text: string) {
@@ -93,34 +148,33 @@ async function ask(text: string) {
   if (!q) return
   messages.value.push({ role: 'u', text: q })
   input.value = ''
-  const ci = Number(dash.value.totalIncome) || 0
-  const ce = Number(dash.value.totalExpense) || 0
-  let reply = '我可以基于你的流水、订单、预算回答。试试问：本月净利多少、订阅费花了多少、离目标还差多少。'
-  let action: (() => void) | undefined
-  let actionLabel = ''
-  if (/赚|收入|多少钱/.test(q)) {
-    reply = `本月收入 ¥${ci.toFixed(2)}，支出 ¥${ce.toFixed(2)}，净利 ¥${(ci - ce).toFixed(2)}。离目标还差 ¥${Math.max(0, (Number(dash.value.goalMonth) || 0) - ci).toFixed(2)}。`
-  } else if (/小结|报告/.test(q)) {
-    reply = `${new Date().getMonth() + 1} 月经营小结草稿（可直接改）：收入 ¥${ci.toFixed(2)}，净利 ¥${(ci - ce).toFixed(2)}。`
-    actionLabel = '保存为月度小结'
-    action = () => ElMessage.success('已保存草稿（可在导出里一起下载）')
-  } else if (/记账|订单|入账/.test(q)) {
-    const pending = await getPendingOrders()
-    const rows = ((pending as any)?.data ?? pending ?? []) as any[]
-    reply = `有 ${rows.length} 笔已付款订单还没入账，我整理成了记账草稿，确认后写入流水。`
-    actionLabel = '确认入账'
-    action = async () => {
-      try {
-        await ElMessageBox.confirm(`入账 ${rows.length} 笔订单？`, '确认', { type: 'warning' })
-      } catch {
-        return
-      }
-      await syncAllPendingOrders()
-      ElMessage.success('已入账')
+  const answer = answerFinanceQuestion(q, snapshot.value)
+  messages.value.push({ role: 'a', text: answer.text, action: answer.action })
+}
+
+async function runAction(action: AssistantAction) {
+  if (action.type === 'download-summary') {
+    const blob = new Blob([action.payload || ''], { type: 'text/plain;charset=utf-8' })
+    const ok = downloadBlob(blob, `finance-summary-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}.txt`)
+    ElMessage[ok ? 'success' : 'error'](ok ? '小结已下载' : '下载失败')
+    return
+  }
+  if (action.type === 'sync-orders') {
+    try {
+      await ElMessageBox.confirm(`确认把 ${pendingCount.value} 笔未入账订单写入收支流水？`, '确认入账', { type: 'warning' })
+    } catch { return }
+    loading.value = true
+    try {
+      const res = await syncAllPendingOrders()
+      const synced = Number((res as any)?.data?.synced ?? 0)
+      ElMessage.success(`已入账 ${synced} 笔`)
       await refreshStats()
+    } catch (err: any) {
+      ElMessage.error(err?.message || '入账失败')
+    } finally {
+      loading.value = false
     }
   }
-  messages.value.push({ role: 'a', text: reply, action, actionLabel })
 }
 
 onMounted(refreshStats)
@@ -156,6 +210,7 @@ onMounted(refreshStats)
   font-size: 13px;
   line-height: 1.6;
 }
+.answer-text { white-space: pre-line; }
 .composer {
   border-top: 1px solid var(--line);
   padding-top: 12px;

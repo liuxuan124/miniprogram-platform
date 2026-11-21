@@ -456,7 +456,6 @@
                 <text class="cmt-sub__text">{{r.content}}</text>
               </view>
             </view>
-            <view class="cmt-sub__more" wx:if="{{item.replyCount > item.replies.length}}">展开剩余 {{item.replyCount - item.replies.length}} 条回复 ›</view>
           </view>
         </view>
       </view>

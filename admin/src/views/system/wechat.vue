@@ -690,21 +690,16 @@ async function handleUploadQrcode(options: UploadRequestOptions) {
   }
 }
 
-/** 测试连接 */
+/** 测试连接：暂无针对「未保存表单」的真实探测接口，禁止用定时器伪装成功 */
 async function handleTestConnection() {
   if (!formData.appId || !formData.appSecret) {
     ElMessage.warning('请先填写 AppID 和 AppSecret')
     return
   }
-  testing.value = true
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-    ElMessage.success('连接测试成功')
-  } catch {
-    ElMessage.error('连接测试失败，请检查配置')
-  } finally {
-    testing.value = false
-  }
+  ElMessage.warning({
+    message: '暂未接入自动连通性探测。请先保存配置，再到「公众号素材同步」实际拉取一次；能拉取到素材即代表 AppID/AppSecret 有效。',
+    duration: 5000,
+  })
 }
 
 /** 保存公众号配置 */

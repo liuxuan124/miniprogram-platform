@@ -24,4 +24,5 @@
     styleString="{{item.styleString}}"
   />
 </block>
+<login-sheet id="global-login-sheet" />
 

@@ -127,6 +127,7 @@
     <text wx:if="{{formHint}}" class="form-hint">{{formHint}}</text>
 
     <button
+      wx:if="{{agreePrivacy}}"
       class="login-primary {{loading ? 'login-primary--disabled' : ''}} {{canSubmit ? '' : 'login-primary--pending'}}"
       open-type="getPhoneNumber"
       bindgetphonenumber="onOneTapLogin"
@@ -135,6 +136,15 @@
       hover-class="login-primary--pressed"
     >
       {{loading ? '正在登录…' : '手机号快捷登录'}}
+    </button>
+    <button
+      wx:else
+      class="login-primary login-primary--pending"
+      bindtap="onOneTapNeedPrivacy"
+      disabled="{{loading}}"
+      hover-class="login-primary--pressed"
+    >
+      手机号快捷登录
     </button>
 
     <button

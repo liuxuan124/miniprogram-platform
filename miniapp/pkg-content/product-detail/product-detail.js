@@ -901,9 +901,22 @@ Page({
     this.setData({ showSkuPanel: true, skuMode: 'cart', quantity: 1 })
   },
 
-  /** 打开 SKU 弹窗 — 立即购买（电子书无规格时直达下单页） */
+  /** 打开 SKU 弹窗 — 立即购买（已购数字商品直接进入阅读/已购库，绝不重复下单） */
   onBuyNowTap() {
     if (!AuthUtil.requireLoginForAction('购买商品')) return
+    if (this.data.purchased) {
+      const p = this.data.product || {}
+      const targetContentId = p.contentId || p.content_id || (this.data.columnChapters && this.data.columnChapters[0] && this.data.columnChapters[0].id)
+      if (targetContentId) {
+        wx.navigateTo({
+          url: `/pkg-content/content-detail/content-detail?id=${targetContentId}`,
+          fail: () => wx.navigateTo({ url: '/pkg-user/my-library/my-library' }),
+        })
+      } else {
+        wx.navigateTo({ url: '/pkg-user/my-library/my-library' })
+      }
+      return
+    }
     const skuList = (this.data.product && this.data.product.skuList) || []
     if ((this.data.isEbook || this.data.isDigital || this.data.isWarmDigital) && skuList.length === 0) {
       this._buyNow()
@@ -987,7 +1000,8 @@ Page({
   },
 
   onFavoriteTap() {
-    wx.showToast({ title: '已收藏', icon: 'success' })
+    // 🔴 原来无条件弹「已收藏」但什么都不做，是欺骗性假反馈；商品收藏后端未开放，明确告知用户。
+    wx.showToast({ title: '商品收藏功能暂未开放', icon: 'none' })
   },
 
   onGoMember() {

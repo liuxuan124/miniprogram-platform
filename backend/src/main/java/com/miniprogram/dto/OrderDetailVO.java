@@ -58,6 +58,9 @@ public class OrderDetailVO {
     @Schema(description = "备注")
     private String remark;
 
+    @Schema(description = "最新退款申请原因（仅 refunding/refunded 状态返回）")
+    private String refundReason;
+
     @Schema(description = "收货地址快照")
     private AddressSnapshot addressSnapshot;
 

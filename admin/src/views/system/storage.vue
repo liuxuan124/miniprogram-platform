@@ -243,17 +243,12 @@ async function fetchConfig() {
   }
 }
 
-/** 测试存储连接 */
+/** 测试存储连接：暂无真实探测接口，禁止用定时器伪装「测试成功」欺骗运营 */
 async function handleTestStorage() {
-  testing.value = true
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-    ElMessage.success('存储连接测试成功')
-  } catch {
-    ElMessage.error('存储连接测试失败，请检查配置')
-  } finally {
-    testing.value = false
-  }
+  ElMessage.warning({
+    message: '暂未接入自动连通性探测。请保存配置后，到「素材库」实际上传一张图片验证；上传成功即代表存储配置可用。',
+    duration: 5000,
+  })
 }
 
 /** 保存配置 */

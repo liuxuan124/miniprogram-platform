@@ -171,6 +171,34 @@ public class MembershipAccessServiceImpl implements MembershipAccessService {
     }
 
     @Override
+    public void revokeSubscriptionByOrderId(Long orderId) {
+        if (orderId == null) {
+            return;
+        }
+        List<MemberSubscription> rows = memberSubscriptionMapper.selectList(
+                new LambdaQueryWrapper<MemberSubscription>()
+                        .eq(MemberSubscription::getOrderId, orderId)
+                        .eq(MemberSubscription::getStatus, STATUS_ACTIVE));
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Set<Long> affectedUsers = new java.util.HashSet<>();
+        for (MemberSubscription row : rows) {
+            row.setStatus("cancelled");
+            row.setUpdateTime(now);
+            memberSubscriptionMapper.updateById(row);
+            affectedUsers.add(row.getUserId());
+        }
+        // 重算受影响用户的平台镜像到期时间：取剩余有效 platform 订阅最大 expireAt
+        for (Long uid : affectedUsers) {
+            LocalDateTime stillExpire = findActiveExpireAtInternal(uid, SCOPE_PLATFORM, null);
+            mirrorPlatformExpire(uid, stillExpire);
+        }
+        log.info("全额退款已回收会员订阅 orderId={} rows={} users={}", orderId, rows.size(), affectedUsers);
+    }
+
+    @Override
     public void adminGiftSubscription(Long userId, Long planId, Integer days) {
         if (userId == null) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "userId 必填");
@@ -1318,6 +1346,30 @@ public class MembershipAccessServiceImpl implements MembershipAccessService {
      */
     private LocalDateTime upsertSubscription(Long userId, String scope, String planetId,
                                              Long planId, Long orderId, String source, Integer membershipDays) {
+        // 支付幂等：同一笔订单 + 同一权益维度（scope/planet/source）只能发放一次。
+        // 背景：PaymentServiceImpl.onPaySuccess 同时调用 grantMembershipIfNeeded 与
+        // fulfillmentOrchestratorService.fulfillPaidOrder，二者都会对会员商品走到这里；
+        // 原实现只按「最新 active 行」续期、无订单去重 → 同一订单叠加两倍时长（买 1 年发 2 年资损）。
+        // gift 与 purchase 用不同 source + scope 区分，互不误杀；adminGift 的 orderId=null 不走此分支。
+        if (orderId != null) {
+            LambdaQueryWrapper<MemberSubscription> dup = new LambdaQueryWrapper<MemberSubscription>()
+                    .eq(MemberSubscription::getUserId, userId)
+                    .eq(MemberSubscription::getOrderId, orderId)
+                    .eq(MemberSubscription::getScope, scope)
+                    .eq(MemberSubscription::getSource, source);
+            if (SCOPE_PLATFORM.equals(scope)) {
+                dup.and(x -> x.isNull(MemberSubscription::getPlanetId)
+                        .or().eq(MemberSubscription::getPlanetId, ""));
+            } else {
+                dup.eq(MemberSubscription::getPlanetId, planetId);
+            }
+            MemberSubscription granted = memberSubscriptionMapper.selectOne(dup.last("LIMIT 1"));
+            if (granted != null) {
+                log.info("会员发放幂等命中：订单已发放跳过 orderId={} userId={} scope={} source={}",
+                        orderId, userId, scope, source);
+                return granted.getExpireAt();
+            }
+        }
         int days = membershipDays == null ? 0 : membershipDays;
         LocalDateTime now = LocalDateTime.now();
         MemberSubscription existing = findLatestActiveSubscription(userId, scope, planetId);

@@ -120,6 +120,7 @@ import {
 } from '@/api/finance'
 import type { FinanceDashboard, CategorySummary, FinanceTrendItem } from '@/types/finance'
 import { formatYuan } from '@/utils/financeMoney'
+import { downloadBlob } from '@/utils/downloadBlob'
 
 defineOptions({ name: 'FinanceOpsOverview' })
 
@@ -211,15 +212,16 @@ async function exportAccounting() {
   const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
   const end = start.slice(0, 8) + String(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()).padStart(2, '0')
   try {
-    await exportReport({
+    const res = await exportReport({
       reportType: 'income_expense',
       startDate: start,
       endDate: end,
       format: 'csv',
     })
-    ElMessage.success('已开始导出（请查看浏览器下载）')
-  } catch {
-    ElMessage.info('导出请求已发送')
+    const ok = downloadBlob(res, `finance-report-${start.slice(0, 7)}.csv`)
+    ElMessage[ok ? 'success' : 'error'](ok ? '导出已开始（请查看浏览器下载）' : '导出失败：未收到文件')
+  } catch (err: any) {
+    ElMessage.error(err?.message || '导出失败')
   }
 }
 

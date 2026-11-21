@@ -812,9 +812,20 @@ Page({
     }
   },
 
+  onShow() {
+    // 从登录/开通会员页 navigateBack 回来后重拉详情：付费墙门禁在服务端按登录态判定，
+    // 必须在带 Token 的前提下重新请求，已购/VIP 用户才能看到解锁后的全文。
+    // 首次进入时 _contentId 尚未赋值（onLoad 里赋），故不会与 onLoad 重复请求。
+    if (this._contentId && this._detailLoaded) {
+      this._loadArticleDetail(this._contentId)
+    }
+  },
+
   _loadArticleDetail(id) {
     this.setData({ loading: true, loadFailed: false, loadErrorText: '' })
-    request.get(`/api/v1/mp/contents/${id}`, {}, { auth: false, showError: false })
+    // 🔴 付费内容门禁依赖服务端识别登录态：这里必须带 Token（auth 默认 true）。
+    // 曾显式传 auth:false 导致拦截器剥离 Authorization，已购/会员用户仍被当游客锁死。
+    request.get(`/api/v1/mp/contents/${id}`, {}, { auth: true, showError: false })
       .then((article) => {
         if (!article || !isValidContentId(article.id || id)) {
           const err = new Error('内容不存在')
@@ -830,7 +841,10 @@ Page({
           throw err
         }
       })
-      .then(() => {})
+      .then(() => {
+        // 标记本页已成功加载过真实内容，供 onShow（开通会员/登录后返回）重拉判断
+        this._detailLoaded = true
+      })
       .catch((err) => {
         const msg = (err && err.message) || ''
         const code = err && err.code

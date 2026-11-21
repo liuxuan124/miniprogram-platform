@@ -202,6 +202,13 @@ public class AdminMemberOpsController {
         return R.ok(memberOpsService.updatePost(id, body));
     }
 
+    @DeleteMapping("/community/posts/{id}")
+    @PreAuthorize("hasAuthority('member:list') or hasAuthority('content:update')")
+    public R<Void> deletePost(@PathVariable Long id) {
+        memberOpsService.deletePost(id);
+        return R.ok();
+    }
+
     @GetMapping("/community/checkins")
     @PreAuthorize("hasAuthority('member:list')")
     public R<List<CommunityCheckin>> checkins(@RequestParam(required = false) String communityId) {

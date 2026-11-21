@@ -77,7 +77,7 @@ public class OrderServiceImpl extends BaseServiceImpl<OrderMapper, Order>
             "paid", List.of("shipped", "completed", "refunding"),
             "shipped", List.of("completed"),
             "completed", List.of("refunding"),
-            "refunding", List.of("refunded", "paid")
+            "refunding", List.of("refunded", "paid", "completed")
     );
 
     @Override
@@ -394,8 +394,31 @@ public class OrderServiceImpl extends BaseServiceImpl<OrderMapper, Order>
         // 恢复库存
         restoreStock(order.getId());
 
+        // 退还下单时核销的优惠券：未付款取消 / 超时关单都必须把券还给买家，
+        // 否则券被永久标 used（createOrder 只核销、cancelOrder 原来不回滚）= 吞券。
+        restoreCouponIfNeeded(order);
+
         order.setStatus("closed");
         this.updateById(order);
+    }
+
+    /** 取消/关单时把本单核销的优惠券恢复为可用（幂等：仅 used 且归属本单才回滚）。 */
+    private void restoreCouponIfNeeded(Order order) {
+        if (order == null || order.getUserCouponId() == null) {
+            return;
+        }
+        UserCoupon uc = userCouponMapper.selectById(order.getUserCouponId());
+        if (uc == null || !"used".equalsIgnoreCase(String.valueOf(uc.getStatus()))) {
+            return;
+        }
+        // 仅当这张券就是被本单核销的才回滚，避免误放他人券
+        if (order.getId() != null && !order.getId().equals(uc.getOrderId())) {
+            return;
+        }
+        uc.setStatus("unused");
+        uc.setUsedAt(null);
+        uc.setOrderId(null);
+        userCouponMapper.updateById(uc);
     }
 
     @Override
@@ -434,6 +457,10 @@ public class OrderServiceImpl extends BaseServiceImpl<OrderMapper, Order>
             throw new BusinessException(600203, "退款金额无效，可退余额：" + remaining);
         }
 
+        // 记录退款前原状态：必须在 setStatus("refunding") 之前取，否则拒绝退款后
+        // restoreOrderAfterRefundRejected 会把状态「恢复」成 refunding，订单永久卡死。
+        String statusBeforeRefund = order.getStatus();
+
         // 更新订单状态
         order.setStatus("refunding");
         this.updateById(order);
@@ -444,7 +471,7 @@ public class OrderServiceImpl extends BaseServiceImpl<OrderMapper, Order>
         refund.setRefundNo(generateRefundNo());
         refund.setAmount(requestAmount);
         refund.setReason(dto.getReason());
-        refund.setOrderStatusBefore(order.getStatus());
+        refund.setOrderStatusBefore(statusBeforeRefund);
         refund.setStatus("pending");
         refundMapper.insert(refund);
 
@@ -787,6 +814,17 @@ public class OrderServiceImpl extends BaseServiceImpl<OrderMapper, Order>
             vo.setTransactionId(payment.getTransactionId());
             if (vo.getPaidAt() == null && payment.getPaidAt() != null) {
                 vo.setPaidAt(payment.getPaidAt().format(dateTimeFormatter));
+            }
+        }
+
+        // 退款中/已退款订单补齐真实退款原因，供后台审核抽屉展示
+        if ("refunding".equals(status) || "refunded".equals(status)) {
+            Refund latestRefund = refundMapper.selectOne(new LambdaQueryWrapper<Refund>()
+                    .eq(Refund::getOrderId, order.getId())
+                    .orderByDesc(Refund::getId)
+                    .last("LIMIT 1"));
+            if (latestRefund != null && StringUtils.hasText(latestRefund.getReason())) {
+                vo.setRefundReason(latestRefund.getReason());
             }
         } else if ("paid".equals(order.getStatus()) || "shipped".equals(status) || "completed".equals(status)) {
             vo.setPaymentMethod("wechat");

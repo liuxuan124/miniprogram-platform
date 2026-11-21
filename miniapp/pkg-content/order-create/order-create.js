@@ -272,11 +272,13 @@ Page({
     return (pay > 0 ? pay : 0).toFixed(2)
   },
 
-  /** 加载默认收货地址 */
+  /** 加载默认收货地址（与 address-list.js 保持同一用户隔离键 addressList_${userId}） */
   _loadDefaultAddress() {
-    // 从本地缓存读取默认地址（地址管理页写入）
-    const addressList = StorageUtil.get('addressList') || []
-    const defaultAddr = addressList.find((a) => a.is_default) || addressList[0]
+    const userInfo = StorageUtil.get('userInfo') || {}
+    const uid = userInfo.id || userInfo.userId || ''
+    const userKey = uid ? `addressList_${uid}` : ''
+    const addressList = (userKey && StorageUtil.get(userKey)) || StorageUtil.get('addressList') || []
+    const defaultAddr = addressList.find((a) => a.is_default || a.isDefault) || addressList[0]
     if (defaultAddr) {
       this.setData({
         address: defaultAddr,
@@ -324,9 +326,53 @@ Page({
       wx.showToast({ title: '体验包暂不支持用券', icon: 'none' })
       return
     }
+    const total = parseFloat(this.data.totalAmount) || 0
     wx.navigateTo({
-      url: '/pkg-user/coupon-list/coupon-list?mode=select',
+      url: `/pkg-user/coupon-list/coupon-list?mode=select&tab=my&amount=${encodeURIComponent(total.toFixed(2))}`,
       fail: () => wx.showToast({ title: '暂无更多优惠券', icon: 'none' }),
+    })
+  },
+
+  /** 供 coupon-list?mode=select 回传选中的优惠券并实时重算实付金额 */
+  onCouponSelected(coupon) {
+    const total = parseFloat(this.data.totalAmount) || 0
+    if (!coupon) {
+      this.setData({
+        userCouponId: '',
+        couponName: '',
+        couponLabel: '',
+        couponType: '',
+        couponValue: '',
+        discountAmount: '0.00',
+        couponAmount: '0.00',
+        payAmount: this._calcPay(total, 0),
+      })
+      return
+    }
+    const minOrder = Number(coupon.minOrderAmount || coupon.min_order_amount || 0)
+    if (minOrder > 0 && total < minOrder) {
+      wx.showToast({ title: `满 ¥${minOrder} 可用该优惠券`, icon: 'none' })
+      return
+    }
+    const type = String(coupon.type || 'fixed').toLowerCase()
+    const rawVal = Number(coupon.value || coupon.rawValue || 0)
+    let discount = 0
+    if (type === 'percent' || type === 'discount') {
+      const rate = rawVal > 1 ? rawVal / 10 : rawVal
+      if (rate > 0 && rate < 1) discount = Math.max(0, total * (1 - rate))
+    } else {
+      discount = Math.min(total, Math.max(0, rawVal))
+    }
+    const discountStr = discount.toFixed(2)
+    this.setData({
+      userCouponId: String(coupon.userCouponId || coupon.id || ''),
+      couponName: coupon.name || '优惠券',
+      couponLabel: `-¥${discountStr}`,
+      couponType: type,
+      couponValue: String(rawVal),
+      discountAmount: discountStr,
+      couponAmount: discountStr,
+      payAmount: this._calcPay(total, discount),
     })
   },
 

@@ -619,6 +619,10 @@ Page({
             }
             this.setData({ orderId: o.id || this.data.orderId })
             this._push({ role: 'me', type: 'ordcard', order: card })
+            // 🔴 真实上送人工客服：后端 IM 无 ordcard 消息类型，用文本携带订单号让坐席可核对。
+            if (this.data.imReady) {
+              imService.sendText(`[订单卡片] ${card.title} · 订单号 ${card.orderNo} · ${card.priceLabel}`).catch(() => {})
+            }
             setTimeout(() => {
               this._push({
                 role: 'service',
@@ -669,6 +673,10 @@ Page({
             }
             wx.hideLoading()
             this._push({ role: 'me', type: 'imgmsg', imageUrl: url })
+            // 🔴 真实上送人工客服：原来只 push 到买家本地数组，后台坐席收不到图片。
+            if (this.data.imReady) {
+              imService.sendImage(url).catch(() => {})
+            }
             setTimeout(() => {
               this._push({
                 role: 'service',

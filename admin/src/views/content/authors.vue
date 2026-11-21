@@ -251,6 +251,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import AssetPickerDialog from '@/components/AssetPickerDialog.vue'
 import { normalizeUploadUrl } from '@/api/system'
+import { getToken } from '@/utils/auth'
 import {
   listAuthors,
   saveAuthor,
@@ -623,8 +624,10 @@ async function onUploadAvatar(event: Event) {
     const fd = new FormData()
     fd.append('file', file)
     const { default: axios } = await import('axios')
-    const token = localStorage.getItem('mp_admin_token') || ''
-    const res = await axios.post('/api/v1/admin/assets/upload', fd, {
+    const token = getToken() || ''
+    // 真实上传端点是 /api/v1/admin/system/upload（返回 UploadResultVO{url}）；
+    // 原 /admin/assets/upload 不存在，且 token 键 mp_admin_token 也读错（真源 access_token）。
+    const res = await axios.post('/api/v1/admin/system/upload', fd, {
       headers: { Authorization: token ? `Bearer ${token}` : '' },
     })
     const url = res?.data?.data?.url || res?.data?.url

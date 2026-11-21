@@ -142,7 +142,8 @@ const PageService = {
    * @returns {Promise<Array>} 分类列表
    */
   getCategoryList(params = {}) {
-    return get('/api/v1/mp/categories', params, { auth: false })
+    // 🔴 后端真实端点是 /mp/product-categories（旧 /mp/categories 404，分类页恒空）
+    return get('/api/v1/mp/product-categories', params, { auth: false })
   },
 
   /**

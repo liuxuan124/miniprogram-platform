@@ -163,7 +163,9 @@ const DEFAULT_MENU_GROUPS = [
   {
     name: '会员与服务',
     items: [
-      { id: 'fb-8', icon: 'line:grid', title: '整店模版', url: '/pkg-templates/list/list', needLogin: false },
+      // 🔴 B 端「整店模版」不得展示给 C 端买家：点进去会触发覆盖导航/页面的危险弹窗。
+      // 后台 minePageConfig.menuItems 若也未配该项，兜底这里必须 enabled=false。
+      { id: 'fb-8', icon: 'line:grid', title: '整店模版', url: '/pkg-templates/list/list', needLogin: false, enabled: false },
       { id: 'fb-9', icon: 'line:user', title: '加入读者群', url: '/pkg-content/join/join', needLogin: false },
       { id: 'fb-10', icon: 'line:mail', title: '意见反馈', url: '/pkg-user/feedback/feedback', needLogin: false },
       { id: 'fb-11', icon: 'line:gear', title: '设置', url: '/pkg-user/settings/settings', needLogin: false },
@@ -471,6 +473,19 @@ Page({
       })
     }
     this._loginSheet = this.selectComponent('#global-login-sheet')
+  },
+
+  /** mine.json 开了 enablePullDownRefresh，必须实现该方法，否则下拉空转不收起 */
+  async onPullDownRefresh() {
+    try {
+      this._refreshUserInfo()
+      if (AuthUtil.isLoggedIn()) await this._loadMineOverview()
+      const SystemService = require('../../services/system')
+      const mine = await SystemService.fetchMinePageConfig(false)
+      if (mine) this.setData(this._buildMinePatch(mine))
+    } catch (e) { /* ignore */ } finally {
+      wx.stopPullDownRefresh()
+    }
   },
 
   onShow() {

@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onActivated, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MiniIcon from '@/components/mini/MiniIcon.vue'
@@ -347,5 +347,13 @@ onMounted(async () => {
   applyAuthorQuery()
   await loadAuthorOptions()
   await fetchList()
+})
+
+// keep-alive：从商品编辑页返回时 onMounted 不再触发，需在此刷新才能看到新建/改价结果。
+// 用 skipped 标志跳过首次（onMounted 已加载过），避免重复请求。
+let activatedOnce = false
+onActivated(() => {
+  if (!activatedOnce) { activatedOnce = true; return }
+  fetchList()
 })
 </script>

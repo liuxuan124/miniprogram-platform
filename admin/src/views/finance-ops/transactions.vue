@@ -134,6 +134,7 @@ import {
 } from '@/api/finance'
 import type { TransactionRecord } from '@/types/finance'
 import { formatYuan } from '@/utils/financeMoney'
+import { downloadBlob } from '@/utils/downloadBlob'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/utils/financeLabels'
 
 defineOptions({ name: 'FinanceOpsTransactions' })
@@ -307,15 +308,6 @@ async function onImportFile(e: Event) {
   }
 }
 
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 async function doExport() {
   try {
     const res = await exportTransactions({
@@ -323,9 +315,8 @@ async function doExport() {
       keyword: keyword.value || undefined,
       type: kind.value === 'all' ? undefined : kind.value,
     } as any)
-    const blob = res?.data instanceof Blob ? res.data : (res as unknown as Blob)
-    triggerDownload(blob, `finance-transactions-${new Date().toISOString().slice(0, 10)}.csv`)
-    ElMessage.success('导出已开始')
+    const ok = downloadBlob(res, `finance-transactions-${new Date().toISOString().slice(0, 10)}.csv`)
+    ElMessage[ok ? 'success' : 'error'](ok ? '导出已开始' : '导出失败：未收到文件')
   } catch (err: any) {
     ElMessage.error(err?.message || '导出失败')
   }

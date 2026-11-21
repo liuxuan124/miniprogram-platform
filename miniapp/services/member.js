@@ -16,9 +16,14 @@ function signIn() {
   return request.post('/api/v1/mp/member/sign-in')
 }
 
-// 获取签到状态（后端暂无该端点，404 时静默回退 null，由页面侧按未签到展示）
+// 获取签到状态：后端无独立 /sign-in/status 端点，改读 /member/info 的真实字段（todaySigned / continuousSignDays）
 function getSignInStatus() {
-  return request.get('/api/v1/mp/member/sign-in/status', {}, { showError: false }).catch(() => null)
+  return getMemberInfo()
+    .then((data) => ({
+      todaySigned: !!(data && (data.todaySigned || data.today_signed)),
+      streak: (data && (data.continuousSignDays != null ? data.continuousSignDays : data.continuous_sign_days)) || 0,
+    }))
+    .catch(() => null)
 }
 
 module.exports = {

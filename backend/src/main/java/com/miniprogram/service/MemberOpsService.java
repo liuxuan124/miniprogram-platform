@@ -921,6 +921,11 @@ public class MemberOpsService {
         communityCheckinMapper.deleteById(id);
     }
 
+    /** 删除社区动态（后台管理端）。前端 community/content.vue 的删除按钮走此接口。 */
+    public void deletePost(Long id) {
+        communityPostMapper.deleteById(id);
+    }
+
     public List<ReaderGroup> listReaderGroups() {
         return readerGroupMapper.selectList(new LambdaQueryWrapper<ReaderGroup>()
                 .orderByAsc(ReaderGroup::getSortOrder)

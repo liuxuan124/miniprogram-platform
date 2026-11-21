@@ -28,6 +28,24 @@ public class CommerceOpsService {
 
     private static final DateTimeFormatter DT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    /** commerce_ios_virtual_pay 中与 admin 表单双向同步的键（note 单独映射为 iosVirtualPayNote） */
+    private static final java.util.List<String> IOS_VIRTUAL_PAY_KEYS = java.util.List.of(
+            "iosStrategy", "blockMessage", "allowPhysicalOnIos", "userConfirmRequired",
+            "h5GuideEnabled", "h5PayUrl", "h5QrUrl", "h5GuideTitle", "h5GuideDesc"
+    );
+
+    private static final Map<String, Object> IOS_VIRTUAL_PAY_DEFAULTS = Map.of(
+            "iosStrategy", "block_wx_pay",
+            "blockMessage", "根据微信小程序规则，iOS 端暂不支持直接购买此类虚拟商品。",
+            "allowPhysicalOnIos", true,
+            "userConfirmRequired", true,
+            "h5GuideEnabled", false,
+            "h5PayUrl", "",
+            "h5QrUrl", "",
+            "h5GuideTitle", "前往公众号完成购买",
+            "h5GuideDesc", "iOS 系统限制，请复制链接或长按识别二维码，在公众号内完成支付。"
+    );
+
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final ProductMapper productMapper;
@@ -242,12 +260,20 @@ public class CommerceOpsService {
                 "invoiceNote", ""
         ));
         List<String> accounts = readJsonList(getCfg("commerce_test_accounts"));
+        // iOS 虚拟支付策略与 H5 引导：与端上读同一个键 commerce_ios_virtual_pay，
+        // 之前 admin 表单读写的是本服务里不存在的字段（改了即丢），此处接通。
+        Map<String, Object> ios = readJsonMap(getCfg("commerce_ios_virtual_pay"), IOS_VIRTUAL_PAY_DEFAULTS);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.putAll(mall);
         out.putAll(sub);
         out.putAll(rules);
         out.put("testAccounts", accounts);
+        // 摊平到顶层，兼容 admin settings.vue 现有的 form.iosStrategy 等字段
+        for (String k : IOS_VIRTUAL_PAY_KEYS) {
+            if (ios.containsKey(k)) out.put(k, ios.get(k));
+        }
+        out.put("iosVirtualPayNote", ios.getOrDefault("note", ""));
         return out;
     }
 
@@ -285,6 +311,14 @@ public class CommerceOpsService {
             }
         }
         upsertCfg("commerce_test_accounts", "commerce", "测试账号名单", writeJson(accounts));
+
+        // iOS 虚拟支付：读旧值逐字段 merge，避免整块覆盖丢掉未提交的引导字段。
+        Map<String, Object> ios = readJsonMap(getCfg("commerce_ios_virtual_pay"), IOS_VIRTUAL_PAY_DEFAULTS);
+        for (String k : IOS_VIRTUAL_PAY_KEYS) {
+            if (body.containsKey(k)) ios.put(k, body.get(k));
+        }
+        if (body.containsKey("iosVirtualPayNote")) ios.put("note", body.get("iosVirtualPayNote"));
+        upsertCfg("commerce_ios_virtual_pay", "commerce", "iOS 虚拟支付策略与 H5 引导", writeJson(ios));
         return getSettings();
     }
 

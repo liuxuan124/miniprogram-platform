@@ -240,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElNotification } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import ImConversationList from '@/components/im-workbench/ImConversationList.vue'
@@ -481,10 +481,17 @@ async function sendText() {
 }
 
 function onInputKeydown(e: KeyboardEvent) {
-  if (!enterToSend.value) return
   if (e.key !== 'Enter') return
-  // Shift+Enter 换行；Ctrl/Cmd+Enter 也发送（两种习惯都支持）
-  if (e.shiftKey) return
+  // 中文输入法拼音上屏时的回车不能当发送（isComposing / keyCode 229）
+  if (e.isComposing || (e as any).keyCode === 229) return
+  const withModifier = e.ctrlKey || e.metaKey
+  // Ctrl/Cmd+Enter 两种模式都发送；Enter-only 模式才受 enterToSend 开关约束
+  if (withModifier) {
+    e.preventDefault()
+    sendText()
+    return
+  }
+  if (!enterToSend.value || e.shiftKey) return
   e.preventDefault()
   sendText()
 }
@@ -765,34 +772,32 @@ onMounted(async () => {
   } catch {
     agents.value = []
   }
-  setPresence('online').catch(() => {})
-  connectSse()
-  // 轮询兜底：SSE 断了也能收到消息（小程序端同款策略）
-  pullTimer = window.setInterval(pullOnce, 5000)
-  // 搜索防抖
-  let kwTimer: number | null = null
-  watch(keyword, (v) => {
-    if (kwTimer) window.clearTimeout(kwTimer)
-    kwTimer = window.setTimeout(() => {
-      const kw = v.trim().toLowerCase()
-      if (!kw) return
-      conversations.value = conversations.value.filter(
-        (c) =>
-          (c.nickname || '').toLowerCase().includes(kw) ||
-          (c.phone || '').includes(kw) ||
-          (c.lastMessageText || '').toLowerCase().includes(kw),
-      )
-    }, 300)
-  })
+  startRealtime()
 })
 
-onBeforeUnmount(() => {
-  if (source) source.close()
-  if (reconnectTimer) window.clearTimeout(reconnectTimer)
-  if (pullTimer) window.clearInterval(pullTimer)
-  if (typingTimer) window.clearTimeout(typingTimer)
+/** 启动 SSE + 轮询兜底（SSE 断了也能收消息）。幂等，可重复调用。 */
+function startRealtime() {
+  setPresence('online').catch(() => {})
+  connectSse()
+  if (!pullTimer) pullTimer = window.setInterval(pullOnce, 5000)
+}
+
+/** 停止实时连接：切走页面（keep-alive deactivated）时必须停，否则后台继续响提示音。 */
+function stopRealtime() {
+  if (source) { source.close(); source = null }
+  if (reconnectTimer) { window.clearTimeout(reconnectTimer); reconnectTimer = null }
+  if (pullTimer) { window.clearInterval(pullTimer); pullTimer = null }
+  if (typingTimer) { window.clearTimeout(typingTimer); typingTimer = null }
   setPresence('offline').catch(() => {})
-})
+}
+
+// 搜索过滤已下沉到 ImConversationList 的 computed（展示层），
+// 不再在此处原地 filter conversations 原数组——否则清空关键词后列表永久消失。
+
+// keep-alive：切走即停 SSE/轮询，回来再启动；首次 mount 与最终卸载也各接一份。
+onActivated(() => { startRealtime() })
+onDeactivated(() => { stopRealtime() })
+onBeforeUnmount(() => { stopRealtime() })
 </script>
 
 <style lang="scss" scoped>

@@ -26,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -116,6 +117,36 @@ class MembershipAccessServiceImplTest {
         when(f.orderItemMapper.selectCount(any())).thenReturn(1L);
 
         assertTrue(f.service.hasPlatformMembership(1L));
+    }
+
+    @Test
+    void grant_sameOrderIdTwice_isIdempotent_noDoubleDuration() {
+        // 复现支付回调双入口：grantMembershipIfNeeded 与 fulfillPaidOrder 同一订单各发一次。
+        Fixture f = fixture(List.of());
+        MembershipPlan plan = new MembershipPlan();
+        plan.setId(5L);
+        plan.setScope("platform");
+        plan.setGiftPlanetDays(0);
+        when(f.membershipPlanMapper.selectById(5L)).thenReturn(plan);
+
+        // 幂等查询/续期查询都走 selectOne：第一次返回 null（无记录），insert 后把行存下来，
+        // 第二次调用时幂等查询应命中它并直接返回，不再续期叠加。
+        AtomicReference<MemberSubscription> stored = new AtomicReference<>();
+        when(f.memberSubscriptionMapper.selectOne(any(LambdaQueryWrapper.class)))
+                .thenAnswer(inv -> stored.get());
+        when(f.memberSubscriptionMapper.insert(any(MemberSubscription.class))).thenAnswer(inv -> {
+            stored.set(inv.getArgument(0));
+            return 1;
+        });
+
+        f.service.grantSubscription(1L, 5L, 365, 100L); // 第一次：insert 一年
+        f.service.grantSubscription(1L, 5L, 365, 100L); // 第二次：应被幂等拦截
+
+        // 只有一次 insert；第二次没有 updateById 续期（否则会在已有到期日基础上再叠一年 = 买 1 年发 2 年）
+        verify(f.memberSubscriptionMapper, times(1)).insert(any(MemberSubscription.class));
+        verify(f.memberSubscriptionMapper, times(0)).updateById(any(MemberSubscription.class));
+        assertEquals(365L, java.time.temporal.ChronoUnit.DAYS.between(
+                LocalDateTime.now(), stored.get().getExpireAt()), 1L);
     }
 
     @Test

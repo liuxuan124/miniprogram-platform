@@ -82,8 +82,11 @@ function normalizeMyCoupon(raw) {
   const endTime = (raw && (raw.endTime || raw.end_time || raw.expire_at)) || ''
   return {
     id: raw && raw.id,
+    userCouponId: raw && (raw.userCouponId != null ? raw.userCouponId : raw.id),
     name: (raw && (raw.couponName || raw.name || raw.title)) || '优惠券',
     type,
+    value,
+    minOrderAmount: minAmount,
     displayValue: type === 'percent' ? formatPercentDiscount(value) : `${value}`,
     unit: type === 'percent' ? '折' : '元',
     condition: minAmount > 0 ? `满¥${minAmount}可用` : ((raw && raw.condition) || '无门槛'),
@@ -107,13 +110,19 @@ Page({
     loading: false,
     isEmpty: false,
     pageSize: 20,
+    selectMode: false,
+    orderAmount: 0,
   },
 
   onLoad(options) {
-    // 支持 ?tab=my 深链：券组件上「去使用」按钮直接落到「我的优惠券」，
-    // 否则用户领完券还得自己在两个页签之间找。
-    if (options && options.tab === 'my' && AuthUtil.requireLoginForAction('查看优惠券')) {
-      this.setData({ activeTab: 'my' })
+    const isSelect = !!(options && options.mode === 'select')
+    const orderAmount = options && options.amount ? (Number(options.amount) || 0) : 0
+    if (isSelect) {
+      this.setData({ selectMode: true, orderAmount })
+    }
+    // 支持 ?tab=my 或 ?mode=select 深链：券组件「去使用」或下单页选券直达「我的优惠券」
+    if ((isSelect || (options && options.tab === 'my')) && AuthUtil.requireLoginForAction('查看优惠券')) {
+      this.setData({ activeTab: 'my', activeMySubTab: 'unused' })
     }
     this._loadData(true)
   },
@@ -257,5 +266,30 @@ Page({
         this.setData(patch)
         wx.showToast({ title: msg, icon: 'none' })
       })
+  },
+
+  /** 我的优惠券「去使用 / 选择使用」按钮 */
+  onUseMyCoupon(e) {
+    const idx = Number(e.currentTarget.dataset.index)
+    const coupon = this.data.myCoupons[idx]
+    if (!coupon) return
+    if (this.data.selectMode) {
+      const minOrder = Number(coupon.minOrderAmount || coupon.min_order_amount || 0)
+      if (minOrder > 0 && this.data.orderAmount > 0 && this.data.orderAmount < minOrder) {
+        wx.showToast({ title: `订单满 ¥${minOrder} 可用该券`, icon: 'none' })
+        return
+      }
+      const pages = getCurrentPages()
+      const prev = pages.length >= 2 ? pages[pages.length - 2] : null
+      if (prev && typeof prev.onCouponSelected === 'function') {
+        prev.onCouponSelected(coupon)
+      }
+      wx.navigateBack()
+      return
+    }
+    wx.switchTab({
+      url: '/pages/shop/shop',
+      fail: () => wx.navigateTo({ url: '/pkg-content/product-list/product-list' }),
+    })
   },
 })

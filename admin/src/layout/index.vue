@@ -21,12 +21,15 @@
       <el-main class="app-main" :class="{ 'is-mini': isWarmShell, 'is-content-editor': isContentEditor }">
         <router-view v-slot="{ Component, route }">
           <transition name="fade-transform">
-            <!-- 内容编辑器不缓存、按 fullPath 重建：type/id 变化必须销毁旧编辑会话，
-                 否则地址已切、编辑器仍是上一类型与未保存输入（QA P1-01/P1-02） -->
-            <keep-alive v-if="!isContentEditor">
-              <component :is="Component" :key="route.path + '-' + appStore.reloadKey" />
+            <!-- 内容编辑器排除缓存、按 fullPath 重建：type/id 变化必须销毁旧编辑会话
+                 （QA P1-01/P1-02）。用 exclude 而非 v-if 切换整个 keep-alive：
+                 后者会在进出编辑器时销毁全站缓存，返回列表丢失筛选与页码。 -->
+            <keep-alive :exclude="['ContentEditor']">
+              <component
+                :is="Component"
+                :key="(isContentEditor ? route.fullPath : route.path) + '-' + appStore.reloadKey"
+              />
             </keep-alive>
-            <component v-else :is="Component" :key="route.fullPath + '-' + appStore.reloadKey" />
           </transition>
         </router-view>
       </el-main>

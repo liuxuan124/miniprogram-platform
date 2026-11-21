@@ -128,8 +128,18 @@ const waitingCount = computed(
  */
 const filtered = computed(() => {
   const t = props.activeTab
-  if (!t || t === 'all') return props.conversations
-  return props.conversations.filter((c) => c.status === t)
+  let list = (!t || t === 'all')
+    ? props.conversations
+    : props.conversations.filter((c) => c.status === t)
+  // 搜索在展示层过滤，绝不修改 props.conversations 原数组——否则清空关键词后列表回不来。
+  const kw = (props.keyword || '').trim().toLowerCase()
+  if (kw) {
+    list = list.filter((c) =>
+      (c.nickname || '').toLowerCase().includes(kw) ||
+      (c.phone || '').includes(kw) ||
+      (c.lastMessageText || '').toLowerCase().includes(kw))
+  }
+  return list
 })
 
 const emptyText = computed(() => {

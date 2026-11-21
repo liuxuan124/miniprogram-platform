@@ -253,6 +253,17 @@ Page({
     })
   },
 
+  /** 未勾选协议时点主登录按钮：不触发微信 getPhoneNumber，直接弹窗引导同意 */
+  onOneTapNeedPrivacy() {
+    if (this.data.loading) return
+    this.setData({
+      privacyError: true,
+      formHint: '请先勾选同意用户协议与隐私政策',
+      showPrivacyPopup: true,
+    })
+    wx.showToast({ title: '请先勾选同意协议', icon: 'none' })
+  },
+
   async onOneTapLogin(e) {
     if (this.data.loading) return
 

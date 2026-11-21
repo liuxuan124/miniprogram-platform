@@ -132,6 +132,29 @@
           </div>
         </section>
 
+        <section v-if="drawer.addressSnapshot" class="dsec">
+          <div class="dhead"><b>收货信息</b></div>
+          <div class="kv">{{ drawer.addressSnapshot.name }} · {{ drawer.addressSnapshot.phone }}</div>
+          <div class="faint">
+            {{ drawer.addressSnapshot.province }} {{ drawer.addressSnapshot.city }}
+            {{ drawer.addressSnapshot.district }} {{ drawer.addressSnapshot.address }}
+          </div>
+        </section>
+
+        <section v-if="drawer.items && drawer.items.length" class="dsec">
+          <div class="dhead"><b>商品明细</b></div>
+          <div v-for="(it, idx) in drawer.items" :key="idx" class="kv"
+               style="display:flex;justify-content:space-between;gap:8px">
+            <span>{{ it.productName }}<span v-if="it.skuName" class="faint"> · {{ it.skuName }}</span></span>
+            <span class="faint">¥{{ it.price }} × {{ it.quantity }}</span>
+          </div>
+        </section>
+
+        <section v-if="drawer.status === 'refunding' && (drawer.refundReason || drawer.remark)" class="dsec">
+          <div class="dhead"><b>{{ drawer.refundReason ? '买家退款原因' : '买家下单备注' }}</b></div>
+          <div class="faint">{{ drawer.refundReason || drawer.remark }}</div>
+        </section>
+
         <section v-if="drawer.status === 'paid'" class="dsec">
           <div class="dhead"><b>发货</b></div>
           <div class="row">
@@ -151,8 +174,8 @@
         <section v-if="drawer.status === 'refunding'" class="dsec">
           <div class="dhead"><b>退款申请</b><span class="tag t-err">待审核</span></div>
           <div style="display:flex;gap:8px">
-            <button type="button" class="btn primary sm" @click="doRefund(true)">同意退款</button>
-            <button type="button" class="btn sm" @click="doRefund(false)">拒绝</button>
+            <button type="button" class="btn primary sm" :disabled="refunding" @click="doRefund(true)">同意退款</button>
+            <button type="button" class="btn sm" :disabled="refunding" @click="doRefund(false)">拒绝</button>
           </div>
         </section>
 
@@ -178,7 +201,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import MiniIcon from '@/components/mini/MiniIcon.vue'
 import { getOrderList, getOrder, shipOrder, refundApprove } from '@/api/order'
 import { recallOrders, setOrderTestFlag } from '@/api/commerceOps'
@@ -195,7 +218,13 @@ const pageSize = 20
 const keyword = ref(String(route.query.q || ''))
 const status = ref(String(route.query.tab || 'all'))
 const hideTest = ref(true)
-const drawer = ref<OrderRecord | null>(null)
+// 详情接口返回 camelCase 的 addressSnapshot/items，需在抽屉展示，扩展类型避免模板 TS 报错
+type OrderDrawer = OrderRecord & {
+  addressSnapshot?: { name?: string; phone?: string; province?: string; city?: string; district?: string; address?: string } | null
+  items?: Array<{ productName?: string; skuName?: string; price?: number; quantity?: number }>
+  refundReason?: string | null
+}
+const drawer = ref<OrderDrawer | null>(null)
 const shipForm = reactive({ shipping_company: '顺丰速运', shipping_no: '' })
 
 const statusChips = [
@@ -280,7 +309,21 @@ async function fetchList() {
 async function openDetail(o: OrderRecord) {
   try {
     const res: any = await getOrder(o.id)
-    drawer.value = res?.data ?? o
+    const d = res?.data ?? o
+    // 详情接口返回 camelCase（payAmount/addressSnapshot/items），而抽屉模板与列表统一用 snake_case。
+    // 这里补齐 snake_case 别名字段并透传收货地址/订单项，避免「发货时看不到收货人和规格」。
+    drawer.value = {
+      ...o,
+      ...d,
+      pay_amount: d.payAmount ?? o.pay_amount,
+      order_no: d.orderNo ?? o.order_no,
+      fulfillment_type: d.fulfillmentType ?? o.fulfillment_type,
+      payment_time: d.paidAt ?? o.payment_time,
+      shipping_no: d.logisticsNo ?? o.shipping_no,
+      addressSnapshot: d.addressSnapshot ?? null,
+      items: d.items ?? [],
+      refundReason: d.refundReason ?? d.refund_reason ?? null,
+    }
   } catch {
     drawer.value = o
   }
@@ -314,8 +357,23 @@ async function confirmShip() {
   }
 }
 
+const refunding = ref(false)
+
 async function doRefund(approved: boolean) {
-  if (!drawer.value) return
+  if (!drawer.value || refunding.value) return
+  // 同意退款是真金白银原路退回：必须二次确认，防误点；拒绝退款也给出明确提示。
+  try {
+    await ElMessageBox.confirm(
+      approved
+        ? `确认同意退款 ¥${drawer.value.pay_amount ?? 0}？款项将原路退回买家，操作不可撤销。`
+        : '确认拒绝本次退款申请？订单将恢复到退款前状态。',
+      approved ? '同意退款' : '拒绝退款',
+      { type: approved ? 'warning' : 'info', confirmButtonText: '确认', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  refunding.value = true
   try {
     await refundApprove(drawer.value.id, { approved, reason: approved ? undefined : '不符合退款条件' })
     ElMessage.success(approved ? '已同意退款' : '已拒绝退款')
@@ -323,6 +381,8 @@ async function doRefund(approved: boolean) {
     await fetchList()
   } catch (e: any) {
     ElMessage.error(e?.message || '退款操作失败')
+  } finally {
+    refunding.value = false
   }
 }
 

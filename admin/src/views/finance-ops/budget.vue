@@ -6,7 +6,7 @@
         <div class="sub">先定目标，再管成本；超支和掉队都会在概览里提醒</div>
       </div>
       <div class="actions">
-        <button type="button" class="btn primary" @click="createBudget">新建预算</button>
+        <button type="button" class="btn primary" @click="openForm()">＋ 新建预算</button>
       </div>
     </div>
 
@@ -16,6 +16,23 @@
       >
       <button type="button" class="btn sm primary" @click="confirmDedupe">清理重复</button>
     </div>
+
+    <section v-if="alerts.length" class="card" style="margin-top: 12px">
+      <h2 class="h2">预算预警 <span class="faint">（{{ alerts.length }} 条未处理）</span></h2>
+      <div class="group cardish" style="margin-top: 8px">
+        <div v-for="a in alerts" :key="a.id" class="crow">
+          <div class="cmain">
+            <b>{{ a.budgetName }} · {{ a.category || '整体' }}</b>
+            <div class="cmeta">
+              <span :class="a.level === 'danger' ? 'tag t-err' : 'tag t-warn'">{{ a.level === 'danger' ? '严重超支' : '接近上限' }}</span>
+              <span>已用 ¥{{ formatYuan(a.usedAmount) }} / ¥{{ formatYuan(a.budgetAmount) }}（{{ a.usageRate }}%）</span>
+              <span>{{ a.alertTime }}</span>
+            </div>
+          </div>
+          <button type="button" class="btn sm primary" @click="handleAlert(a)">标记已处理</button>
+        </div>
+      </div>
+    </section>
 
     <div class="ov2">
       <section class="card">
@@ -50,11 +67,34 @@
             <div class="lvbar"><div :style="{ width: `${Math.min(100, Number(b.usageRate) || 0)}%` }" /></div>
           </div>
           <div class="c-num faint">¥{{ formatYuan(b.usedAmount) }} / ¥{{ formatYuan(b.totalBudget) }}</div>
+          <button v-if="b.status === 'draft'" type="button" class="btn sm" @click="openForm(b)">编辑</button>
           <button v-if="b.status === 'draft'" type="button" class="btn sm primary" @click="activate(b.id)">启用</button>
+          <button v-if="b.status === 'draft'" type="button" class="btn sm" @click="remove(b)">删除</button>
         </div>
         <div v-if="!budgets.length" class="muted pad">还没有预算，可新建一条草稿</div>
       </div>
     </section>
+
+    <!-- 新建/编辑预算：后端 Period 校验 + 金额单位元；status 由后端强制 draft -->
+    <el-dialog v-model="formVisible" :title="form.id ? '编辑预算草稿' : '新建预算'" width="520px" :close-on-click-modal="false">
+      <el-form label-width="100px">
+        <el-form-item label="预算名称" required><el-input v-model="form.name" placeholder="如 2026 年度运营预算" /></el-form-item>
+        <el-form-item label="预算周期" required>
+          <el-select v-model="form.period" style="width: 100%">
+            <el-option v-for="p in PERIODS" :key="p.value" :label="p.label" :value="p.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="开始日期" required><el-input v-model="form.startDate" placeholder="YYYY-MM-DD" /></el-form-item>
+        <el-form-item label="结束日期" required><el-input v-model="form.endDate" placeholder="YYYY-MM-DD" /></el-form-item>
+        <el-form-item label="总预算（元）" required>
+          <el-input-number v-model="form.totalBudget" :min="0.01" :precision="2" style="width: 100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="formVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitForm">保存草稿</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -64,34 +104,55 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getBudgetList,
   createBudget as apiCreateBudget,
+  updateBudget as apiUpdateBudget,
+  deleteBudget as apiDeleteBudget,
   activateBudget,
+  getBudgetAlerts,
+  handleBudgetAlert as apiHandleBudgetAlert,
   getFinanceGoals,
   saveFinanceGoals,
   dedupeBudgets,
   getFinanceDashboard,
 } from '@/api/finance'
-import type { BudgetRecord } from '@/types/finance'
+import type { BudgetFormData, BudgetRecord, BudgetAlert } from '@/types/finance'
 import { formatYuan, yuanToCents } from '@/utils/financeMoney'
 import { labelBudgetPeriod, labelBudgetStatus } from '@/utils/financeLabels'
 
 defineOptions({ name: 'FinanceOpsBudget' })
 
+const PERIODS = [
+  { label: '年度', value: 'yearly' },
+  { label: '季度', value: 'quarterly' },
+  { label: '月度', value: 'monthly' },
+]
+
 const loading = ref(false)
+const saving = ref(false)
+const formVisible = ref(false)
 const budgets = ref<BudgetRecord[]>([])
+const alerts = ref<BudgetAlert[]>([])
 const dupCount = ref(0)
 const goalMonthYuan = ref(6000)
 const goalYearYuan = ref(60000)
 
+function emptyForm(): BudgetFormData {
+  const y = new Date().getFullYear()
+  return { name: `${y} 年度运营预算`, period: 'yearly', startDate: `${y}-01-01`, endDate: `${y}-12-31`, totalBudget: 0, departments: [], items: [] }
+}
+const form = ref<BudgetFormData>(emptyForm())
+
 async function load() {
   loading.value = true
   try {
-    const [bRes, gRes, dRes] = await Promise.all([
+    const [bRes, gRes, dRes, aRes] = await Promise.all([
       getBudgetList({ page: 1, pageSize: 50 }),
       getFinanceGoals(),
       getFinanceDashboard(),
+      getBudgetAlerts({ handled: false }),
     ])
     const data = (bRes as any)?.data
     budgets.value = data?.records ?? data?.list ?? []
+    alerts.value = ((aRes as any)?.data ?? aRes ?? []) as BudgetAlert[]
     dupCount.value = Number((dRes as any)?.data?.duplicateBudgetCount ?? (dRes as any)?.duplicateBudgetCount ?? 0)
     const g = (gRes as any)?.data ?? gRes
     goalMonthYuan.value = (g?.goalMonthCents ?? 600000) / 100
@@ -128,24 +189,72 @@ async function activate(id: number) {
   await load()
 }
 
-async function createBudget() {
-  const y = new Date().getFullYear()
-  await apiCreateBudget({
-    name: `${y} 运营预算`,
-    period: 'yearly',
-    startDate: `${y}-01-01`,
-    endDate: `${y}-12-31`,
-    totalBudget: 100000,
-    status: 'draft',
-  } as any)
-  ElMessage.success('已新建草稿预算')
-  await load()
+function openForm(row?: BudgetRecord) {
+  form.value = row
+    ? {
+        id: row.id,
+        name: row.name,
+        period: row.period,
+        startDate: row.startDate,
+        endDate: row.endDate,
+        totalBudget: Number(row.totalBudget),
+        departments: row.departments || [],
+        items: [],
+      }
+    : emptyForm()
+  formVisible.value = true
+}
+
+async function submitForm() {
+  const f = form.value
+  if (!f.name.trim()) { ElMessage.warning('请填写预算名称'); return }
+  if (!(Number(f.totalBudget) > 0)) { ElMessage.warning('总预算需大于 0'); return }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(f.endDate)) {
+    ElMessage.warning('日期格式应为 YYYY-MM-DD'); return
+  }
+  if (f.startDate > f.endDate) { ElMessage.warning('结束日期不能早于开始日期'); return }
+  saving.value = true
+  try {
+    if (f.id) await apiUpdateBudget(f.id, f)
+    else await apiCreateBudget(f)
+    formVisible.value = false
+    ElMessage.success(f.id ? '已保存草稿' : '已新建预算草稿')
+    await load()
+  } catch (err: any) {
+    ElMessage.error(err?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(b: BudgetRecord) {
+  try {
+    await ElMessageBox.confirm(`确认删除预算「${b.name}」？其预警记录也会一并删除。`, '删除预算', { type: 'warning' })
+  } catch { return }
+  try {
+    await apiDeleteBudget(b.id)
+    ElMessage.success('已删除')
+    await load()
+  } catch (err: any) {
+    ElMessage.error(err?.message || '删除失败')
+  }
+}
+
+async function handleAlert(a: BudgetAlert) {
+  try {
+    await apiHandleBudgetAlert(a.id, '运营已处理')
+    ElMessage.success('已标记为处理')
+    await load()
+  } catch (err: any) {
+    ElMessage.error(err?.message || '操作失败')
+  }
 }
 
 onMounted(load)
 </script>
 
 <style scoped lang="scss">
+.t-warn { color: var(--a); background: var(--as); }
 .hint.warn {
   display: flex;
   gap: 10px;

@@ -25,7 +25,7 @@
       <div v-else class="cp-grid">
         <article v-for="c in coupons" :key="c.id" class="coupon" :class="{ off: c.status !== 'published' }">
           <div class="cp-left">
-            <b>{{ c.type === 'fixed' ? '¥' + c.value : c.value + ' 折' }}</b>
+            <b>{{ c.type === 'fixed' ? '¥' + c.value : formatDiscount(c.value) + ' 折' }}</b>
             <span>{{ c.minOrderAmount > 0 ? `满 ${c.minOrderAmount} 可用` : '无门槛' }}</span>
           </div>
           <div class="cp-body">
@@ -176,6 +176,28 @@
             <input v-model="form.endTime" class="input" type="datetime-local" />
           </div>
         </div>
+        <div class="field">
+          <label>适用范围</label>
+          <select v-model="form.scope" class="input">
+            <option value="all">全场通用</option>
+            <option value="category">指定分类</option>
+            <option value="product">指定商品</option>
+          </select>
+        </div>
+        <div class="field" v-if="form.scope !== 'all'">
+          <label>{{ form.scope === 'product' ? '商品 ID' : '分类 ID' }}（多个用英文逗号分隔）</label>
+          <input v-model="form.scopeIds" class="input" placeholder="例如 12,34,56" />
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1">
+            <label>发放总量（-1=不限）</label>
+            <input v-model.number="form.totalCount" class="input" type="number" min="-1" />
+          </div>
+          <div class="field" style="flex:1">
+            <label>每人限领</label>
+            <input v-model.number="form.perUserLimit" class="input" type="number" min="1" />
+          </div>
+        </div>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" class="btn" @click="formOpen = false">取消</button>
           <button type="button" class="btn primary" @click="saveCoupon">保存</button>
@@ -230,12 +252,23 @@ const form = reactive({
   type: 'fixed' as string,
   value: 10,
   minOrderAmount: 0,
+  scope: CouponScope.All as string,
+  scopeIds: '' as string,       // 指定商品/分类 ID，英文逗号分隔
+  totalCount: -1 as number,     // -1 = 不限量
+  perUserLimit: 1 as number,    // 每人限领
   startTime: '',
   endTime: '',
 })
 
 function scopeLabel(s: string) {
   return (CouponScopeLabels as any)[s] || s
+}
+
+/** 折扣券展示：后端 value 兼容 0.9 与 9 两种「九折」口径，统一折成 X 折展示。 */
+function formatDiscount(value: number): string {
+  const v = Number(value) || 0
+  const zhe = v > 0 && v <= 1 ? v * 10 : v
+  return Number.isInteger(zhe) ? String(zhe) : zhe.toFixed(1)
 }
 
 function shortTime(t?: string) {
@@ -264,6 +297,8 @@ async function loadCoupons() {
       value: Number(raw?.value ?? raw?.discount_value ?? 0),
       minOrderAmount: Number(raw?.minOrderAmount ?? raw?.min_amount ?? 0),
       totalCount: Number(raw?.totalCount ?? raw?.total_count ?? -1),
+      perUserLimit: Number(raw?.perUserLimit ?? raw?.per_user_limit ?? 1),
+      scopeIds: raw?.scopeIds || raw?.scope_ids || [],
       usedCount: Number(raw?.usedCount ?? raw?.used_count ?? 0),
       startTime: raw?.startTime || raw?.start_time || '',
       endTime: raw?.endTime || raw?.end_time || '',
@@ -319,6 +354,10 @@ function openCreate() {
   form.type = 'fixed'
   form.value = 10
   form.minOrderAmount = 0
+  form.scope = CouponScope.All
+  form.scopeIds = ''
+  form.totalCount = -1
+  form.perUserLimit = 1
   form.startTime = ''
   form.endTime = ''
   formOpen.value = true
@@ -330,6 +369,10 @@ function openEdit(c: CouponRecord) {
   form.type = c.type
   form.value = c.value
   form.minOrderAmount = c.minOrderAmount
+  form.scope = c.scope || CouponScope.All
+  form.scopeIds = (c.scopeIds || []).join(',')
+  form.totalCount = c.totalCount ?? -1
+  form.perUserLimit = c.perUserLimit ?? 1
   form.startTime = toLocalInput(c.startTime)
   form.endTime = toLocalInput(c.endTime)
   formOpen.value = true
@@ -340,13 +383,18 @@ async function saveCoupon() {
     ElMessage.warning('请填写名称')
     return
   }
+  // 保留编辑对象原有的限量/限领/适用范围：原来硬编码 all + -1，运营改个名字就把
+  // 限量指定商品券变成「全店无限领」（资损）。现在按表单真实值提交。
+  const scopeIds = form.scopeIds.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0)
   const payload: any = {
     name: form.name,
     type: form.type,
     value: form.value,
     minOrderAmount: form.minOrderAmount,
-    scope: CouponScope.All,
-    totalCount: -1,
+    scope: form.scope,
+    scopeIds: form.scope === 'all' ? [] : scopeIds,
+    totalCount: form.totalCount,
+    perUserLimit: form.perUserLimit,
     startTime: form.startTime ? form.startTime.replace('T', ' ') + ':00' : undefined,
     endTime: form.endTime ? form.endTime.replace('T', ' ') + ':00' : undefined,
   }

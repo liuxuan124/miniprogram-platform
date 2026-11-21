@@ -75,6 +75,15 @@
           <text class="coupon-card__condition">{{item.condition}}</text>
           <text class="coupon-card__expire">{{item.expireText}}</text>
         </view>
+        <!-- 可使用操作按钮（选券模式回传下单页，普通模式跳商城） -->
+        <view
+          class="coupon-card__action"
+          wx:if="{{activeMySubTab === 'unused'}}"
+          data-index="{{index}}"
+          bindtap="onUseMyCoupon"
+        >
+          <text>{{selectMode ? '选择' : '去使用'}}</text>
+        </view>
         <!-- 状态标记 -->
         <view class="coupon-card__status" wx:if="{{activeMySubTab === 'used'}}">
           <text class="coupon-card__status-text">已使用</text>

@@ -118,7 +118,6 @@ Page({
   /** 取消预约 */
   onCancelTap(e) {
     const id = e.currentTarget.dataset.id
-    e.stopPropagation()
 
     wx.showModal({
       title: '提示',
@@ -145,7 +144,6 @@ Page({
   /** 再次预约 */
   onRebookTap(e) {
     const serviceId = e.currentTarget.dataset.serviceId
-    e.stopPropagation()
     if (serviceId) {
       wx.navigateTo({ url: `/pkg-trade/appointment-book/appointment-book?id=${serviceId}` })
     }

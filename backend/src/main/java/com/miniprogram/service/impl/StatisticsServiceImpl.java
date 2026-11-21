@@ -68,6 +68,13 @@ public class StatisticsServiceImpl implements StatisticsService {
     private final RuntimeEventMapper runtimeEventMapper;
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+    /**
+     * 计入成交额(GMV)的订单状态：仅「已付款且未退款」的订单。
+     * 原实现只排除 closed，导致 pending_payment（未付款）/ refunded（已退款）也被计入 GMV，
+     * 经营看板数据严重失真。退款额由趋势接口单独的 refundAmount 字段体现，不从订单侧重复扣。
+     */
+    private static final List<String> GMV_ORDER_STATUSES = List.of("paid", "shipped", "completed");
     private static final DateTimeFormatter DATETIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final String[] WEEK_LABELS = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
     private static final DateTimeFormatter MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
@@ -251,11 +258,12 @@ public class StatisticsServiceImpl implements StatisticsService {
         // 查询时间范围内的所有订单
         List<Order> orders = orderMapper.selectList(new LambdaQueryWrapper<Order>()
                 .between(Order::getCreatedAt, startDateTime, endDateTime)
-                .ne(Order::getStatus, "closed"));
+                .in(Order::getStatus, GMV_ORDER_STATUSES));
 
-        // 查询时间范围内的所有退款
+        // 查询时间范围内的真实成功退款（排除待审核/已拒绝/失败的申请单）
         List<Refund> refunds = refundMapper.selectList(new LambdaQueryWrapper<Refund>()
-                .between(Refund::getCreatedAt, startDateTime, endDateTime));
+                .between(Refund::getCreatedAt, startDateTime, endDateTime)
+                .eq(Refund::getStatus, "success"));
 
         // 按粒度分组聚合
         Map<String, List<Order>> groupedOrders = groupOrdersByGranularity(orders, granularity);
@@ -302,11 +310,15 @@ public class StatisticsServiceImpl implements StatisticsService {
             limit = 100;
         }
 
+        // amount 排行按「单价 × 销量」的真实销售额排序；原实现直接按 price 排，
+        // 1 件未卖的 999 元商品会排在卖了 100 件的 99 元爆款前面。
+        // type 已经过白名单校验（sales/amount），SQL 片段为固定字面量，无注入风险。
+        String orderClause = "amount".equals(type)
+                ? " ORDER BY (IFNULL(price, 0) * IFNULL(sales, 0)) DESC LIMIT " + limit
+                : " ORDER BY IFNULL(sales, 0) DESC LIMIT " + limit;
         List<Product> products = productMapper.selectList(new LambdaQueryWrapper<Product>()
                 .gt(Product::getSales, 0)
-                .orderByDesc("amount".equals(type), Product::getPrice)
-                .orderByDesc(!"amount".equals(type), Product::getSales)
-                .last("LIMIT " + limit));
+                .last(orderClause));
 
         List<ProductRankingVO> result = new ArrayList<>();
         for (Product product : products) {
@@ -314,8 +326,10 @@ public class StatisticsServiceImpl implements StatisticsService {
             vo.setProductId(product.getId());
             vo.setProductName(product.getName());
             vo.setProductImage(product.getMainImage());
-            vo.setSalesCount(product.getSales() == null ? 0 : product.getSales());
-            vo.setSalesAmount(product.getPrice() == null ? BigDecimal.ZERO : product.getPrice());
+            int salesCount = product.getSales() == null ? 0 : product.getSales();
+            BigDecimal price = product.getPrice() == null ? BigDecimal.ZERO : product.getPrice();
+            vo.setSalesCount(salesCount);
+            vo.setSalesAmount(price.multiply(BigDecimal.valueOf(salesCount)));
             result.add(vo);
         }
         return result;
@@ -530,16 +544,16 @@ public class StatisticsServiceImpl implements StatisticsService {
     private long countOrders(LocalDateTime start, LocalDateTime end) {
         return orderMapper.selectCount(new LambdaQueryWrapper<Order>()
                 .between(Order::getCreatedAt, start, end)
-                .ne(Order::getStatus, "closed"));
+                .in(Order::getStatus, GMV_ORDER_STATUSES));
     }
 
     /**
-     * 统计指定时间范围内的订单销售额
+     * 统计指定时间范围内的订单销售额（仅已付款未退款订单）
      */
     private BigDecimal sumOrderAmount(LocalDateTime start, LocalDateTime end) {
         List<Order> orders = orderMapper.selectList(new LambdaQueryWrapper<Order>()
                 .between(Order::getCreatedAt, start, end)
-                .ne(Order::getStatus, "closed"));
+                .in(Order::getStatus, GMV_ORDER_STATUSES));
         return orders.stream()
                 .map(Order::getPayAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

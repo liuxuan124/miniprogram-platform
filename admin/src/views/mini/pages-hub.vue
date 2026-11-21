@@ -19,7 +19,7 @@
  *   3. 页面状态口径与发布中心完全一致（复用 resolvePageStatus）。
  */
 import { formatDateTimeShort } from '@/utils/datetime'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MiniIcon from '@/components/mini/MiniIcon.vue'
@@ -1243,6 +1243,10 @@ onMounted(async () => {
   }
 })
 
+// 本页在 keep-alive 中：切走时 onUnmounted 不触发，全局键盘监听会残留到订单/客服页
+// （方向键+回车被强制跳走）。active 时挂、deactivated 时摘，最终卸载再兜一次。
+onActivated(() => window.addEventListener('keydown', onKeydown))
+onDeactivated(() => window.removeEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 

@@ -96,6 +96,11 @@ public class IosVirtualPayPolicyService {
         m.put("iosStrategy", cfg.iosStrategy());
         m.put("blockMessage", cfg.blockMessage());
         m.put("userConfirmRequired", cfg.userConfirmRequired());
+        m.put("h5GuideEnabled", cfg.h5GuideEnabled());
+        m.put("h5PayUrl", cfg.h5PayUrl());
+        m.put("h5QrUrl", cfg.h5QrUrl());
+        m.put("h5GuideTitle", cfg.h5GuideTitle());
+        m.put("h5GuideDesc", cfg.h5GuideDesc());
         return m;
     }
 
@@ -117,13 +122,18 @@ public class IosVirtualPayPolicyService {
         IosVirtualPayConfig current = readConfig();
         IosVirtualPayConfig next = IosVirtualPayConfig.from(body != null ? body : Map.of());
         if (!StringUtils.hasText(next.iosStrategy())) {
-            next = new IosVirtualPayConfig(
-                    current.iosStrategy(),
-                    next.blockMessage() != null ? next.blockMessage() : current.blockMessage(),
-                    next.allowPhysicalOnIos(),
-                    next.userConfirmRequired(),
-                    next.note()
-            );
+            next = new                 IosVirtualPayConfig(
+                        current.iosStrategy(),
+                        next.blockMessage() != null ? next.blockMessage() : current.blockMessage(),
+                        next.allowPhysicalOnIos(),
+                        next.userConfirmRequired(),
+                        next.note(),
+                        next.h5GuideEnabled(),
+                        next.h5PayUrl(),
+                        next.h5QrUrl(),
+                        next.h5GuideTitle(),
+                        next.h5GuideDesc()
+                );
         }
         try {
             String json = objectMapper.writeValueAsString(next.toMap());
@@ -158,7 +168,12 @@ public class IosVirtualPayPolicyService {
             String blockMessage,
             boolean allowPhysicalOnIos,
             boolean userConfirmRequired,
-            String note
+            String note,
+            boolean h5GuideEnabled,
+            String h5PayUrl,
+            String h5QrUrl,
+            String h5GuideTitle,
+            String h5GuideDesc
     ) {
         static IosVirtualPayConfig defaults() {
             return new IosVirtualPayConfig(
@@ -166,7 +181,12 @@ public class IosVirtualPayPolicyService {
                     "根据微信小程序规则，iOS 端暂不支持直接购买此类虚拟商品，请使用 Android 或联系客服。",
                     true,
                     true,
-                    "待用户确认是否接入 wx.requestVirtualPayment"
+                    "待用户确认是否接入 wx.requestVirtualPayment",
+                    false,
+                    "",
+                    "",
+                    "前往公众号完成购买",
+                    "iOS 系统限制，请复制链接或长按识别二维码，在公众号内完成支付。"
             );
         }
 
@@ -180,7 +200,13 @@ public class IosVirtualPayPolicyService {
             boolean physical = bool(map.get("allowPhysicalOnIos"), d.allowPhysicalOnIos());
             boolean confirm = bool(map.get("userConfirmRequired"), d.userConfirmRequired());
             String note = str(map.get("note"), d.note());
-            return new IosVirtualPayConfig(strategy, msg, physical, confirm, note);
+            boolean h5Enabled = bool(map.get("h5GuideEnabled"), d.h5GuideEnabled());
+            String h5Url = str(map.get("h5PayUrl"), d.h5PayUrl());
+            String h5Qr = str(map.get("h5QrUrl"), d.h5QrUrl());
+            String h5Title = str(map.get("h5GuideTitle"), d.h5GuideTitle());
+            String h5Desc = str(map.get("h5GuideDesc"), d.h5GuideDesc());
+            return new IosVirtualPayConfig(strategy, msg, physical, confirm, note,
+                    h5Enabled, h5Url, h5Qr, h5Title, h5Desc);
         }
 
         Map<String, Object> toMap() {
@@ -190,6 +216,11 @@ public class IosVirtualPayPolicyService {
             m.put("allowPhysicalOnIos", allowPhysicalOnIos);
             m.put("userConfirmRequired", userConfirmRequired);
             m.put("note", note);
+            m.put("h5GuideEnabled", h5GuideEnabled);
+            m.put("h5PayUrl", h5PayUrl);
+            m.put("h5QrUrl", h5QrUrl);
+            m.put("h5GuideTitle", h5GuideTitle);
+            m.put("h5GuideDesc", h5GuideDesc);
             return m;
         }
 

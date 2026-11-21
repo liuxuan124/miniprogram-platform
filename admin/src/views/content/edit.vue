@@ -719,6 +719,9 @@
 </template>
 
 <script setup lang="ts">
+// 显式命名：layout 用 <keep-alive :exclude="['ContentEditor']"> 精确排除本编辑器，
+// 避免进写作页时 v-if 切换销毁整站缓存（返回内容列表丢筛选/页码）。
+defineOptions({ name: 'ContentEditor' })
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
