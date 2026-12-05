@@ -21,6 +21,11 @@
   box-sizing: border-box;
 }
 
+.dsl-flow--header {
+  position: relative;
+  z-index: 120;
+}
+
 .dsl-flow--stack {
   position: relative;
   z-index: 20;

@@ -18,8 +18,9 @@ function tabItemPageId(item) {
   return String(raw)
 }
 
-async function resolveBoundPathForTabRoute(tabRoute) {
-  const config = await SystemService.fetchSystemConfig(true)
+async function resolveBoundPathForTabRoute(tabRoute, forceRefresh) {
+  // 非强制刷新时优先读本地缓存配置（0ms 秒返），后台由 app.onLaunch / content-release-sync 静默拉新
+  const config = await SystemService.fetchSystemConfig(!!forceRefresh)
   const route = normalizePath(tabRoute)
   const rows = resolveActiveTabItems(config.plugins, config.tabbarItems || [])
   const hit = rows.find((row) => row.slotRoute === route)
@@ -37,8 +38,8 @@ async function resolveBoundPathForTabRoute(tabRoute) {
 }
 
 /** Tab 未绑定时，首页仍尝试已发布的 pages/index/index DSL */
-async function resolveDslPathForTabRoute(tabRoute) {
-  const bound = await resolveBoundPathForTabRoute(tabRoute)
+async function resolveDslPathForTabRoute(tabRoute, forceRefresh) {
+  const bound = await resolveBoundPathForTabRoute(tabRoute, forceRefresh)
   if (bound) return bound
   if (normalizePath(tabRoute) === '/pages/index/index') {
     return 'pages/index/index'
@@ -150,9 +151,11 @@ async function loadDslPageState(path, forceRefresh, options) {
         else flowComponents.push(item)
       })
       const heroUrls = collectHeroImageUrls(flowComponents)
-      // 顶图预载最多等 300ms，超时也放行，避免真机白屏
-      const loaded = await preloadImages(heroUrls, 300)
-      const annotated = annotateHeroImageSize(flowComponents, loaded)
+      // 顶图异步预热，不阻塞首屏数据上屏
+      if (heroUrls.length) {
+        preloadImages(heroUrls, 300).catch(() => {})
+      }
+      const annotated = annotateHeroImageSize(flowComponents, [])
       return {
         dslMode: true,
         loading: false,
@@ -194,7 +197,7 @@ async function loadTabBoundDslPage(pageCtx, tabRoute, forceRefresh) {
   }
   pageCtx.setData({ loading: true, error: '' })
   try {
-    const path = await resolveDslPathForTabRoute(tabRoute)
+    const path = await resolveDslPathForTabRoute(tabRoute, forceRefresh)
     if (!path) {
       pageCtx.setData({
         dslPending: false,

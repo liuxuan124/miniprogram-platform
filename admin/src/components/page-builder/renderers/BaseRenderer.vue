@@ -284,52 +284,42 @@ const textStyleClass = computed(() => {
   width: 12px;
 }
 
-/* 浅色毛玻璃工具条：贴右上角，不再是黑底大色块 */
+/* 选中组件内嵌右上角主色操作条：与选中框同色一体，绝不跨界压住上方或下方组件 */
 .component-toolbar {
   position: absolute;
-  /*
-   * 🔴 2026-10-06 统一放**右下方**。
-   * 原来贴右上（top:-32px; right:0），而负边距/吸顶类组件的上方往往压着
-   * **上一个组件**，工具条会被误认成上面那个的操作条（归属混淆）。
-   * 放下方：下方始终是本组件之后的空白，归属无歧义。
-   * 仍用 absolute（不进文档流）→ 不会把相邻组件顶偏，保持「所见即所得」。
-   */
-  bottom: -32px;
-  right: 0;
+  top: -1px;
+  right: -1px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
+  gap: 5px;
+  height: 24px;
   padding: 0 4px 0 9px;
   z-index: 20;
   white-space: nowrap;
-  background: rgb(255 255 255 / 82%);
-  border: 1px solid rgb(42 31 23 / 8%);
-  border-radius: 8px;
-  box-shadow: 0 4px 14px rgb(42 31 23 / 12%);
-  backdrop-filter: blur(10px) saturate(1.4);
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: 0 3px 0 8px;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
-/* 工具条默认已在下方（见 .component-toolbar）。
-   保留这个修饰类：ComponentItem 一律传 toolbarBelow=true，
-   语义上「默认下方」由基类承担，这里的 class 只作显式标记，
-   万一将来某个组件要回到上方，改一处即可，不必动基类。 */
+/* 保留兼容类，统一内嵌右上角，不再外挂到下方压住相邻组件 */
 .component-toolbar--below {
-  top: auto;
-  bottom: -32px;
+  top: -1px;
+  bottom: auto;
 }
 
 .toolbar-label {
-  color: #2a1f17;
-  font-size: 11.5px;
+  color: #fff;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.1px;
+  letter-spacing: 0.2px;
 }
 
 .toolbar-sep {
   width: 1px;
-  height: 12px;
-  background: rgb(42 31 23 / 12%);
+  height: 11px;
+  background: rgb(255 255 255 / 28%);
 }
 
 .toolbar-actions {
@@ -341,31 +331,31 @@ const textStyleClass = computed(() => {
 .toolbar-btn {
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 20px;
+  width: 21px;
+  height: 19px;
   padding: 0;
-  color: #6b5b4e;
-  font-size: 13px;
+  color: rgb(255 255 255 / 92%);
+  font-size: 12.5px;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   cursor: pointer;
   transition: color 0.14s, background 0.14s;
 }
 
 .toolbar-btn:hover:not(:disabled) {
-  color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 10%, #fff);
+  color: #fff;
+  background: rgb(255 255 255 / 20%);
 }
 
 .toolbar-btn:disabled {
-  opacity: 0.32;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
 .toolbar-btn--danger:hover:not(:disabled) {
-  color: #c0392b;
-  background: #fdeef0;
+  color: #fff;
+  background: #e11d48;
 }
 .component-render {
   min-height: 20px;

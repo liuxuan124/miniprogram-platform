@@ -17,9 +17,9 @@
   <!-- ③ 悬浮球 type=float -->
   <view wx:if="{{slots.float}}" class="gr-float">
     <view class="gr-float__ball" bindtap="onOpen">
-      <image wx:if="{{slots.float.image}}" class="gr-float__img" src="{{slots.float.image}}" mode="aspectFill" />
+      <image wx:if="{{slots.float.image}}" class="gr-float__img" src="{{slots.float.image}}" mode="aspectFill" lazy-load />
       <!-- ⚠️ 用 SVG 不用 emoji：emoji 在 Windows/部分安卓会渲染成彩色字形，大小与颜色不可控 -->
-      <image wx:else class="gr-float__img" src="/images/resource-icons/float.svg" mode="aspectFit" />
+      <image wx:else class="gr-float__img" src="/images/resource-icons/float.svg" mode="aspectFit" lazy-load />
     </view>
     <view wx:if="{{floatOpen}}" class="gr-float__card">
       <view class="gr-float__card-head">
@@ -39,7 +39,7 @@
   <view wx:if="{{slots.popup}}" class="gr-mask" catchtouchmove="noop">
     <view class="gr-popup" catchtap="noop">
       <view wx:if="{{slots.popup.image}}" class="gr-popup__banner">
-        <image class="gr-popup__banner-img" src="{{slots.popup.image}}" mode="widthFix" />
+        <image class="gr-popup__banner-img" src="{{slots.popup.image}}" mode="widthFix" lazy-load />
       </view>
       <view class="gr-popup__body">
         <text wx:if="{{slots.popup.title}}" class="gr-popup__title">{{slots.popup.title}}</text>

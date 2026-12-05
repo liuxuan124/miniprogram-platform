@@ -1,0 +1,259 @@
+/* components/dsl-coupon/dsl-coupon.wxss — 优惠券组件样式 */
+
+/* 🔴 向后兼容：外层 padding 0 24rpx 保持原样。
+   组件内边距改由 block_padding 经 rootStyle 行内注入（缺省 8px=16rpx，
+   与原先视觉接近；老页面无该字段时回落 8，不会突变）。 */
+.dsl-coupon {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.dsl-coupon__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.dsl-coupon__title {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.dsl-coupon__more {
+  color: #94a3b8;
+}
+
+.dsl-coupon__list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 布局三档 ---------- */
+.dsl-coupon--scroll .dsl-coupon__list {
+  flex-direction: row;
+  overflow-x: auto;
+}
+
+.dsl-coupon--scroll .dsl-coupon__item {
+  flex: 0 0 420rpx;
+}
+
+.dsl-coupon--grid .dsl-coupon__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 双列网格：第 1 行「大面额 + 领取胶囊」左右对齐，第 2 行虚线分隔 + 券名/条件 */
+.dsl-coupon--grid .dsl-coupon__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 14rpx 12rpx;
+  align-items: center;
+  padding: 22rpx 22rpx 20rpx;
+  min-height: 0;
+}
+
+.dsl-coupon--grid .dsl-coupon__item-left {
+  grid-column: 1;
+  grid-row: 1;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  align-items: flex-start;
+  border-right: 0;
+}
+
+.dsl-coupon--grid .dsl-coupon__item-action {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0;
+}
+
+.dsl-coupon--grid .dsl-coupon__item-right {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  padding: 14rpx 0 0;
+  border-top: 1rpx dashed rgba(0, 0, 0, 0.1);
+}
+
+.dsl-coupon--grid.dsl-coupon--dark-bg .dsl-coupon__item-right {
+  border-top-color: rgba(255, 255, 255, 0.18);
+}
+
+.dsl-coupon--stack .dsl-coupon__list {
+  flex-direction: column;
+}
+
+.dsl-coupon--stack .dsl-coupon__item {
+  min-height: 96rpx;
+}
+
+.dsl-coupon__item {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+  min-height: 108rpx;
+  overflow: hidden;
+  /* 🔴 底色由 dsl-coupon.js 的 cardStyle 行内注入（券背景 bg_color），
+     这里只留透明兜底 + 中性描边，别写死粉色（会让自定义券背景显得脏） */
+  background-color: transparent;
+  border: 1rpx solid rgba(0, 0, 0, 0.06);
+}
+
+/* 已领取 / 已抢光：整体弱化；按钮与金额的灰度由行内 style 给 */
+.dsl-coupon__item--dim {
+  opacity: 0.72;
+}
+
+.dsl-coupon__item-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 160rpx;
+  min-height: 108rpx;
+  border-right: 1rpx dashed rgba(0, 0, 0, 0.1);
+}
+
+.dsl-coupon__item-amount {
+  font-weight: 700;
+}
+
+.dsl-coupon__item-right {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 16rpx 20rpx;
+}
+
+.dsl-coupon__item-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsl-coupon__item-condition {
+  margin-top: 4rpx;
+  overflow: hidden;
+  color: #8b95a5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsl-coupon__item-expire {
+  margin-top: 4rpx;
+  color: #999;
+  font-size: 20rpx;
+}
+
+.dsl-coupon__item-action {
+  flex-shrink: 0;
+  padding-right: 20rpx;
+}
+
+.dsl-coupon__item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88rpx;
+  height: 48rpx;
+  padding: 0 18rpx;
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+  border-radius: 999rpx;
+}
+
+/* ---------- 票券风格三档 ---------- */
+/* 经典锯齿撕边：右缘一排密集半圆缺口。
+   🔴 原来用 radial-gradient 里的 #fff 画一条 8rpx 宽的白色竖条 —— 券底一旦不是白色
+   （默认 #FFF5F5，或运营自定义暖米色）就会露出一条白边，缺口反而看不见。
+   改成半透明深色缺口，任何底色都成立（与「打孔」同一画法，只是更密更小）。 */
+.dsl-coupon--theme-tear .dsl-coupon__item::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10rpx;
+  content: '';
+  background-image: radial-gradient(circle at 100% 50%, rgba(0, 0, 0, 0.16) 4rpx, transparent 4.5rpx);
+  background-repeat: repeat-y;
+  background-size: 10rpx 20rpx;
+}
+
+/* 内凹打孔：左右两侧半圆缺口 */
+.dsl-coupon--theme-punch .dsl-coupon__item {
+  border-radius: 12rpx;
+}
+
+.dsl-coupon--theme-punch .dsl-coupon__item::before,
+.dsl-coupon--theme-punch .dsl-coupon__item::after {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 20rpx;
+  height: 40rpx;
+  content: '';
+  /* 🔴 打孔缺口：原来写死 #fff，浅色券底上看不见；改半透明深色，任何底色都可见 */
+  background: rgba(0, 0, 0, 0.14);
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.dsl-coupon--theme-punch .dsl-coupon__item::before { left: -10rpx; }
+.dsl-coupon--theme-punch .dsl-coupon__item::after { right: -10rpx; }
+
+/* 极简圆角卡片 */
+.dsl-coupon--theme-rounded .dsl-coupon__item {
+  border-radius: 20rpx;
+  border-color: rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4rpx 14rpx rgba(42, 31, 23, 0.06);
+}
+
+.dsl-coupon--theme-rounded .dsl-coupon__item-left {
+  border-right: 0;
+}
+
+/* 黑金尊享 */
+.dsl-coupon--theme-luxe .dsl-coupon__item {
+  border: 2rpx solid rgba(232, 196, 128, 0.42);
+  border-radius: 20rpx;
+  box-shadow: 0 8rpx 24rpx rgba(18, 14, 10, 0.22);
+}
+
+/* 国风朱砂 */
+.dsl-coupon--theme-stamp .dsl-coupon__item {
+  border: 1rpx solid rgba(192, 57, 43, 0.22);
+  border-top: 6rpx solid var(--cp-accent, #c0392b);
+  border-radius: 18rpx;
+  box-shadow: 0 4rpx 14rpx rgba(140, 56, 36, 0.07);
+}
+
+/* 清爽白卡 */
+.dsl-coupon--theme-split .dsl-coupon__item {
+  border: 1rpx solid #eceef2;
+  border-left: 8rpx solid var(--cp-accent, #e04832);
+  border-radius: 18rpx;
+  box-shadow: 0 6rpx 20rpx rgba(23, 32, 51, 0.06);
+}
+
+.dsl-coupon__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 80rpx 0;
+}
+
+.dsl-coupon__empty-text {
+  color: #999;
+  font-size: 26rpx;
+}

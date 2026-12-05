@@ -47,8 +47,8 @@ const LIGHT_TOAST = strip(read('admin/src/utils/lightToast.ts'))
  *    对全文断言 `not.toMatch(/ElMessage\.success\(/)` 会把无关代码算进来（一开始就写错了）。
  */
 const PREVIEW_STEP = (() => {
-  const i = HUB.indexOf("tab === 'preview'")
-  const j = HUB.indexOf("tab === 'publish'")
+  const i = HUB.indexOf("tab === 'publish'")
+  const j = HUB.indexOf('<MiniH5QrDialog')
   return i > -1 && j > i ? HUB.slice(i, j) : ''
 })()
 
@@ -218,29 +218,19 @@ describe('二维码弹窗：类型可见 / 同源链接 / 可重试', () => {
   })
 })
 
-describe('第⑤步不再重复发布入口', () => {
-  it('预览步骤里没有「去版本管理发布」', () => {
+describe('预览与发布合并后：唯一发布入口 + 不出现双手机预览', () => {
+  it('不再有「去版本管理发布」重复入口', () => {
     expect(HUB).not.toMatch(/去版本管理发布/)
   })
 
-  it('改成改动摘要 + 明确指向第 6 步', () => {
-    expect(HUB).toMatch(/class="ap-summary"/)
-    expect(HUB).toMatch(/待发布改动/)
-    expect(HUB).toMatch(/发布入口在第 6 步/)
+  it('发布入口留在工作台（走 goPublish）', () => {
+    expect(PREVIEW_STEP).toMatch(/@click="goPublish"/)
   })
 
-  it('摘要数字来自既有事实，不编造明细', () => {
-    expect(HUB).toMatch(/ap-summary__num[\s\S]{0,120}preview\.wb\.facts\.value\.pendingCount/)
-  })
-
-  it('第⑥步的发布入口仍在（不是两头都删掉）', () => {
-    expect(HUB).toMatch(/@click="goPublish"/)
-  })
-
-  it('第⑤步的检查 CTA 只负责「进入第 6 步」，不直接跳版本管理', () => {
-    expect(PREVIEW_STEP).toMatch(/@click="goStep\('publish'\)"/)
-    expect(PREVIEW_STEP).not.toMatch(/router\.push\('\/mini\/versions'\)/)
-    expect(PREVIEW_STEP).toMatch(/去检查与发布/)
+  it('全工作台移除右侧 LiveSimulator 假预览（只保留「预览与发布」里的唯一一台 DevicePreview）', () => {
+    expect(HUB).not.toMatch(/<LiveSimulator/)
+    expect(HUB).not.toMatch(/class="ap-aside"/)
+    expect(PREVIEW_STEP).toMatch(/<DevicePreview/)
   })
 })
 

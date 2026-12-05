@@ -1,7 +1,7 @@
 <!-- pages/index/index.wxml — 默认暖阁原生区块；可插入通用装修组件 -->
-  <global-resource />
-<env-badge />
 <page-meta page-style="{{themePageStyle}}{{pageBackgroundColor ? ';background-color:' + pageBackgroundColor : ''}}" />
+<global-resource />
+<env-badge />
 <block wx:if="{{dslMode && !dslPending}}">
   <view wx:if="{{loading && !flowComponents.length}}" class="dsl-tab-page__state">加载中...</view>
   <view wx:elif="{{error}}" class="dsl-tab-page__state">{{error}}</view>

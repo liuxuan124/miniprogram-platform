@@ -47,7 +47,7 @@ function loadImage(canvas, src) {
 }
 
 Page({
-  ...createSharePageConfig({ title: '暖阁｜分享邀请' }),
+  ...createSharePageConfig({ title: '跨境墨太白｜分享邀请' }),
   data: {
     title: '',
     cover: '',
@@ -57,9 +57,8 @@ Page({
     inviteCount: 0,
     inviteDays: 0,
     inviteLoggedIn: false,
-    shareFrom: '来自暖阁读者的分享',
-    tip: '邀请好友进入暖阁。奖励以实际到账为准。',
-    rewardTip: '',
+    shareFrom: '来自跨境墨太白读者的分享',
+    inviterTip: '',
     path: '/pages/index/index',
     shortCode: '',
     showPoster: false,
@@ -92,8 +91,13 @@ Page({
         favorited = hasFavoriteId(contentId)
       } catch (e) { /* ignore */ }
     }
+    let fontSizeLabel = '标准'
+    try {
+      const savedFont = StorageUtil.get('reader_font_size')
+      if (savedFont) fontSizeLabel = String(savedFont)
+    } catch (e) { /* ignore */ }
     this.setData({
-      title: title || '暖阁',
+      title: title || '跨境墨太白',
       path,
       shortCode: code,
       cover: cover || '',
@@ -103,9 +107,10 @@ Page({
       inviteCount: 0,
       inviteDays: 0,
       inviteLoggedIn: AuthUtil.isLoggedIn(),
-      rewardTip: '',
+      inviterTip: '',
       contentId,
       favorited,
+      fontSizeLabel,
       statusBarHeight: layout.statusBarHeight,
       navBarHeight: layout.navBarHeight,
       navTotalHeight: layout.totalHeight,
@@ -117,19 +122,21 @@ Page({
         if (u && (u.nickName || u.nickname)) {
           this.setData({ shareFrom: '来自 ' + (u.nickName || u.nickname) + ' 的分享' })
         }
+        if (u && (u.avatarUrl || u.avatar)) {
+          this.setData({ avatar: u.avatarUrl || u.avatar })
+        }
         request.get('/api/v1/mp/mine/overview', {}, { auth: true, showError: false }).then((data) => {
           const count = Number(data && data.inviteCount)
           this.setData({
             inviteCount: Number.isFinite(count) ? count : 0,
             inviteDays: 0,
             inviteLoggedIn: true,
-            rewardTip: '奖励以实际到账为准，不以本页展示为准。',
           })
         }).catch(() => {
-          this.setData({ inviteLoggedIn: true, rewardTip: '邀请战绩暂时无法获取' })
+          this.setData({ inviteLoggedIn: true })
         })
       } else {
-        this.setData({ inviteLoggedIn: false, tip: '登录后可生成带邀请码的分享，并查看真实邀请人数。' })
+        this.setData({ inviteLoggedIn: false })
       }
     } catch (e) { /* ignore */ }
     if (code) {
@@ -143,9 +150,9 @@ Page({
 
   _buildQrText() {
     const code = String(this.data.shortCode || '').trim()
-    if (code) return 'https://nuange.example/i/' + encodeURIComponent(code)
+    if (code) return 'https://api.example.com/i/' + encodeURIComponent(code)
     const path = String(this.data.path || '/pages/index/index').replace(/^\//, '')
-    return 'https://nuange.example/' + path
+    return 'https://api.example.com/' + path
   },
 
   _qrFallbackUrl(text) {
@@ -215,9 +222,9 @@ Page({
         this.setData({
           shortCode: res.shortCode || code,
           path: nextPath,
-          tip: inviterId
+          inviterTip: inviterId
             ? '已记录邀请人，登录后自动绑定；也可继续转发'
-            : this.data.tip,
+            : this.data.inviterTip,
         }, () => this._refreshQr())
       })
       .catch(() => { this._refreshQr() })
@@ -225,18 +232,39 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: this.data.title || '暖阁｜分享给好友',
+      title: this.data.title || '跨境墨太白｜分享给好友',
       path: this.data.path || '/pages/index/index',
       imageUrl: this.data.cover,
     }
   },
 
+  _syncNavBarTheme(isDark) {
+    try {
+      wx.setNavigationBarColor({
+        frontColor: isDark ? '#ffffff' : '#000000',
+        backgroundColor: isDark ? '#1E140D' : '#FDF6EC',
+        animation: { duration: 180, timingFunc: 'easeIn' },
+      })
+    } catch (e) { /* ignore */ }
+  },
+
   onMakePoster() {
+    this._syncNavBarTheme(true)
     this.setData({ showPoster: true, posterStyle: 'cover' }, () => this._refreshQr())
   },
 
   onClosePoster() {
+    this._syncNavBarTheme(false)
     this.setData({ showPoster: false })
+  },
+
+  onCopyCode() {
+    const code = String(this.data.shortCode || '').trim()
+    if (!code) return
+    wx.setClipboardData({
+      data: code,
+      success: () => wx.showToast({ title: '已复制邀请码', icon: 'success' }),
+    })
   },
 
   onSwitchStyle(e) {
@@ -246,16 +274,16 @@ Page({
   },
 
   onTimelineHint() {
+    this._syncNavBarTheme(true)
     this.setData({ showPoster: true }, () => this._refreshQr())
     wx.showToast({ title: '生成海报后保存，发到朋友圈', icon: 'none' })
   },
 
   onSendToGroup() {
-    // redirectTo 替换分享页，一次到位；避免 navigateTo 叠栈后再二次跳转的观感
-    const url = '/pkg-content/join/join'
-    wx.redirectTo({
+    const url = '/pkg-user/service-chat/service-chat'
+    wx.navigateTo({
       url,
-      fail: () => wx.navigateTo({ url }),
+      fail: () => wx.redirectTo({ url: '/pkg-content/join/join' }),
     })
   },
 
@@ -325,6 +353,7 @@ Page({
   },
   onCancel() {
     if (this.data.showPoster) {
+      this._syncNavBarTheme(false)
       this.setData({ showPoster: false })
       return
     }
@@ -431,12 +460,12 @@ Page({
 
           const style = this.data.posterStyle
           const title = this.data.title
-          const quote = this.data.quote || this.data.title || '欢迎来到暖阁'
+          const quote = this.data.quote || this.data.title || '欢迎来到跨境墨太白'
           const author = this.data.author || ''
-          const code = this.data.shortCode || '暖阁'
+          const code = this.data.shortCode || '墨太白'
           const qrUrl = this.data.qrImageUrl
           const avatarUrl = this.data.avatar
-          const authorLine = author ? (author + ' · 暖阁') : '暖阁'
+          const authorLine = author ? (author + ' · 跨境墨太白') : '跨境墨太白'
 
           const drawQrBox = async (x, y, size) => {
             ctx.fillStyle = '#fff'
@@ -471,7 +500,7 @@ Page({
 
             ctx.fillStyle = 'rgba(255,255,255,0.85)'
             ctx.font = '11px sans-serif'
-            ctx.fillText('暖阁', 18, 168)
+            ctx.fillText('跨境墨太白', 18, 168)
             ctx.fillStyle = '#fff'
             ctx.font = 'bold 18px sans-serif'
             wrapText(ctx, title, 18, 192, W - 36, 24, 2)
@@ -516,7 +545,7 @@ Page({
           } else if (style === 'quote') {
             ctx.fillStyle = '#b45309'
             ctx.font = 'bold 12px sans-serif'
-            ctx.fillText('暖阁 · 金句', 24, 48)
+            ctx.fillText('墨太白 · 金句', 24, 48)
             ctx.fillStyle = '#3a2a1c'
             ctx.font = 'bold 20px serif'
             wrapText(ctx, '「' + quote + '」', 24, 100, W - 48, 30, 5)
@@ -533,7 +562,7 @@ Page({
           } else {
             ctx.fillStyle = '#b45309'
             ctx.font = 'bold 12px sans-serif'
-            ctx.fillText('暖阁 · 深度阅读', 24, 48)
+            ctx.fillText('墨太白 · 深度阅读', 24, 48)
             ctx.fillStyle = '#3a2a1c'
             ctx.font = 'bold 20px serif'
             wrapText(ctx, title, 24, 90, W - 48, 28, 3)

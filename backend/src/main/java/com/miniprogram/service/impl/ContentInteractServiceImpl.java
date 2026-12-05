@@ -15,8 +15,11 @@ import com.miniprogram.mapper.ContentCommentMapper;
 import com.miniprogram.mapper.ContentFavoriteMapper;
 import com.miniprogram.mapper.ContentLikeMapper;
 import com.miniprogram.mapper.ContentMapper;
+import com.miniprogram.service.CommentControlService;
 import com.miniprogram.service.ContentAuditRulesService;
 import com.miniprogram.service.ContentInteractService;
+import com.miniprogram.service.MembershipAccessService;
+import com.miniprogram.dto.planet.MainPlanetVO;
 import com.miniprogram.compliance.WxContentSecurityService;
 import com.miniprogram.service.WxMiniappTokenService;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +52,8 @@ public class ContentInteractServiceImpl implements ContentInteractService {
     private final RestTemplate restTemplate;
     private final WxContentSecurityService wxContentSecurityService;
     private final ContentAuditRulesService contentAuditRulesService;
+    private final CommentControlService commentControlService;
+    private final MembershipAccessService membershipAccessService;
 
     @Override
     public ContentInteractStateDTO getState(Long contentId, Long userId) {
@@ -65,7 +70,11 @@ public class ContentInteractServiceImpl implements ContentInteractService {
             dto.setLiked(false);
             dto.setFavorited(false);
         }
-        dto.setCommentCount((int) commentCount(contentId));
+        boolean canShow = commentControlService.canShowComments(content);
+        boolean canPost = commentControlService.canPostComment(content);
+        dto.setCommentVisible(canShow);
+        dto.setCommentEnabled(canPost);
+        dto.setCommentCount(canShow ? (int) commentCount(contentId) : 0);
         return dto;
     }
 
@@ -94,7 +103,7 @@ public class ContentInteractServiceImpl implements ContentInteractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ContentInteractStateDTO toggleFavorite(Long contentId, Long userId) {
-        requirePublished(contentId);
+        Content content = requirePublished(contentId);
         ContentFavorite existing = favoriteMapper.selectOne(new LambdaQueryWrapper<ContentFavorite>()
                 .eq(ContentFavorite::getContentId, contentId)
                 .eq(ContentFavorite::getUserId, userId)
@@ -103,6 +112,7 @@ public class ContentInteractServiceImpl implements ContentInteractService {
             favoriteMapper.deleteById(existing.getId());
             contentMapper.adjustFavoriteCount(contentId, -1);
         } else {
+            requirePlanetMemberIfExclusive(content, userId, "收藏");
             ContentFavorite row = new ContentFavorite();
             row.setContentId(contentId);
             row.setUserId(userId);
@@ -115,7 +125,10 @@ public class ContentInteractServiceImpl implements ContentInteractService {
 
     @Override
     public List<ContentCommentDTO> listComments(Long contentId) {
-        requirePublished(contentId);
+        Content content = requirePublished(contentId);
+        if (!commentControlService.canShowComments(content)) {
+            return Collections.emptyList();
+        }
         // 楼主评论（parent_id IS NULL AND status=1），倒序取前 50 楼
         List<ContentComment> parents = commentMapper.selectList(new LambdaQueryWrapper<ContentComment>()
                 .eq(ContentComment::getContentId, contentId)
@@ -149,7 +162,11 @@ public class ContentInteractServiceImpl implements ContentInteractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ContentCommentDTO addComment(Long contentId, Long userId, String nickname, String avatar, String contentText, Long parentId, String replyToNickname) {
-        requirePublished(contentId);
+        Content content = requirePublished(contentId);
+        requirePlanetMemberIfExclusive(content, userId, "评论");
+        if (!commentControlService.canPostComment(content)) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "当前内容已关闭评论");
+        }
         if (!StringUtils.hasText(contentText) || contentText.trim().length() > 500) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "评论内容不能为空且不超过500字");
         }
@@ -157,7 +174,7 @@ public class ContentInteractServiceImpl implements ContentInteractService {
         contentAuditRulesService.matchSensitive(text).ifPresent(word -> {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "评论含敏感词，请修改后重试");
         });
-        applyCommentSecurity(userId, text);
+        WxContentSecurityService.CheckResult sec = applyCommentSecurity(userId, text);
 
         ContentComment row = new ContentComment();
         row.setContentId(contentId);
@@ -165,8 +182,11 @@ public class ContentInteractServiceImpl implements ContentInteractService {
         row.setNickname(StringUtils.hasText(nickname) ? nickname.trim() : "微信用户");
         row.setAvatar(avatar);
         row.setContent(text);
-        // 默认隐藏，后台审核通过后再展示
-        row.setStatus(0);
+        // 先审后发开启或微信安全检测需复核时保持 status=0 待审；仅当关闭先审后发且安全检测 PASS 时直接展示
+        boolean autoShow = !commentControlService.isAuditRequired()
+                && sec != null
+                && sec.decision() == WxContentSecurityService.Decision.PASS;
+        row.setStatus(autoShow ? 1 : 0);
         row.setCreateTime(LocalDateTime.now());
         row.setUpdateTime(LocalDateTime.now());
         row.setDeleted(0);
@@ -224,13 +244,30 @@ public class ContentInteractServiceImpl implements ContentInteractService {
         commentMapper.deleteById(commentId);
     }
 
-    private void applyCommentSecurity(Long userId, String content) {
+    private WxContentSecurityService.CheckResult applyCommentSecurity(Long userId, String content) {
         WxContentSecurityService.CheckResult sec = wxContentSecurityService.checkTextForComment(userId, content);
-        if (sec.decision() == WxContentSecurityService.Decision.REJECT) {
+        if (sec != null && sec.decision() == WxContentSecurityService.Decision.REJECT) {
             throw new BusinessException(ErrorCode.PARAM_ERROR,
                     StringUtils.hasText(sec.reason()) ? sec.reason() : "评论含有违规内容");
         }
-        // REVIEW / PASS：评论默认 status=0 待审，fail-closed 不自动展示
+        return sec;
+    }
+
+    private void requirePlanetMemberIfExclusive(Content content, Long userId, String action) {
+        if (content == null || !Integer.valueOf(1).equals(content.getPlanetExclusive())) {
+            return;
+        }
+        String planetId = StringUtils.hasText(content.getPlanetId()) ? content.getPlanetId().trim() : null;
+        if (!StringUtils.hasText(planetId)) {
+            MainPlanetVO main = membershipAccessService.resolveMainPlanet(userId);
+            if (main != null && StringUtils.hasText(main.getPlanetId())) {
+                planetId = main.getPlanetId().trim();
+            }
+        }
+        if (userId == null || !StringUtils.hasText(planetId)
+                || !membershipAccessService.hasPlanetMembership(userId, planetId)) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "加入星球后才可" + action);
+        }
     }
 
     private Content requirePublished(Long contentId) {

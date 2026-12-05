@@ -25,6 +25,7 @@ import com.miniprogram.service.ReferralCommissionService;
 import com.miniprogram.service.SubscribeMessageService;
 import com.miniprogram.service.UserNoticeService;
 import com.miniprogram.service.WxPayConfigService;
+import com.miniprogram.service.WxVirtualPayService;
 import com.miniprogram.compliance.IosVirtualPayPolicyService;
 import com.miniprogram.product.ProductTypes;
 import lombok.RequiredArgsConstructor;
@@ -74,6 +75,7 @@ public class PaymentServiceImpl extends BaseServiceImpl<PaymentMapper, Payment>
     private final ReferralCommissionService referralCommissionService;
     private final PaidQaService paidQaService;
     private final IosVirtualPayPolicyService iosVirtualPayPolicyService;
+    private final WxVirtualPayService wxVirtualPayService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -95,6 +97,10 @@ public class PaymentServiceImpl extends BaseServiceImpl<PaymentMapper, Payment>
             }
         }
         iosVirtualPayPolicyService.assertCanWxPayOrder(userId, order.getClientPlatform(), gateProducts);
+        // iOS 虚拟商品命中微信官方虚拟支付通道（道具直购 short_series_goods），安卓与实物商品仍走微信普通支付 V3
+        if (iosVirtualPayPolicyService.shouldUseVirtualPay(order.getClientPlatform(), gateProducts)) {
+            return wxVirtualPayService.buildGoodsPayParams(userId, order, orderItems, gateProducts);
+        }
         WxPayRuntimeConfig payConfig = wxPayConfigService.requireConfigured();
 
         // 查找支付记录
@@ -111,6 +117,7 @@ public class PaymentServiceImpl extends BaseServiceImpl<PaymentMapper, Payment>
 
             // 构造小程序支付参数
             WxPayResponse response = new WxPayResponse();
+            response.setPayChannel("wx_pay");
             response.setOrderNo(order.getOrderNo());
             response.setPrepayId(prepayId);
             response.setAppId(payConfig.appId());
@@ -186,6 +193,63 @@ public class PaymentServiceImpl extends BaseServiceImpl<PaymentMapper, Payment>
                 throw e;
             }
             log.info("微信支付回调处理成功, orderNo={}, transactionId={}", outTradeNo, transactionId);
+        } finally {
+            if (previousTenant != null) {
+                TenantContext.setTenantId(previousTenant);
+            } else {
+                TenantContext.clear();
+            }
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void handleWxVirtualNotify(String body, String signature, String timestamp, String nonce) {
+        if (!wxVirtualPayService.verifyPushSignature(signature, timestamp, nonce)) {
+            throw new BusinessException(700402, "微信虚拟支付回调验签失败");
+        }
+        WxVirtualPayService.DeliverNotifyEvent ev = wxVirtualPayService.parseDeliverEvent(body);
+        if (ev == null || !StringUtils.hasText(ev.outTradeNo())) {
+            log.info("微信虚拟支付回调非道具发货事件或缺少订单号: event={}", ev != null ? ev.event() : "null");
+            return;
+        }
+        if (StringUtils.hasText(ev.event()) && !"xpay_goods_deliver_notify".equalsIgnoreCase(ev.event())) {
+            log.info("微信虚拟支付忽略非发货事件 event={} outTradeNo={}", ev.event(), ev.outTradeNo());
+            return;
+        }
+        String outTradeNo = ev.outTradeNo();
+        String transactionId = StringUtils.hasText(ev.wxPayOrderId()) ? ev.wxPayOrderId() : ("vpay_" + outTradeNo);
+
+        Order located = findOrderByOutTradeNoGlobal(outTradeNo);
+        if (located == null) {
+            log.warn("微信虚拟支付回调订单不存在: {}", outTradeNo);
+            return;
+        }
+        Long tenantId = located.getTenantId() != null ? located.getTenantId() : TenantContext.DEFAULT_TENANT_ID;
+        Long previousTenant = TenantContext.getTenantIdOrNull();
+        try {
+            TenantContext.setTenantId(tenantId);
+            Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>()
+                    .eq(Order::getOrderNo, outTradeNo));
+            if (order == null) {
+                log.warn("微信虚拟支付回调订单不存在(租户{}): {}", tenantId, outTradeNo);
+                return;
+            }
+            if (!markNotifyOnce(transactionId)) {
+                log.info("微信虚拟支付回调重放忽略 orderNo={} tx={}", outTradeNo, transactionId);
+                return;
+            }
+            try {
+                Map<String, Object> payMeta = new HashMap<>();
+                payMeta.put("channel", "wx_virtual");
+                payMeta.put("out_trade_no", outTradeNo);
+                payMeta.put("transaction_id", transactionId);
+                markOrderPaid(order, transactionId, payMeta);
+            } catch (Exception e) {
+                releaseNotifyOnce(transactionId);
+                throw e;
+            }
+            log.info("微信虚拟支付发货回调处理成功 orderNo={} tx={}", outTradeNo, transactionId);
         } finally {
             if (previousTenant != null) {
                 TenantContext.setTenantId(previousTenant);

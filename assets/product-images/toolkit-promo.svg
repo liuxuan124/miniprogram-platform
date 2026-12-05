@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="1334" viewBox="0 0 750 1334">
+  <rect width="750" height="1334" fill="#F6EFDC"/>
+  <g fill="#C9BBA0" opacity="0.22">
+    <circle cx="80" cy="180" r="3"/><circle cx="670" cy="220" r="2.5"/>
+    <circle cx="120" cy="1180" r="2.5"/><circle cx="640" cy="1150" r="3"/>
+    <circle cx="375" cy="90" r="2"/><circle cx="375" cy="1250" r="2"/>
+  </g>
+  <rect x="24" y="24" width="702" height="1286" fill="none" stroke="#A83232" stroke-width="3"/>
+  <rect x="35" y="35" width="680" height="1264" fill="none" stroke="#A83232" stroke-width="1.2"/>
+
+  <text x="375" y="120" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="24" fill="#8A7A63" letter-spacing="6">跨境墨太白 · 知识资料</text>
+  <line x1="290" y1="142" x2="460" y2="142" stroke="#C4A24A" stroke-width="1.5"/>
+
+  <text x="375" y="222" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="52" font-weight="bold" fill="#3E2A1E" letter-spacing="6">跨境电商入门工具包</text>
+  <text x="375" y="272" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="24" fill="#5C4A38" letter-spacing="2">8 章走完一遍 · 9 张表直接填</text>
+
+  <text x="70" y="340" font-family="Songti SC,STSong,serif" font-size="28" font-weight="bold" fill="#A83232">一条真正入行的路线</text>
+  <line x1="70" y1="356" x2="680" y2="356" stroke="#C9BBA0" stroke-width="1"/>
+
+  <g font-family="Songti SC,STSong,serif" font-size="25" fill="#3E2A1E">
+    <rect x="70" y="378" width="34" height="34" fill="#A83232"/><text x="87" y="403" text-anchor="middle" fill="#F6EFDC" font-size="20">1</text>
+    <text x="120" y="403">看懂行业　先有一把尺子</text>
+    <rect x="70" y="430" width="34" height="34" fill="#A83232"/><text x="87" y="455" text-anchor="middle" fill="#F6EFDC" font-size="20">2</text>
+    <text x="120" y="455">选对平台　在哪里卖算得清</text>
+    <rect x="70" y="482" width="34" height="34" fill="#A83232"/><text x="87" y="507" text-anchor="middle" fill="#F6EFDC" font-size="20">3</text>
+    <text x="120" y="507">选对产品　算出来能卖</text>
+    <rect x="70" y="534" width="34" height="34" fill="#A83232"/><text x="87" y="559" text-anchor="middle" fill="#F6EFDC" font-size="20">4</text>
+    <text x="120" y="559">搞定供应链　交付稳才有底座</text>
+    <rect x="70" y="586" width="34" height="34" fill="#A83232"/><text x="87" y="611" text-anchor="middle" fill="#F6EFDC" font-size="20">5</text>
+    <text x="120" y="611">把货卖出去　推广是放大器</text>
+    <rect x="70" y="638" width="34" height="34" fill="#A83232"/><text x="87" y="663" text-anchor="middle" fill="#F6EFDC" font-size="20">6</text>
+    <text x="120" y="663">把店管起来　卖起来比拼不乱</text>
+    <rect x="70" y="690" width="34" height="34" fill="#A83232"/><text x="87" y="715" text-anchor="middle" fill="#F6EFDC" font-size="20">7</text>
+    <text x="120" y="715">财税与合规　这是护栏不是成本</text>
+    <rect x="70" y="742" width="34" height="34" fill="#A83232"/><text x="87" y="767" text-anchor="middle" fill="#F6EFDC" font-size="20">8</text>
+    <text x="120" y="767">借力与趋势　升级放在全链路后</text>
+  </g>
+
+  <text x="70" y="838" font-family="Songti SC,STSong,serif" font-size="28" font-weight="bold" fill="#A83232">9 张表，每章配一张能填的</text>
+  <line x1="70" y1="854" x2="680" y2="854" stroke="#C9BBA0" stroke-width="1"/>
+
+  <g font-family="Songti SC,STSong,serif" font-size="22" fill="#5C4A38">
+    <text x="70" y="898">五大平台对照 · 独立站评估 · 90 天作战地图</text>
+    <text x="70" y="936">选品验证 · 供应商评分 · 广告投放 · 运营 SOP</text>
+    <text x="70" y="974">财税合规 · 服务商选型　（共 9 张，可编辑）</text>
+  </g>
+
+  <rect x="70" y="1010" width="610" height="2" fill="#C4A24A"/>
+
+  <g font-family="Songti SC,STSong,serif" font-size="23" fill="#3E2A1E">
+    <text x="70" y="1062">41 份 Word 正文 + 9 张 Excel，手机电脑都能打开</text>
+    <text x="70" y="1100">每章讲清「解决什么问题、给你哪些判断」</text>
+    <text x="70" y="1138">内容持续更新，买过不用再付一次</text>
+  </g>
+
+  <rect x="70" y="1180" width="610" height="96" fill="#A83232"/>
+  <text x="375" y="1224" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="44" font-weight="bold" fill="#F6EFDC" letter-spacing="3">¥ 9.9　买断制</text>
+  <text x="375" y="1258" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="19" fill="#F0DCC0" letter-spacing="2">一次付费 · 长期可读 · 不承诺赚钱，只帮你理清下一步</text>
+</svg>

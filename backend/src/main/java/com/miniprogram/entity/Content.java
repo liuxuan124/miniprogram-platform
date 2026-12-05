@@ -148,6 +148,12 @@ public class Content extends BaseEntity {
     /** 首页推荐 */
     private Integer isRecommended;
 
+    /** 单篇评论是否展示：1展示 0隐藏 */
+    private Integer commentVisible;
+
+    /** 单篇是否允许发表评论：1允许 0关闭 */
+    private Integer commentEnabled;
+
     /** 状态 draft/scheduled/published/unpublished/deleted */
     private String status;
 

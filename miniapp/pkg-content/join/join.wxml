@@ -17,7 +17,7 @@
   <view class="jn-ways">
     <view class="jn-way primary" bindtap="onService">
       <view class="jn-way__hh">
-        <view class="jn-way__ic">💬</view>
+        <view class="jn-way__ic" style="color:#c2410c;font-weight:700">☏</view>
         <view class="jn-way__body">
           <view class="jn-way__name">在线客服 <text class="warm-tag warm-tag--gold">推荐</text></view>
           <view class="jn-way__sub">{{onlineServiceHint || '购买、发票、解锁问题可直接咨询'}}</view>
@@ -27,9 +27,9 @@
       <view class="jn-way__tip">小程序内直接开启会话，<text class="jn-em">无需添加好友</text>，可发图片与订单截图</view>
     </view>
 
-    <view class="jn-way" bindtap="onOpenWecom">
+    <view class="jn-way" wx:if="{{wecomUrl || wecomQr}}" bindtap="onOpenWecom">
       <view class="jn-way__hh">
-        <view class="jn-way__ic">🧑‍💼</view>
+        <view class="jn-way__ic" style="color:#c2410c;font-weight:700">⊕</view>
         <view class="jn-way__body">
           <view class="jn-way__name">添加企微客服</view>
           <view class="jn-way__sub">加为企业微信好友，长期跟进你的问题</view>
@@ -43,14 +43,14 @@
       </view>
     </view>
 
-    <view class="jn-way" wx:if="{{ownerWay && ownerWay.name}}" bindtap="onShowOwnerQr">
+    <view class="jn-way" wx:if="{{ownerWay && ownerWay.name && ownerWay.qrcode && !ownerWay.expired}}" bindtap="onShowOwnerQr">
       <view class="jn-way__hh">
-        <view class="jn-way__ic">{{ownerWay.icon || '✍️'}}</view>
+        <view class="jn-way__ic" style="color:#c2410c;font-weight:700">✎</view>
         <view class="jn-way__body">
           <view class="jn-way__name">{{ownerWay.name}}</view>
           <view class="jn-way__sub">{{ownerWay.desc}}</view>
         </view>
-        <view class="jn-way__go ghost">{{ownerWay.expired ? '已失效' : '看二维码'}}</view>
+        <view class="jn-way__go ghost">看二维码</view>
       </view>
     </view>
   </view>
@@ -61,7 +61,7 @@
       <text class="jn-grps__cnt">群满请联系客服</text>
     </view>
     <view wx:for="{{groups}}" wx:key="id" class="jn-grps__li">
-      <view class="jn-grps__lg">{{item.icon || '👥'}}</view>
+      <view class="jn-grps__lg" style="color:#c2410c;font-weight:700">⊕</view>
       <view class="jn-grps__meta">
         <view class="jn-grps__name">{{item.name}}</view>
         <view class="jn-grps__desc">{{item.desc}}</view>
@@ -79,7 +79,6 @@
       >进群</view>
     </view>
   </view>
-  <view class="jn-state" wx:elif="{{!loading}}">暂未配置读者群，请联系在线客服</view>
 
   <view class="jn-hd" wx:if="{{faqs.length}}">
     <text class="jn-hd__t warm-serif">常见问题</text>
@@ -92,7 +91,7 @@
   </view>
 
   <view class="jn-note">
-    ℹ️ 群内禁止发布广告与无关链接。客服<text class="jn-em">不会以任何理由索要你的微信支付密码或验证码</text>，谨防冒充。
+    客服<text class="jn-em">不会以任何理由索要你的微信支付密码或验证码</text>，请认准小程序内官方客服会话。
   </view>
   </block>
 </view>

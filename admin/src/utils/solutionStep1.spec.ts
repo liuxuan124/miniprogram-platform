@@ -200,14 +200,12 @@ describe('第①步重构 · 四、布局与交互契约（静态）', () => {
     expect(SOL).toContain('resetCapabilityOverrides')
   })
 
-  it('🔴 第一步不再渲染常驻手机预览（需求八），但其它步骤的预览保留', () => {
-    expect(HUB).toContain(':tabs="tabs"')
-    // 第一步隐藏：aside 上有 tab !== 'solution' 条件
-    expect(HUB).toMatch(/<aside v-if="tab !== 'solution'"/)
-    // 其它步骤的预览能力必须还在（品牌/系统页/导航/预览检查）
-    expect(HUB).toContain('<LiveSimulator')
-    expect(HUB).toContain('<MinePagePreview')
-    expect(HUB).toContain('<LoginPagePreview')
+  it('🔴 全工作台已移除右侧常驻假预览栏，只保留「预览与发布」页的真机预览', () => {
+    expect(HUB).not.toMatch(/<aside[\s\S]*?ap-aside/)
+    expect(HUB).not.toContain('<LiveSimulator')
+    expect(HUB).not.toContain('<MinePagePreview')
+    expect(HUB).not.toContain('<LoginPagePreview')
+    expect(HUB).toContain('<DevicePreview')
   })
 
   it('🔴 第一步不覆盖品牌 / 页面 / 导航：范围常量全 false 且不再有相关选项', () => {

@@ -7,7 +7,7 @@
  *   2. app.json 主包/分包页面存在性 + pages/ 零僵尸目录 + project.config.json 无失效忽略项
  *   3. 全量 .json usingComponents 目标组件存在性
  *   4. 全量活跃 .js require(...) 静态路径存在性
- *   5. utils/render.js COMPONENT_TYPES (82) 与 dsl-renderer.wxml 分支 1:1 对齐
+ *   5. utils/render.js COMPONENT_TYPES (81) 与 dsl-renderer.wxml 分支 1:1 对齐
  *   6. 词法作用域扫描检测未声明标识符引用（no-undef）
  *   7. 核心跨端契约与生命周期/网络层单测回归断言
  */
@@ -216,8 +216,8 @@ for (const t of renderTypes) {
     fail(`[component-types] utils/render.js COMPONENT_TYPES 注册了 "${t}"，但 dsl-renderer.wxml 缺少分支`)
   }
 }
-if (renderTypes.size < 82) {
-  fail(`[component-types] COMPONENT_TYPES 数量不足 82（当前 ${renderTypes.size}）`)
+if (renderTypes.size < 81) {
+  fail(`[component-types] COMPONENT_TYPES 数量不足 81（当前 ${renderTypes.size}）`)
 }
 
 /* ==========================================================================

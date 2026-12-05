@@ -3,7 +3,7 @@ const SystemService = require('../../services/system')
 const supportService = require('../../services/support')
 const imService = require('../../services/im')
 const { StorageUtil } = require('../../utils/storage')
-const { post, upload } = require('../../utils/request')
+const { upload } = require('../../utils/request')
 const { AuthUtil } = require('../../utils/auth')
 const { isPersistedMediaUrl, DEFAULT_AVATAR, DEFAULT_PRODUCT } = require('../../utils/image-fallback')
 const { resolveMediaUrl } = require('../../utils/media-url')
@@ -23,86 +23,63 @@ const BOT_AVATAR = DEFAULT_AVATAR
 const ME_AVATAR = DEFAULT_AVATAR
 const ORDER_COVER = DEFAULT_PRODUCT
 
-const DEMO_ORDER = {
-  title: '内容生意手册（EPUB / PDF）',
-  orderNo: 'NG202609130847',
-  cover: ORDER_COVER,
-  priceLabel: '¥39 已支付',
-  orderId: '',
-}
-
 const WELCOME = {
   id: 1,
   role: 'service',
   type: 'text',
-  text: '你好呀 👋 我是暖阁小助手。购买、发票、资料解锁的问题都可以直接问我。',
+  text: '你好，这里是跨境墨太白在线客服。工具包下载链接、会员与星球权限、订单开票等问题可点下方常见问题，也可直接发送消息留言。',
 }
 
-const QUICK = ['电子书打不开', '申请发票', '资料库没解锁', '怎么进读者群', '会员有效期']
+const QUICK = ['领取工具包链接', '申请开具发票', '会员与星球权限', '订单发货进度']
 
 const QUICK_FLOWS = {
-  '电子书打不开': [
-    { delay: 400, role: 'service', type: 'text', text: '收到，我先帮你排查常见原因（网络、格式、阅读权限）。' },
+  '领取工具包链接': [
+    {
+      delay: 400,
+      role: 'service',
+      type: 'text',
+      text: '自动发货工具包（如财税全链路工具包）可在「我的 - 我的订单」详情页直接查看下载链接与提取码；人工交付工具包（如实战入门工具包）请点击下方「＋」发送订单卡片或输入订单号，客服核对后为您发送。',
+    },
     {
       delay: 900,
       role: 'service',
       type: 'ordcard',
       hideAvatar: true,
     },
+  ],
+  '申请开具发票': [
     {
-      delay: 1400,
+      delay: 450,
       role: 'service',
       type: 'text',
-      hideAvatar: true,
-      text: '若刚付款看不到内容，可先退出重进「我的 - 已购内容」。仍打不开请发订单号或截图，我会转人工核对（系统不会自动补发）。',
+      text: '可以的。请发送您的订单号、发票抬头、税号与接收邮箱（也可点「＋」直接发订单卡片），核实后为您登记开具电子发票。',
     },
   ],
-  '申请发票': [
+  '会员与星球权限': [
     {
-      delay: 500,
+      delay: 450,
       role: 'service',
       type: 'text',
-      text: '可以的。请把订单号、发票抬头、税号发我，或点「＋」发送订单卡片，我帮你登记开票（电子普票，开票时效以财务处理为准）。',
+      text: '墨太白年度会员开通后立即生效，可畅读会员专属深度解读并进入「墨太白 · 跨境实战圈」星球解锁实战资料。若付款后权限未同步，请退出重进或把订单号发给我核对。',
     },
   ],
-  '资料库没解锁': [
+  '订单发货进度': [
     {
-      delay: 500,
+      delay: 450,
       role: 'service',
       type: 'text',
-      text: '资料库需星球会员或对应商品权益。可先到「我的 - 已购内容 / 会员中心」确认有效期；仍看不到的话，把截图发我，我帮你核对权限。',
+      text: '请在「我的 - 我的订单」查看订单状态，或点击下方「＋ → 发订单」将对应订单发给我，我马上帮您跟进处理。',
     },
     {
-      delay: 1100,
+      delay: 900,
       role: 'service',
       type: 'actcard',
       act: {
-        title: '需要进一步协助？',
-        desc: '解锁异常可转人工客服，或先加入读者群由客服协助处理。',
-        primary: '立即进群',
+        title: '需要人工协助？',
+        desc: '可直接发起微信人工客服会话，或查看服务说明与常见交付指引。',
+        primary: '服务说明',
         secondary: '转人工',
       },
-    },
-  ],
-  '怎么进读者群': [
-    {
-      delay: 400,
-      role: 'service',
-      type: 'actcard',
-      act: {
-        title: '邀请你进读者群',
-        desc: '新书首发、资料更新、线下活动等通知可在读者群获取。点下方进群或加企微客服。',
-        primary: '立即进群',
-        secondary: '加企微客服',
-      },
-    },
-  ],
-  '会员有效期': [
-    {
-      delay: 500,
-      role: 'service',
-      type: 'text',
-      text: '会员有效期可在「会员中心」查看。到期前会提醒续费。邀请奖励以活动页实际规则为准。如对账期有疑问，把订单号发我。',
     },
   ],
 }
@@ -160,11 +137,12 @@ Page({
     sending: false,
     typing: false,
     showEmoji: false,
+    showTools: false,
     emojis: ['😊', '👍', '🙏', '🎉', '😅', '❤️', '👌', '😭'],
     sessionId: '',
     orderId: '',
     ticketId: '',
-    // 真实 IM 消息（客服侧发的卡片/文本）与 AI 兜底消息分开渲染
+    // 真实 IM 消息（客服侧发的卡片/文本）与本地常见问题回复分开渲染
     imMessages: [],
     imAgentTyping: false,
     imReady: false,
@@ -184,7 +162,7 @@ Page({
     if (this._orderId) this._injectOrderDelivery(this._orderId)
     this._prefetchRecentOrder()
     this._loadCustomerServiceConfig()
-    // 真实 IM 通道：已登录才开（未登录只有 AI 兜底）
+    // 真实 IM 通道：已登录才开（未登录只有本地常见问题回复）
     this._bootIm({ source: 'chat', sourceRef: this._orderId ? String(this._orderId) : '' })
   },
 
@@ -261,7 +239,7 @@ Page({
   _bootIm(options) {
     const opts = options || {}
     if (!AuthUtil.isLoggedIn()) {
-      // 未登录：AI 兜底照常工作，只是没有人工客服通道
+      // 未登录：本地常见问题回复照常工作，只是没有人工客服通道
       this.setData({ imReady: false })
       return
     }
@@ -275,7 +253,7 @@ Page({
         )
       })
       .catch(() => {
-        // IM 不可用不影响 AI 兜底对话
+        // IM 不可用不影响本地常见问题回复
         this.setData({ imReady: false })
       })
   },
@@ -409,7 +387,11 @@ Page({
   },
 
   onToggleEmoji() {
-    this.setData({ showEmoji: !this.data.showEmoji })
+    this.setData({ showEmoji: !this.data.showEmoji, showTools: false })
+  },
+
+  onToggleTools() {
+    this.setData({ showTools: !this.data.showTools, showEmoji: false })
   },
 
   onPickEmoji(e) {
@@ -435,7 +417,7 @@ Page({
         fail: () => {
           wx.showModal({
             title: '人工客服',
-            content: '在线客服暂时不可用。已为你登记咨询，客服会在工作时间内回复；也可在工作日 9:00–18:00 添加企业微信「暖阁小助手」。',
+            content: '在线客服暂时不可用。已为你登记咨询，客服会在工作时间内回复；也可在工作日 9:00–18:00 添加企业微信「墨太白客服」。',
             showCancel: false,
           })
         },
@@ -447,7 +429,7 @@ Page({
       : '后台尚未配置企业微信 corpId（可在客服中心配置 customerServiceCorpId）。'
     wx.showModal({
       title: '人工客服',
-      content: `${missingHint}已为你登记咨询，客服会在工作时间内回复；也可在工作日 9:00–18:00 添加企业微信「暖阁小助手」。`.trim(),
+      content: `${missingHint}已为你登记咨询，客服会在工作时间内回复；也可在工作日 9:00–18:00 添加企业微信「墨太白客服」。`.trim(),
       showCancel: false,
     })
   },
@@ -468,9 +450,9 @@ Page({
   onSend() {
     const q = (this.data.inputText || '').trim()
     if (!q || this.data.sending) return
-    this.setData({ inputText: '', showQuick: false, showEmoji: false })
+    this.setData({ inputText: '', showQuick: false, showEmoji: false, showTools: false })
     this._ask(q)
-    // 同步发到真实 IM：AI 答得再好，人工客服也要能看到买家诉求
+    // 同步发到真实 IM：自动回复再完整，人工客服也要能看到买家诉求
     if (this.data.imReady) {
       imService
         .sendText(q)
@@ -505,65 +487,24 @@ Page({
     })
   },
 
-  async _ask(question) {
+  _ask(question) {
     this._push({ role: 'me', type: 'text', text: question })
     this.setData({ sending: true, typing: true })
-    try {
-      if (!AuthUtil.isLoggedIn()) {
-        throw new Error('need_login')
-      }
-      const res = await post('/api/v1/mp/ai/chat', {
-        question,
-        sessionId: this.data.sessionId || undefined,
-        orderId: this.data.orderId || undefined,
-      }, { showError: false })
-      const answer = (res && res.answer) || ''
-      const sessionId = (res && res.sessionId) || this.data.sessionId
-      if (sessionId) this.setData({ sessionId })
-      let text = answer || '已收到，如需进一步帮助可联系人工客服。'
-      if (res && res.action && res.action.type) {
-        text += res.action.confirmRequired
-          ? '\n\n（该操作需你自行确认，系统不会自动执行）'
-          : ''
-      }
-      this._push({ role: 'service', type: 'text', text }, sessionId)
-      this.setData({ sending: false, typing: false })
-      // AI 明确判定要转人工，或压根没答上来，才落库建工单 ——
-      // 后端 AiChatVO 已有 isTransferHuman 字段，不要靠匹配答案文案猜
-      this._maybeCreateTicket(question, answer, res)
-    } catch (e) {
-      const flow = QUICK_FLOWS[question]
-      if (flow) {
-        this.setData({ sending: false })
-        this._runFlow(flow)
-        return
-      }
-      this._push({
-        role: 'service',
-        type: 'text',
-        text: '暂时无法连接智能客服。你可以点下方「转人工」，或先试试上方常见问题。',
-      })
-      this.setData({ sending: false, typing: false })
-      // AI 接口整体不可用 = 用户完全没被服务到，这是最该建单的情况
-      this._createTicket(question)
+    // 客服只提供预设常见问题与人工通道：未命中预设时直接落工单，由人工回复。
+    // onSend 已把用户原话同步发到真实 IM，坐席侧不会漏消息。
+    const preset = QUICK_FLOWS[question]
+    if (preset) {
+      this.setData({ sending: false })
+      this._runFlow(preset)
+      return
     }
-  },
-
-  /**
-   * 判定是否需要建工单。
-   * 判据（按优先级）：① 后端 isTransferHuman=true 明确要求转人工；
-   *   ② 答案为空 —— AI 没产出任何内容。
-   * ⚠️ 不要用「答案里包含『无法连接』等字样」这类文案匹配：
-   *   AI 正常回答里也可能出现「未找到」这种词，会把正常问答误判成需转人工。
-   */
-  _maybeCreateTicket(question, answer, res) {
-    if (this._ticketCreated) return
-    const q = String(question || '').trim()
-    if (!q || !AuthUtil.isLoggedIn()) return
-    const transferFlag = !!(res && (res.isTransferHuman === true || res.is_transfer_human === true))
-    const blank = !String(answer || '').trim()
-    if (!transferFlag && !blank) return
-    this._createTicket(q)
+    this._push({
+      role: 'service',
+      type: 'text',
+      text: '已收到你的问题，客服会在工作时间内回复。可点下方「转人工」，或先试试上方常见问题。',
+    })
+    this.setData({ sending: false, typing: false })
+    this._createTicket(question)
   },
 
   _createTicket(content) {
@@ -581,7 +522,7 @@ Page({
         })
       })
       .catch(() => {
-        // 建单失败不打扰用户：AI 已经答过了，静默降级
+        // 建单失败不打扰用户：用户已收到回复，静默降级
       })
       .finally(() => {
         this._ticketCreating = false

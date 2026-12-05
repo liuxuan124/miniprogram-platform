@@ -28,7 +28,6 @@ const { resolveTabRouteForBoundCustomPath } = require('./tab-bar-route')
 const SHADOW_TYPES = [
   'appointment_service',
   'countdown',
-  'ai_entry',
   'form_entry',
   'join_group',
   'activity_entry',
@@ -156,7 +155,6 @@ const COMPONENT_TYPES = {
   MEMBER_CARD: 'member_card',
   PROMO_BANNER: 'promo_banner',
   COUPON: 'coupon',
-  AI_ENTRY: 'ai_entry',
   VIDEO: 'video',
   AUDIO: 'audio',
   WECHAT_CHANNEL: 'wechat_channel',
@@ -221,11 +219,7 @@ const COMPONENT_TYPES = {
 }
 
 /** 历史/外部组件 type 别名 → 已支持类型 */
-const COMPONENT_TYPE_ALIASES = {
-  'flow-ai-assistant': 'ai_entry',
-  flow_ai_assistant: 'ai_entry',
-  'flow-ai': 'ai_entry',
-}
+const COMPONENT_TYPE_ALIASES = {}
 
 function normalizeComponentType(type) {
   if (!type) return type
@@ -434,14 +428,18 @@ function processComponent(component) {
   //    漏传 type 会让 `!type` 恒真 → 清单外组件的历史残留 shadow_* 照样合成（= 门禁形同虚设）
   let styleString = parseStyle(component.style || {}, { type: component.type })
   const rawStyle = component.style || {}
-  const stackTypes = ['nav', 'product_list', 'hot_news', 'brand_header']
+  const headerTypes = ['brand_header']
+  const stackTypes = ['nav', 'product_list', 'hot_news']
   const belowTypes = ['image', 'banner']
+  const isHeader = headerTypes.includes(component.type)
   const isStack = stackTypes.includes(component.type)
   const isBelow = belowTypes.includes(component.type)
 
   // 负边距 + z-index 打在页面原生外层，避免自定义组件叠层失效
+  // 🔴 brand_header 吸顶必须高于 stackTypes(20)，否则同级 z-index:20 时后置的 product_list/nav 会盖住顶部品牌栏
   const hostParts = ['position:relative']
-  if (isStack) hostParts.push('z-index:20')
+  if (isHeader) hostParts.push('z-index:120')
+  else if (isStack) hostParts.push('z-index:20')
   else if (isBelow) hostParts.push('z-index:1')
   ;['margin_top', 'margin_bottom', 'margin_left', 'margin_right'].forEach((key) => {
     const val = rawStyle[key]
@@ -516,7 +514,9 @@ function processComponent(component) {
     style: component.style || {},
     styleString,
     hostStyle,
-    _stackClass: isStack ? 'dsl-flow--stack' : (isBelow ? 'dsl-flow--below' : ''),
+    _stackClass: isHeader
+      ? 'dsl-flow--header'
+      : (isStack ? 'dsl-flow--stack' : (isBelow ? 'dsl-flow--below' : '')),
     visible: component.visible !== false && (component.style || {}).visible !== false,
     // 运行时数据（由数据源填充）
     runtimeData: [],
@@ -766,13 +766,25 @@ async function loadAllComponentData(components, forceRefresh = false) {
     }
     return loaded
   })
-  const loaded = await Promise.all(tasks)
+  // 与各组件自身数据源并发拉取 warm_home 聚合数据，避免串行多等一轮 RTT
+  let warmHomeTask = null
+  let applyWarmHomeView = null
   try {
-    const { hydrateWarmHomeRuntime } = require('./warm-home-runtime')
-    return await hydrateWarmHomeRuntime(loaded)
-  } catch (e) {
-    return loaded
+    const warmRuntime = require('./warm-home-runtime')
+    if (warmRuntime && typeof warmRuntime.fetchWarmHomeView === 'function') {
+      warmHomeTask = warmRuntime.fetchWarmHomeView(list).catch(() => null)
+      applyWarmHomeView = warmRuntime.applyWarmHomeView
+    }
+  } catch (e) { /* ignore */ }
+
+  const [loaded, warmView] = await Promise.all([
+    Promise.all(tasks),
+    warmHomeTask || Promise.resolve(null),
+  ])
+  if (applyWarmHomeView && warmView) {
+    return applyWarmHomeView(loaded, warmView)
   }
+  return loaded
 }
 
 // ========== 事件处理 ==========
@@ -882,10 +894,20 @@ function rewriteUnregisteredPage(path) {
     '/pages/ask/ask': '/pages/custom/custom?path=' + encodeURIComponent('pages/custom/motai-qa'),
     // 后台 stores/page.ts 的 Nav 组件默认 seed 仍在生成这 2 条，一并兜底
     '/pages/member/index': '/pkg-user/member-center/member-center',
+    '/pages/custom/motai-member': '/pkg-user/member-center/member-center',
     '/pages/activity/list': '/pkg-extra/activity-list/activity-list',
   }
   if (PAGE_ALIASES[base]) {
     return PAGE_ALIASES[base] + query
+  }
+
+  // 兼容已拼成 /pages/custom/custom?path=pages%2Fcustom%2Fmotai-member 的历史会员入口，统一收口到原生会员中心
+  if (base === '/pages/custom/custom' && query) {
+    const q = parseQuery(url)
+    const logicalPath = String(q.path || '').replace(/^\/+/, '')
+    if (logicalPath === 'pages/custom/motai-member') {
+      return '/pkg-user/member-center/member-center'
+    }
   }
 
   if (base.startsWith('/pages/custom/') || base.startsWith('/pages/activity/')) {

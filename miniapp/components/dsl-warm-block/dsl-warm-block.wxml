@@ -10,8 +10,7 @@
           class="wh-av"
           src="{{warm.userAvatar}}"
           mode="aspectFill"
-          binderror="onAvatarError"
-        />
+          binderror="onAvatarError" lazy-load />
         <view wx:else class="wh-av wh-av--initial">{{brandInitial}}</view>
         <view class="wh-greet__tx">
           <text class="wh-greet__h serif" style="{{greetTitleStyle}}">{{warm.greetTitle}}</text>
@@ -53,7 +52,7 @@
           <!-- 图标双模：素材库图片用 image 铺满方块；否则按 emoji 文本渲染。
                isImg 由 js 侧预先算好（图片=素材库 /uploads/ 路径或 http 链接）。 -->
           <view class="wh-nav__ic {{item.isImg ? 'wh-nav__ic--img' : ''}}">
-            <image wx:if="{{item.isImg}}" src="{{item.icon}}" mode="aspectFill" />
+            <image wx:if="{{item.isImg}}" src="{{item.icon}}" mode="aspectFill" lazy-load />
             <text wx:else>{{item.icon}}</text>
           </view>
           <text>{{item.label}}</text>
@@ -65,7 +64,7 @@
 
 <block wx:elif="{{type === 'warm_authors'}}">
   <view class="wh-hd">
-    <text class="wh-hd__t serif">{{config.title || '暖阁出品'}}</text>
+    <text class="wh-hd__t serif">{{config.title || '平台作者'}}</text>
     <text class="wh-hd__a" bindtap="onMore">{{config.more_text || '全部作者 ›'}}</text>
   </view>
   <scroll-view wx:if="{{authors.length || recruitSlot}}" class="wh-authors" scroll-x enhanced show-scrollbar="{{false}}">
@@ -78,7 +77,7 @@
       data-name="{{item.name}}"
       bindtap="onAuthor"
     >
-      <image wx:if="{{item.avatar}}" class="wh-author__av" src="{{item.avatar}}" mode="aspectFill" />
+      <image wx:if="{{item.avatar}}" class="wh-author__av" src="{{item.avatar}}" mode="aspectFill" lazy-load />
       <view wx:else class="wh-author__av wh-author__av--initial">{{item.initial}}</view>
       <text class="wh-author__n">{{item.name}}</text>
       <text wx:if="{{item.role}}" class="wh-author__r">{{item.role}}</text>
@@ -100,7 +99,7 @@
 <block wx:elif="{{type === 'warm_feature'}}">
   <view wx:if="{{warm.loadError}}" class="wh-feed-empty" bindtap="onRetry">加载失败，点此重试</view>
   <view wx:elif="{{warm.feature}}" class="wh-feature" bindtap="onFeature">
-    <image class="wh-feature__img" src="{{warm.feature.cover}}" mode="aspectFill" />
+    <image class="wh-feature__img" src="{{warm.feature.cover}}" mode="aspectFill" lazy-load />
     <view class="wh-feature__sc"></view>
     <view class="wh-feature__bd">
       <text class="wh-tag soft">{{warm.feature.tag}}</text>
@@ -138,7 +137,7 @@
     <template name="columnCard">
       <view class="wh-col" style="border-radius:{{item.columnRadius}}rpx" data-id="{{item.id}}" data-url="{{item.url}}" bindtap="onColumn">
         <view class="wh-col__cv">
-          <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+          <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" lazy-load />
           <view wx:else class="wh-col__cv-ph">封面</view>
           <text wx:if="{{item.badge}}" class="wh-tag {{item.badgeGold ? 'gold' : ''}} wh-col__bdg">{{item.badge}}</text>
         </view>
@@ -271,7 +270,7 @@
     <view wx:if="{{item.type === 'grid'}}" class="wh-three" data-url="{{item.url}}" bindtap="onNav">
       <text class="wh-post__h">{{item.title}}</text>
       <view class="wh-three__gg">
-        <image wx:for="{{item.images}}" wx:for-item="img" wx:key="*this" src="{{img}}" mode="aspectFill" />
+        <image wx:for="{{item.images}}" wx:for-item="img" wx:key="*this" src="{{img}}" mode="aspectFill" lazy-load />
       </view>
       <view class="wh-post__mt">
         <text class="wh-tag">{{item.tag}}</text>
@@ -287,15 +286,16 @@
           <text>{{item.meta}}</text>
         </view>
       </view>
-      <image class="wh-post__im" src="{{item.cover}}" mode="aspectFill" />
+      <image class="wh-post__im" src="{{item.cover}}" mode="aspectFill" lazy-load />
     </view>
   </block>
-  <view class="wh-end">—— {{config.footer || '暖阁 · 慢一点，也很好'}} ——</view>
+  <view class="wh-end">—— {{config.footer || '跨境墨太白 · 实战与方法'}} ——</view>
   <view class="wh-safe"></view>
 </block>
 
-<!-- 切换主星球：半屏就地切，不跳页 -->
+<!-- 切换主星球：半屏就地切，不跳页（仅 warm_planet_rec 区块挂载，避免每个 warm_* 块重复建实例） -->
 <planet-switch-sheet
+  wx:if="{{type === 'warm_planet_rec'}}"
   id="planet-switch-sheet"
   bindchange="onSwitchMainTap"
   bindintro="onSwitchMainIntro"

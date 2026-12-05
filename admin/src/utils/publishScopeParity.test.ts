@@ -88,8 +88,8 @@ describe('C. 前端：判断同源 + 提示用后端人话', () => {
   })
 
   it('发布按钮的可用性判断改用 publishableCount（不再用总数）', () => {
-    const disabled = HUB.match(/:disabled="!preview\.canPublish\.value \|\| !preview\.wb\.facts\.value\.(\w+)"/g) || []
-    expect(disabled.length).toBeGreaterThanOrEqual(2)
+    const disabled = HUB.match(/:disabled="!preview\.canPublish\.value \|\| !preview\.wb\.facts\.value\.(\w+)/g) || []
+    expect(disabled.length).toBeGreaterThanOrEqual(1)
     for (const d of disabled) expect(d).toMatch(/publishableCount/)
   })
 
@@ -109,5 +109,18 @@ describe('C. 前端：判断同源 + 提示用后端人话', () => {
     expect(HUB).toMatch(/const unboundedPendingCount = computed/)
     expect(HUB).toMatch(/ap-pub__extra[\s\S]{0,160}unboundedPendingCount/)
     expect(HUB).toMatch(/不会随本次发布上线/)
+  })
+
+  it('保存导航草稿后刷新 preview，切到预览/发布步骤也会刷新，避免「去发布」沿用旧的 publishableCount=0', () => {
+    const persistFn = HUB.match(/async function persistTabs\([\s\S]*?\n\}/)
+    expect(persistFn).not.toBeNull()
+    expect(persistFn![0]).toMatch(/preview\.load\(\)/)
+
+    const goStepFn = HUB.match(/function goStep\([\s\S]*?\n\}/)
+    expect(goStepFn).not.toBeNull()
+    expect(goStepFn![0]).toMatch(/preview\.load\(\)/)
+
+    // 并发保护：refresh(true) 在加载中不直接丢弃，等上一轮结束后补刷一次
+    expect(FACTS).toMatch(/pendingForceRefresh/)
   })
 })

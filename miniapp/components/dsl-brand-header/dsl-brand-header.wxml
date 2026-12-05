@@ -13,8 +13,7 @@
           class="dsl-brand-header__logo"
           src="{{logoUrl}}"
           mode="{{logoFitMode}}"
-          style="{{logoStyle}}"
-        />
+          style="{{logoStyle}}" lazy-load />
         <text wx:if="{{showsLogoText && logoText}}" class="dsl-brand-header__logo-text" style="{{logoTextStyle}}">{{logoText}}</text>
       </view>
 

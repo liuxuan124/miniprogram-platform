@@ -1,5 +1,45 @@
 <template>
   <div class="cp-style">
+    <!-- ============ 精选模版（一键套用配色 + 风格） ============ -->
+    <div class="cp-sfield">
+      <label class="cp-slabel">
+        精选模版
+        <FieldHint text="一键套用整套配色与票券风格，套用后仍可在下方微调字号、颜色与布局。" />
+      </label>
+      <div class="cp-preset-grid">
+        <button
+          v-for="preset in PRESETS"
+          :key="preset.id"
+          type="button"
+          class="cp-preset"
+          :class="{ 'is-on': isPresetActive(preset) }"
+          @click="applyPreset(preset)"
+        >
+          <span
+            class="cp-preset__card"
+            :class="`is-${preset.theme}`"
+            :style="{ background: preset.bg_color }"
+          >
+            <span class="cp-preset__top">
+              <span class="cp-preset__amt" :style="{ color: preset.amount_color }">¥30</span>
+              <span
+                class="cp-preset__btn"
+                :style="{ background: preset.btn_color, color: isLightHex(preset.btn_color) ? '#2b1b12' : '#fff' }"
+              >领取</span>
+            </span>
+            <span
+              class="cp-preset__meta"
+              :style="{ color: isLightHex(preset.bg_color) ? '#6b5b4e' : 'rgba(255,255,255,0.78)' }"
+            >新人专享 · 满99可用</span>
+          </span>
+          <span class="cp-preset__foot">
+            <span class="cp-preset__name">{{ preset.name }}</span>
+            <span class="cp-preset__tag">{{ preset.tag }}</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
     <!-- ============ 排列布局 ============ -->
     <div class="cp-sfield">
       <label class="cp-slabel">
@@ -172,8 +212,10 @@ import {
   COUPON_GAP,
   COUPON_LAYOUT_OPTIONS,
   COUPON_PADDING,
+  COUPON_PRESETS,
   COUPON_THEME_OPTIONS,
   COUPON_TITLE_SIZE,
+  type CouponPreset,
   type CouponProps,
 } from '../coupon/couponSchema'
 
@@ -185,6 +227,7 @@ import {
 const props = defineProps<{ config: CouponProps }>()
 const emit = defineEmits<{ patch: [partial: Record<string, unknown>] }>()
 
+const PRESETS = COUPON_PRESETS
 const LAYOUT_OPTIONS = COUPON_LAYOUT_OPTIONS
 const THEME_OPTIONS = COUPON_THEME_OPTIONS
 const TITLE_SIZE = COUPON_TITLE_SIZE
@@ -196,6 +239,38 @@ const DEFAULTS = COUPON_DEFAULT_PROPS
 
 function patch(partial: Record<string, unknown>) {
   emit('patch', partial)
+}
+
+function isLightHex(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim())
+  if (!m) return true
+  const n = parseInt(m[1], 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62
+}
+
+function isPresetActive(preset: CouponPreset): boolean {
+  return (
+    props.config.theme === preset.theme &&
+    props.config.bg_color.toUpperCase() === preset.bg_color.toUpperCase() &&
+    props.config.amount_color.toUpperCase() === preset.amount_color.toUpperCase()
+  )
+}
+
+function applyPreset(preset: CouponPreset) {
+  patch({
+    theme: preset.theme,
+    bg_color: preset.bg_color,
+    amount_color: preset.amount_color,
+    btn_color: preset.btn_color,
+    title_size: 15,
+    amount_size: preset.amount_size,
+    desc_size: preset.desc_size,
+    card_gap: 10,
+    block_padding: 10,
+  })
 }
 </script>
 
@@ -290,9 +365,118 @@ function patch(partial: Record<string, unknown>) {
   color: var(--el-color-primary, #c08e6e);
 }
 
-/* ---------- 票券风格 ---------- */
-.cp-theme-row {
+/* ---------- 精选模版（2 列可视画廊） ---------- */
+.cp-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cp-preset {
   display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  text-align: left;
+  cursor: pointer;
+  background: #fff;
+  border: 1.5px solid #e8e2d9;
+  border-radius: 10px;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.12s;
+
+  &:hover {
+    border-color: #d2c5b4;
+    box-shadow: 0 2px 8px rgba(42, 31, 23, 0.06);
+  }
+
+  &.is-on {
+    background: #fdf8f3;
+    border-color: var(--el-color-primary, #c08e6e);
+    box-shadow: 0 0 0 2px rgba(192, 142, 110, 0.16);
+  }
+}
+
+.cp-preset__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 7px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 7px;
+
+  &.is-stamp {
+    border-top: 2.5px solid #c0392b;
+  }
+
+  &.is-luxe {
+    border-color: rgba(232, 196, 128, 0.45);
+  }
+
+  &.is-split {
+    border-left: 3px solid #e04832;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  }
+}
+
+.cp-preset__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.cp-preset__amt {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cp-preset__btn {
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 999px;
+}
+
+.cp-preset__meta {
+  overflow: hidden;
+  font-size: 9.5px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-preset__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.cp-preset__name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #3f3a35;
+}
+
+.cp-preset__tag {
+  font-size: 9.5px;
+  color: #a89c8d;
+}
+
+.cp-preset.is-on .cp-preset__name {
+  color: var(--el-color-primary, #c08e6e);
+}
+
+/* ---------- 票券风格（3 列 × 2 行） ---------- */
+.cp-theme-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 

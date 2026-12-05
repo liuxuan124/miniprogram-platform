@@ -102,11 +102,12 @@ Page({
     }
 
     if (guard.action === 'login') {
-      // 🔴 带上回跳参数：登录后能回到本页，否则用户登录完发现「找不到刚才的页面」
-      wx.navigateTo({
-        url: '/pages/login/login?redirect=' + encodeURIComponent('/pages/custom/custom?path=' + encodeURIComponent(this._curPath || '')),
-        fail() {
-          wx.showToast({ title: guard.reason || '需要登录', icon: 'none' })
+      const { AuthUtil } = require('../../utils/auth')
+      AuthUtil.openLoginSheet({
+        action: guard.reason || '查看页面',
+        redirect: '/pages/custom/custom?path=' + encodeURIComponent(this._curPath || ''),
+        onSuccess: () => {
+          if (this._curPath) this.loadPage(this._curPath)
         },
       })
       return false

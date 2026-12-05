@@ -47,6 +47,13 @@
         >
           <div class="product-thumb" :style="[itemImageStyle, !showItemImage(item, idx) ? item.artStyle : null]">
             <img
+              v-if="showAmbientBackdrop && showItemImage(item, idx)"
+              :src="item.image"
+              alt=""
+              aria-hidden="true"
+              class="product-cover-bg"
+            />
+            <img
               v-if="showItemImage(item, idx)"
               :src="item.image"
               alt=""
@@ -87,6 +94,13 @@
             :class="{ 'is-auto-aspect': cfg.image_aspect_ratio === 'auto' }"
             :style="itemImageStyle"
           >
+            <img
+              v-if="showAmbientBackdrop && showItemImage(item, idx)"
+              :src="item.image"
+              alt=""
+              aria-hidden="true"
+              class="product-cover-bg"
+            />
             <img
               v-if="showItemImage(item, idx)"
               :src="item.image"
@@ -289,6 +303,10 @@ const itemCardStyle = computed(() => {
  *     其它比例 → `aspect-ratio: 1 / 1` 等
  *   非 auto 时用 CSS 变量下发，供样式表里 `.product-img` / `.product-thumb` 消费。
  */
+const showAmbientBackdrop = computed(
+  () => cfg.value.image_fit === 'contain' && cfg.value.image_aspect_ratio !== 'auto',
+)
+
 const itemImageStyle = computed(() => {
   const aspect = resolveImageAspectCss(cfg.value.image_aspect_ratio)
   return {
@@ -416,9 +434,11 @@ function resolveManualDisplayItems(
   ids: string[],
   limit: number,
 ) {
+  // 🔴 必须先 saved 再 live：orderProductsByIds 后者覆盖前者，
+  // 反过来会让 saved 里残留的「商品 50 / price:""」占位覆盖掉接口真数据！
   const ordered = ids.length
-    ? orderProductsByIds(ids, live, saved)
-    : orderProductsByIds(saved.map((item) => String(item.id)), live, saved)
+    ? orderProductsByIds(ids, saved, live)
+    : orderProductsByIds(saved.map((item) => String(item.id)), saved, live)
   return ordered.slice(0, limit)
 }
 
@@ -824,7 +844,20 @@ function onMoreClick() {
     }
   }
 
+  .product-cover-bg {
+    position: absolute;
+    inset: -12px;
+    z-index: 0;
+    width: calc(100% + 24px);
+    height: calc(100% + 24px);
+    object-fit: cover;
+    filter: blur(18px) saturate(1.1);
+    opacity: 0.34;
+    pointer-events: none;
+  }
+
   .product-thumb {
+    position: relative;
     flex-shrink: 0;
     width: 84px;
     height: 84px;
@@ -837,6 +870,8 @@ function onMoreClick() {
     font-size: 28px;
 
     .product-thumb-img {
+      position: relative;
+      z-index: 1;
       width: 100%;
       height: 100%;
       /* 2026-10-29：跟随运营配置，不再写死 cover（会裁掉 1:1 主图上下） */
@@ -930,6 +965,8 @@ function onMoreClick() {
       background: #f8f9fa;
 
       .product-cover {
+        position: relative;
+        z-index: 1;
         width: 100%;
         height: 100%;
         object-fit: var(--pl-img-fit, contain);

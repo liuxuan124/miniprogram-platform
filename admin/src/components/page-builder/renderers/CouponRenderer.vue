@@ -1,5 +1,7 @@
 <template>
-  <div class="render-coupon" :style="rootStyle">
+  <!-- 🔴 split-text-typography 必须保留：否则组件级 component.style.font_size / text_color
+       的 !important 会把面额大字压成 13px，并把券名/条件/标题全部刷成同一种颜色 -->
+  <div class="render-coupon split-text-typography" :style="rootStyle">
     <!-- auto_hide_when_empty=true 且无券：整块不渲染（不留空壳） -->
     <template v-if="!displayCoupons.length && cfg.auto_hide_when_empty && !loadingRemote && !loadFailed">
       <div class="cp-preview-empty cp-preview-empty--hidden">
@@ -31,7 +33,7 @@
         <!-- 🔴 无券时画布给「示例券」：否则运营拖任何字号/风格/布局滑块都看不到变化，
              会误判成「这些控件改不了」。真机不显示示例券。 -->
         <div v-if="demoMode" class="cp-demo-note">{{ demoNote }}</div>
-        <div class="cp-list" :class="[`is-${cfg.layout}`, `theme-${cfg.theme}`]" :style="listStyle">
+        <div class="cp-list" :class="[`is-${cfg.layout}`, `theme-${cfg.theme}`, { 'is-dark-bg': isDarkBg }]" :style="listStyle">
           <div
             v-for="(item, i) in displayCoupons"
             :key="item.id"
@@ -44,8 +46,8 @@
               {{ item.displayValue }}
             </span>
             <span class="cp-card__body">
-              <span class="cp-card__name" :style="{ fontSize: `${cfg.desc_size + 1}px` }">{{ item.name }}</span>
-              <span class="cp-card__cond" :style="{ fontSize: `${cfg.desc_size}px` }">{{ item.condition }}</span>
+              <span class="cp-card__name" :style="nameStyle">{{ item.name }}</span>
+              <span class="cp-card__cond" :style="condStyle">{{ item.condition }}</span>
             </span>
             <span
               class="cp-card__btn"
@@ -107,8 +109,31 @@ const listStyle = computed(() => ({
   gap: `${cfg.value.card_gap}px`,
 }))
 
+function isDarkHex(color: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec((color || '').trim())
+  if (!m) return false
+  const n = parseInt(m[1], 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.55
+}
+
+const isDarkBg = computed(() => isDarkHex(cfg.value.bg_color))
+
 const cardStyle = computed(() => ({
   background: cfg.value.bg_color,
+  '--cp-accent': cfg.value.amount_color,
+}))
+
+const nameStyle = computed(() => ({
+  fontSize: `${cfg.value.desc_size + 1}px`,
+  color: isDarkBg.value ? '#FFFFFF' : '#172033',
+}))
+
+const condStyle = computed(() => ({
+  fontSize: `${cfg.value.desc_size}px`,
+  color: isDarkBg.value ? 'rgba(255, 255, 255, 0.78)' : '#7D8796',
 }))
 
 /** 已领取 / 已抢光：金额与文字置灰（灰度由系统算，避免再配一套灰） */
@@ -129,11 +154,9 @@ function amountColor(item: DisplayCoupon): string {
 }
 
 function btnStyle(item: DisplayCoupon) {
-  if (item.state === 'claim') {
-    return { background: cfg.value.btn_color, color: '#fff', borderColor: cfg.value.btn_color }
-  }
-  const g = toGray(cfg.value.btn_color)
-  return { background: g, color: '#fff', borderColor: g }
+  const bg = item.state === 'claim' ? cfg.value.btn_color : toGray(cfg.value.btn_color)
+  const fg = isDarkHex(bg) ? '#FFFFFF' : '#2B1B12'
+  return { background: bg, color: fg, borderColor: bg }
 }
 
 /* ---------------- 数据加载 ---------------- */
@@ -373,9 +396,14 @@ watch(
 .cp-list.is-scroll {
   flex-direction: row;
   overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
   .cp-card {
-    flex: 0 0 208px;
+    flex: 0 0 218px;
   }
 }
 
@@ -384,26 +412,44 @@ watch(
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* 🔴 双列时卡片只有 ~160px 宽，横排「面额 54px + 文字 + 按钮 60px」会把券名/条件挤成
-   一个省略号（用户看到的就是「字挤在一起看不见」）。改成竖排：面额 → 券名/条件 → 按钮。 */
+/* 双列网格：第 1 行「大面额 + 领取胶囊」左右对齐，第 2 行虚线分隔 + 券名/条件，
+   彻底消除原先全靠左堆叠、右侧大片空白的廉价感 */
 .cp-list.is-grid .cp-card {
-  flex-direction: column;
-  gap: 3px;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 8px 6px;
+  align-items: center;
+  padding: 12px 12px 11px;
 }
 
 .cp-list.is-grid .cp-card__amount {
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
+  padding-right: 0;
+  line-height: 1.08;
   text-align: left;
-}
-
-.cp-list.is-grid .cp-card__body {
-  flex: none;
+  border-right: 0;
 }
 
 .cp-list.is-grid .cp-card__btn {
-  align-self: flex-start;
-  margin-top: 2px;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  margin-top: 0;
+}
+
+.cp-list.is-grid .cp-card__body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex: none;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(0, 0, 0, 0.1);
+}
+
+.cp-list.is-grid.is-dark-bg .cp-card__body {
+  border-top-color: rgba(255, 255, 255, 0.18);
 }
 
 .cp-list.is-stack {
@@ -414,16 +460,16 @@ watch(
 .cp-card {
   position: relative;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
   min-width: 0;
   overflow: hidden;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 .cp-list.is-stack .cp-card {
-  min-height: 52px;
+  min-height: 60px;
 }
 
 .cp-card.is-dim {
@@ -432,9 +478,17 @@ watch(
 
 .cp-card__amount {
   flex: none;
-  min-width: 54px;
-  font-weight: 700;
+  min-width: 60px;
+  padding-right: 10px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.5px;
   text-align: center;
+  border-right: 1px dashed rgba(0, 0, 0, 0.1);
+}
+
+.cp-list.is-dark-bg .cp-card__amount {
+  border-right-color: rgba(255, 255, 255, 0.18);
 }
 
 .cp-card__body {
@@ -517,6 +571,38 @@ watch(
 /* ---------- 风格：极简圆角卡片 ---------- */
 .cp-list.theme-rounded .cp-card {
   border-radius: 12px;
-  box-shadow: 0 1px 4px rgba(42, 31, 23, 0.06);
+  box-shadow: 0 2px 8px rgba(42, 31, 23, 0.06);
+}
+
+/* ---------- 风格：黑金尊享 ---------- */
+.cp-list.theme-luxe .cp-card {
+  border: 1px solid rgba(232, 196, 128, 0.42);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(18, 14, 10, 0.22);
+}
+
+.cp-list.theme-luxe .cp-card::before {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  content: '';
+  border: 1px solid rgba(232, 196, 128, 0.16);
+  border-radius: 9px;
+}
+
+/* ---------- 风格：国风朱砂 ---------- */
+.cp-list.theme-stamp .cp-card {
+  border: 1px solid rgba(192, 57, 43, 0.22);
+  border-top: 3px solid var(--cp-accent, #c0392b);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(140, 56, 36, 0.07);
+}
+
+/* ---------- 风格：清爽白卡 ---------- */
+.cp-list.theme-split .cp-card {
+  border: 1px solid #eceef2;
+  border-left: 4px solid var(--cp-accent, #e04832);
+  border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(23, 32, 51, 0.06);
 }
 </style>

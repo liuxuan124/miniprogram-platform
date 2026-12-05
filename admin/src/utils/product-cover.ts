@@ -21,7 +21,12 @@ export function pickProductCoverUrl(item: Record<string, any> | null | undefined
   return url ? normalizeUploadUrl(url) : ''
 }
 
-/** 合并已保存快照与接口最新数据，封面优先取有值的一方 */
+function isPlaceholderProductName(name: unknown): boolean {
+  const s = String(name || '').trim()
+  return !s || /^商品\s*\d+$/.test(s)
+}
+
+/** 合并已保存快照与接口最新数据，封面/名称/价格均优先取真实有效值 */
 export function mergeProductRecord(
   saved: Record<string, any> | null | undefined,
   fresh: Record<string, any> | null | undefined,
@@ -39,9 +44,33 @@ export function mergeProductRecord(
     const imgs = fresh?.images?.length ? fresh.images : saved?.images
     if (Array.isArray(imgs) && imgs.length) merged.images = imgs
   }
-  merged.name = fresh?.name || fresh?.title || saved?.name || saved?.title || merged.name
-  if (fresh?.price != null && fresh?.price !== '') merged.price = fresh.price
-  if (fresh?.sales != null) merged.sales = fresh.sales
+  const freshName = String(fresh?.name || fresh?.title || '').trim()
+  const savedName = String(saved?.name || saved?.title || '').trim()
+  const bestName = !isPlaceholderProductName(freshName)
+    ? freshName
+    : !isPlaceholderProductName(savedName)
+      ? savedName
+      : freshName || savedName || String(merged.name || '')
+  merged.name = bestName
+  merged.title = bestName
+
+  if (fresh?.price != null && fresh?.price !== '') {
+    merged.price = fresh.price
+  } else if (saved?.price != null && saved?.price !== '') {
+    merged.price = saved.price
+  }
+
+  if (fresh?.originalPrice != null && fresh?.originalPrice !== '') {
+    merged.originalPrice = fresh.originalPrice
+  } else if (saved?.originalPrice != null && saved?.originalPrice !== '') {
+    merged.originalPrice = saved.originalPrice
+  }
+
+  if (fresh?.sales != null && fresh?.sales !== '') {
+    merged.sales = fresh.sales
+  } else if (saved?.sales != null && saved?.sales !== '') {
+    merged.sales = saved.sales
+  }
   return merged
 }
 

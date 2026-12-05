@@ -1029,15 +1029,39 @@
 }
 
 .bottom-bar.bottom-bar--warm .action-icon {
-  font-size: 34rpx;
+  font-size: 36rpx;
   line-height: 1;
   color: var(--ink-2, #6b5443);
 }
 
 .bottom-bar.bottom-bar--warm .action-text {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-2, #6b5443);
   white-space: nowrap;
+}
+
+/* 无评论输入框时：3 项均匀撑满底栏，浅底胶囊居中，消除靠左挤成一团的空白 */
+.bottom-bar.bottom-bar--warm.bottom-bar--no-input {
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+}
+
+.bottom-bar.bottom-bar--warm.bottom-bar--no-input .action-item,
+.bottom-bar.bottom-bar--warm.bottom-bar--no-input .action-item--warm {
+  flex: 1;
+  height: 72rpx;
+  border-radius: 999rpx;
+  background: rgba(120, 72, 40, 0.06);
+  gap: 10rpx;
+}
+
+.bottom-bar.bottom-bar--warm.bottom-bar--no-input .action-item--liked {
+  background: rgba(194, 65, 12, 0.1);
+}
+
+.bottom-bar.bottom-bar--warm.bottom-bar--no-input .action-item--star {
+  background: rgba(217, 119, 6, 0.1);
 }
 
 .bottom-bar.bottom-bar--warm .action-item.active .action-text,
@@ -1917,8 +1941,31 @@ page.is-article.theme-xhs,
 }
 
 /* 分享图标：小红书是蓝色圆形箭头 */
+.theme-xhs.theme-xhs .bottom-bar.bottom-bar--no-input {
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+}
+
+.theme-xhs.theme-xhs .bottom-bar.bottom-bar--no-input .action-item,
+.theme-xhs.theme-xhs .bottom-bar.bottom-bar--no-input .action-item--warm {
+  flex: 1;
+  height: 72rpx;
+  border-radius: 999rpx;
+  background: #f5f6f8;
+  gap: 10rpx;
+}
+
+.theme-xhs.theme-xhs .bottom-bar.bottom-bar--no-input .action-item--liked {
+  background: rgba(255, 46, 77, 0.08);
+}
+
+.theme-xhs.theme-xhs .bottom-bar.bottom-bar--no-input .action-item--star {
+  background: rgba(255, 122, 26, 0.09);
+}
+
 .theme-xhs.theme-xhs .bottom-bar .action-item:last-child .action-icon {
-  color: #3a7afe;
+  color: var(--xhs-ink-2, #61666d);
 }
 
 /* 未点赞/未收藏时的心与星：保持灰度，点了才变红/橙 */

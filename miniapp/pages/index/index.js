@@ -160,7 +160,7 @@ function pickWarmView(d) {
 }
 
 Page({
-  ...createSharePageConfig({ title: '暖阁｜慢一点，也很好' }),
+  ...createSharePageConfig({ title: '跨境墨太白｜实战与方法' }),
   data: {
     ...TAB_DSL_INITIAL,
     parityBatch: '',

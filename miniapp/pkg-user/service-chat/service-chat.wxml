@@ -1,60 +1,71 @@
 <page-meta page-style="{{themePageStyle}}" />
 <view class="svc-page">
   <view class="svc-header">
-    <view class="svc-header__main">
-      <text class="svc-header__title">暖阁客服 · 小助手</text>
-      <view class="svc-header__status">● 在线 · 平均 1 分钟回复</view>
+    <view class="svc-header__brand">
+      <view class="svc-header__seal warm-serif">墨</view>
+      <view class="svc-header__main">
+        <text class="svc-header__title">跨境墨太白客服</text>
+        <view class="svc-header__status">
+          <view class="svc-header__dot"></view>
+          <text>在线 · 工作日 9:00-21:00 快速响应</text>
+        </view>
+      </view>
     </view>
-    <text class="svc-join" bindtap="onJoin">加入读者群</text>
+    <view class="svc-join" bindtap="onJoin">服务说明</view>
   </view>
 
   <scroll-view scroll-y class="chat" scroll-into-view="{{scrollInto}}" scroll-with-animation>
     <view class="day">今天</view>
 
     <view class="sysbar">
-      <text>工作日 9:00-21:00 客服在线 · 非工作时间留言，我们会尽快回复</text>
-      <text>\n客服</text><text class="sysbar__b">不会索要支付密码或验证码</text><text>，谨防冒充</text>
+      <text>非工作时间留言，我们将在工作日优先回复 · 客服</text><text class="sysbar__b">不会索要支付密码或验证码</text>
     </view>
 
     <view class="delivery-card" wx:if="{{deliveryCard}}">
       <view class="delivery-card__head">
-        <text class="delivery-card__title">{{deliveryCard.isManualGuide ? '开通指引' : '自动发货'}}</text>
+        <text class="delivery-card__title">{{deliveryCard.isManualGuide ? '开通与交付指引' : '订单自动发货'}}</text>
         <text class="delivery-card__copy" wx:if="{{deliveryCard.content}}" bindtap="onCopyDelivery">复制内容</text>
       </view>
       <view class="delivery-card__name">{{deliveryCard.name}}</view>
       <view class="delivery-card__body" wx:if="{{deliveryCard.content}}">{{deliveryCard.content}}</view>
-      <view class="delivery-card__body" wx:else>{{deliveryCard.isManualGuide ? '支付已完成，开通指引稍后由客服发送给你。' : '支付已完成，可在下方直接咨询发货问题。'}}</view>
+      <view class="delivery-card__body" wx:else>{{deliveryCard.isManualGuide ? '支付已完成，请发送订单号或直接留言，客服将为您发送下载链接。' : '支付已完成，可在下方直接咨询发货或开票问题。'}}</view>
     </view>
 
     <block wx:for="{{messages}}" wx:key="id">
       <!-- text -->
       <view wx:if="{{item.type === 'text' || !item.type}}" id="m{{item.id}}" class="msg {{item.role === 'me' || item.role === 'user' ? 'me' : ''}}">
-        <image
-          wx:if="{{!item.hideAvatar}}"
-          class="av"
-          src="{{item.role === 'me' || item.role === 'user' ? meAvatar : botAvatar}}"
-          mode="aspectFill"
-        />
+        <block wx:if="{{!item.hideAvatar}}">
+          <image
+            wx:if="{{item.role === 'me' || item.role === 'user'}}"
+            class="av"
+            src="{{meAvatar}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="av av--bot warm-serif">墨</view>
+        </block>
         <view wx:else class="av av--ghost"></view>
         <view class="bb-wrap">
-          <view class="nm" wx:if="{{item.role !== 'me' && item.role !== 'user' && !item.hideAvatar}}">暖阁小助手</view>
+          <view class="nm" wx:if="{{item.role !== 'me' && item.role !== 'user' && !item.hideAvatar}}">墨太白客服</view>
           <view class="bb">{{item.text}}</view>
         </view>
       </view>
 
       <!-- order card -->
       <view wx:elif="{{item.type === 'ordcard'}}" id="m{{item.id}}" class="msg {{item.role === 'me' || item.role === 'user' ? 'me' : ''}}">
-        <image
-          wx:if="{{!item.hideAvatar}}"
-          class="av"
-          src="{{item.role === 'me' || item.role === 'user' ? meAvatar : botAvatar}}"
-          mode="aspectFill"
-        />
+        <block wx:if="{{!item.hideAvatar}}">
+          <image
+            wx:if="{{item.role === 'me' || item.role === 'user'}}"
+            class="av"
+            src="{{meAvatar}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="av av--bot warm-serif">墨</view>
+        </block>
         <view wx:else class="av av--ghost"></view>
         <view class="ordcard">
           <view class="ordcard__rw">
             <image class="ordcard__im" src="{{item.order.cover}}" mode="aspectFill" />
-            <view>
+            <view class="ordcard__tx">
               <view class="ordcard__h">{{item.order.title}}</view>
               <view class="ordcard__p">订单号 {{item.order.orderNo}}</view>
             </view>
@@ -68,12 +79,15 @@
 
       <!-- image -->
       <view wx:elif="{{item.type === 'imgmsg'}}" id="m{{item.id}}" class="msg {{item.role === 'me' || item.role === 'user' ? 'me' : ''}}">
-        <image
-          wx:if="{{!item.hideAvatar}}"
-          class="av"
-          src="{{item.role === 'me' || item.role === 'user' ? meAvatar : botAvatar}}"
-          mode="aspectFill"
-        />
+        <block wx:if="{{!item.hideAvatar}}">
+          <image
+            wx:if="{{item.role === 'me' || item.role === 'user'}}"
+            class="av"
+            src="{{meAvatar}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="av av--bot warm-serif">墨</view>
+        </block>
         <view wx:else class="av av--ghost"></view>
         <image class="imgmsg" src="{{item.imageUrl}}" mode="aspectFill" data-url="{{item.imageUrl}}" bindtap="onPreviewImg" />
       </view>
@@ -83,7 +97,7 @@
         <view class="actcard__h">{{item.act.title}}</view>
         <view class="actcard__p">{{item.act.desc}}</view>
         <view class="actcard__btns">
-          <view class="actcard__bt" bindtap="onJoin">{{item.act.primary || '立即进群'}}</view>
+          <view class="actcard__bt" bindtap="onJoin">{{item.act.primary || '服务说明'}}</view>
           <button class="actcard__bt ghost" open-type="contact" bindtap="onTransferHuman" style="margin:0;padding:0;border:0;line-height:68rpx">
             {{item.act.secondary || '转人工'}}
           </button>
@@ -163,32 +177,34 @@
 
       <!-- 文本 -->
       <view wx:else class="msg">
-        <view class="av av--ghost"></view>
+        <view class="av av--bot warm-serif">墨</view>
         <view class="bb-wrap">
           <view class="bb">{{item.text}}</view>
         </view>
       </view>
     </block>
 
-    <view class="typing" wx:if="{{typing || imAgentTyping}}">对方正在输入…</view>
-    <view id="mbot" style="height:24rpx"></view>
+    <view class="typing" wx:if="{{typing || imAgentTyping}}">客服正在输入…</view>
+    <view id="mbot" style="height:28rpx"></view>
   </scroll-view>
 
   <view class="inputbar">
     <view class="inputbar__rw">
-      <text class="inputbar__emoji" bindtap="onToggleEmoji">😊</text>
+      <view class="inputbar__icbtn" bindtap="onToggleEmoji">☺</view>
       <input
         class="inputbar__ipt"
         value="{{inputText}}"
-        placeholder="输入你的问题…"
+        placeholder="输入您的问题或订单号…"
+        placeholder-class="inputbar__ph"
         confirm-type="send"
         bindinput="onInput"
         bindconfirm="onSend"
         disabled="{{sending}}"
       />
       <view class="inputbar__send" wx:if="{{inputText}}" bindtap="onSend">发送</view>
-      <text class="inputbar__plus" wx:else>＋</text>
+      <view class="inputbar__icbtn {{showTools ? 'inputbar__icbtn--on' : ''}}" wx:else bindtap="onToggleTools">＋</view>
     </view>
+
     <view class="inputbar__emoji-panel" wx:if="{{showEmoji}}">
       <text
         wx:for="{{emojis}}"
@@ -198,13 +214,24 @@
         bindtap="onPickEmoji"
       >{{item}}</text>
     </view>
-    <view class="inputbar__tools">
-      <view class="tool" bindtap="onPickImage"><text class="tool__ic">🖼️</text>图片</view>
-      <view class="tool" bindtap="onPickOrder"><text class="tool__ic">🧾</text>发订单</view>
+
+    <view class="inputbar__tools" wx:if="{{showTools}}">
+      <view class="tool" bindtap="onPickImage">
+        <view class="tool__box">▣</view>
+        <text class="tool__lb">图片</text>
+      </view>
+      <view class="tool" bindtap="onPickOrder">
+        <view class="tool__box">▤</view>
+        <text class="tool__lb">发订单</text>
+      </view>
       <button class="tool tool--btn" open-type="contact" bindtap="onTransferHuman" style="margin:0;padding:0;border:0;background:transparent;line-height:1.2">
-        <text class="tool__ic">👤</text>转人工
+        <view class="tool__box">☏</view>
+        <text class="tool__lb">微信客服</text>
       </button>
-      <view class="tool" bindtap="onJoin"><text class="tool__ic">👥</text>进群</view>
+      <view class="tool" bindtap="onJoin">
+        <view class="tool__box">i</view>
+        <text class="tool__lb">服务说明</text>
+      </view>
     </view>
   </view>
 </view>

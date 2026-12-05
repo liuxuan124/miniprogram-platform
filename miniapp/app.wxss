@@ -119,6 +119,15 @@ view, text, image, button, input, textarea, scroll-view {
   -webkit-box-orient: vertical;
 }
 
+/* 移动端全局隐藏横向/纵向原生灰色滚动条，避免开发者工具/部分机型出现 PC 感滚动条 */
+scroll-view::-webkit-scrollbar,
+view::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
+
 .text-center {
   text-align: center;
 }

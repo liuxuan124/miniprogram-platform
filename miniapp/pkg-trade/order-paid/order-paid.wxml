@@ -29,7 +29,7 @@
   <view class="invite" wx:if="{{paymentConfirmed}}" bindtap="goShare">
     <view class="invite__h">把它分享给朋友 🎁</view>
     <view class="invite__p" wx:if="{{inviteCount}}">你已成功邀请 {{inviteCount}} 人。奖励天数以实际到账为准。</view>
-    <view class="invite__p" wx:else>邀请好友进入暖阁。奖励以实际到账为准，这里不展示示例天数。</view>
+    <view class="invite__p" wx:else>邀请好友进入跨境墨太白。奖励以实际到账为准，这里不展示示例天数。</view>
     <view class="invite__b2">生成分享海报</view>
   </view>
 

@@ -30,7 +30,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import draggable from 'vuedraggable'
 import MiniIcon from '@/components/mini/MiniIcon.vue'
-import LiveSimulator from '@/components/mini/LiveSimulator.vue'
 import SolutionStepPanel from '@/components/mini/SolutionStepPanel.vue'
 import PreviewContextSwitch from '@/components/mini/PreviewContextSwitch.vue'
 import {
@@ -77,9 +76,6 @@ import MiniH5QrDialog from '@/components/mini/MiniH5QrDialog.vue'
 // 系统页配置复用（2026-10-07）：与 /page-builder/mine、/page-builder/login 同一批组件
 import MinePageConfig from '@/components/miniapp-builder/MinePageConfig.vue'
 import LoginPageConfig from '@/components/miniapp-builder/LoginPageConfig.vue'
-// 预览组件（右侧随步骤切换用）
-import MinePagePreview from '@/components/miniapp-builder/MinePagePreview.vue'
-import LoginPagePreview from '@/components/miniapp-builder/LoginPagePreview.vue'
 // 系统页「页面样式 + 视觉主题」（2026-10-07 补充需求：不能只提供颜色编辑器）
 import MineStyleCards from '@/components/miniapp-builder/MineStyleCards.vue'
 import MineThemePicker from '@/components/miniapp-builder/MineThemePicker.vue'
@@ -133,36 +129,45 @@ const router = useRouter()
  *    🔴 2026-10-07 映射修正：`flags`（原「系统功能」）里的功能开关现在属于**第①步**，
  *       所以 `flags → solution`；`pages`（原「搭页面」）现在对应**第③步** `system`。
  */
-type TabKey = 'solution' | 'brand' | 'system' | 'nav' | 'preview' | 'publish'
+type TabKey = 'solution' | 'brand' | 'system' | 'nav' | 'publish'
 
 const WORKBENCH_TABS: Array<{ k: TabKey; t: string }> = [
-  { k: 'solution', t: '业务方案与能力' },
-  { k: 'brand', t: '品牌信息' },
+  { k: 'solution', t: '方案与能力' },
+  { k: 'brand', t: '品牌外观' },
   { k: 'system', t: '系统页' },
-  { k: 'nav', t: '导航配置' },
-  { k: 'preview', t: '预览检查' },
-  { k: 'publish', t: '检查与发布' },
+  { k: 'nav', t: '底部导航' },
+  { k: 'publish', t: '预览与发布' },
 ]
 
 /**
- * 六步流程。
- *
- * `need` 返回「这一步为什么没做完」，返回空串 = 已完成。
- * 🔴 步骤条的禁用**必须**由 need 驱动，不能另写一套判断 ——
- *    两套判断必然漂移，典型症状是"步骤条说可以点，点进去预览检查说有阻断"。
+ * 五步精简标签流（2026-11-25 合并原「预览检查」与「检查与发布」为「预览与发布」）。
+ * 全部留在工作台内切换，不跳离路由。
  */
 const STEPS = [
-  { n: 1, k: 'solution', t: '选业务方案与能力' },
-  { n: 2, k: 'brand', t: '配品牌' },
-  { n: 3, k: 'system', t: '配系统页' },
-  { n: 4, k: 'nav', t: '配导航' },
-  { n: 5, k: 'preview', t: '预览检查' },
-  { n: 6, k: 'publish', t: '检查与发布' },
+  { n: 1, k: 'solution', t: '方案与能力' },
+  { n: 2, k: 'brand', t: '品牌外观' },
+  { n: 3, k: 'system', t: '系统页' },
+  { n: 4, k: 'nav', t: '底部导航' },
+  { n: 5, k: 'publish', t: '预览与发布' },
 ] as const
 
 type StepKey = (typeof STEPS)[number]['k']
 
 const tab = ref<TabKey>('solution')
+
+/** 预览与发布页：身份/数据状态切换器默认折叠，保持预览区清爽 */
+const ctxSwitchOpen = ref(false)
+/** 内容体检全通过时默认折叠为一行摘要，有异常时自动展开 */
+const scanDetailOpen = ref(false)
+const hasScanIssues = computed(
+  () =>
+    !!preview.scanError.value ||
+    preview.scan.value.brokenLink > 0 ||
+    preview.scan.value.noname > 0 ||
+    preview.scan.value.emptyPage > 0 ||
+    preview.scan.value.offline > 0 ||
+    preview.mockLeaks.value.length > 0,
+)
 
 /**
  * 每一步的状态。
@@ -229,11 +234,9 @@ function stepState(k: StepKey): StepState {
       if (tabDirty.value) return 'attention'
       if (navIssues.value > 0) return 'attention'
       return tabs.value.length >= TABBAR_MIN ? 'done' : 'todo'
-    case 'preview':
+    case 'publish':
       if (!preview.preflightKnown.value) return 'attention'
       if (preview.blockers.value.length) return 'attention'
-      return 'done'
-    case 'publish':
       return preview.canPublish.value ? 'done' : 'attention'
     default:
       return 'todo'
@@ -263,11 +266,9 @@ function stepReason(k: StepKey): string {
       if (navIssues.value > 0) return `底部导航有 ${navIssues.value} 个问题`
       if (tabs.value.length < TABBAR_MIN) return `底部导航少于 ${TABBAR_MIN} 个入口`
       return ''
-    case 'preview':
+    case 'publish':
       if (preview.blockers.value.length) return `有 ${preview.blockers.value.length} 个阻断项`
       if (!preview.preflightKnown.value) return '发布预检结果未知'
-      return ''
-    case 'publish':
       return preview.canPublish.value ? '' : '还不能发布'
     default:
       return ''
@@ -326,6 +327,7 @@ async function initTab() {
     pages: 'system',
     flags: 'solution',
     releases: 'publish',
+    preview: 'publish',
   }
   const normalized = (LEGACY[q] || q) as TabKey
 
@@ -365,6 +367,10 @@ const stepDone = computed<Record<string, boolean>>(() => {
 function goStep(k: StepKey) {
   if (!STEPS.some((x) => x.k === k)) return
   tab.value = k as TabKey
+  // 进入「预览与发布」时强制刷新预检与未发布改动，避免停留在打开页面时的旧快照
+  if (k === 'publish') {
+    void preview.load()
+  }
 }
 
 /** 上一步 / 下一步（底部操作条用） */
@@ -398,7 +404,12 @@ function goIssueTarget(to?: string) {
   if (raw.startsWith('/mini/workbench')) {
     const q = raw.includes('?') ? raw.slice(raw.indexOf('?') + 1) : ''
     const tabKey = new URLSearchParams(q).get('tab') || ''
-    const LEGACY: Record<string, TabKey> = { pages: 'system', flags: 'solution', releases: 'publish' }
+    const LEGACY: Record<string, TabKey> = {
+      pages: 'system',
+      flags: 'solution',
+      releases: 'publish',
+      preview: 'publish',
+    }
     const normalized = (LEGACY[tabKey] || tabKey) as TabKey
     if (WORKBENCH_TABS.some((x) => x.k === normalized)) {
       goStep(normalized as never)
@@ -447,6 +458,7 @@ async function onSolutionApplied(payload: {
   // 能力已写进 plugins → 重新读配置，让系统页提示与步骤状态跟上
   await reloadFeatures()
   void refreshMiniPending(true)
+  void preview.load()
 
   const bits: string[] = []
   if (payload.enabled) bits.push(`开启 ${payload.enabled} 项能力`)
@@ -528,8 +540,9 @@ const previewScopeText = computed(() => {
   return bits.join(' · ')
 })
 
-/** 提醒默认折叠：它不影响"能不能发"，不该抢阻断项的注意力 */
+/** 风险提醒默认折叠；参考说明（非阻断建议）降为不占眼的默认折叠灰字 */
 const warnOpen = ref(false)
+const adviceOpen = ref(false)
 
 /**
  * 草稿里动了、但**不会随本次发布上线**的条数（未绑定导航的页面有未发布版本）。
@@ -562,9 +575,6 @@ const configMap = ref<Record<string, unknown>>({})
 const tabs = ref<NavTab[]>([])
 const tabDirty = ref(false)
 const tabSaving = ref(false)
-const simActiveIdx = ref(0)
-/** 模拟器缩放 */
-const zoom = ref<'75' | '100'>('100')
 
 /** 拖拽用的可写副本；带 __key 供 draggable 稳定追踪 */
 const sortableTabs = ref<Array<NavTab & { __key: string }>>([])
@@ -659,6 +669,7 @@ async function persistTabs(list?: Array<NavTab & { __key: string }>) {
     tabBaseline.value = tabsFingerprint(sortableTabs.value)
     tabDirty.value = false
     void refreshMiniPending(true)
+    void preview.load()
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : '导航保存失败')
   } finally {
@@ -1107,8 +1118,6 @@ const previewHintText = computed(() => {
       return '正在预览品牌（名称 / Logo / 主色）在小程序里的效果'
     case 'nav':
       return '正在预览底部导航与入口顺序'
-    case 'preview':
-      return '完整预览（草稿口径），可切换身份与数据状态'
     default:
       return '实时预览品牌与底部导航'
   }
@@ -1249,6 +1258,7 @@ async function saveSystemPages(quiet = false): Promise<boolean> {
     // 保存成功后重取基线：否则保存完仍显示"待保存"
     sysBaseline.value = sysFingerprint()
     void refreshMiniPending(true)
+    void preview.load()
     /*
      * 🔴 2026-10-11 改文案：原来写「存入草稿 · 到「版本管理」发布后生效」，
      *    与后端实际行为不符 —— 品牌/主题/系统页这三个键
@@ -1444,6 +1454,7 @@ async function saveBrand(opts: { auto?: boolean } = {}) {
     brandSaveState.value = 'saved'
     autoSaveFailNotified = false
     void refreshMiniPending(true)
+    void preview.load()
     /*
      * 🔴 文案同 `saveSystemPages()`：品牌/主题键属于运行期配置键，
      *    端上 online 视图读的是 `mp_system_config` 表值，
@@ -1666,7 +1677,7 @@ function tabBadge(k: TabKey): string {
   }
   // 第③步自己的提示改为「系统页有未保存改动」
   if (k === 'system' && sysDirty.value) return 'var(--saas-warn)'
-  if (k === 'preview' || k === 'publish') {
+  if (k === 'publish') {
     if (!preview.preflightKnown.value) return 'var(--saas-warn)'
     if (preview.blockers.value.length) return 'var(--saas-danger)'
   }
@@ -1724,7 +1735,11 @@ function markWorkbenchHost(on: boolean) {
   if (el) el.classList.toggle('sol-wb-host', on)
 }
 onMounted(() => markWorkbenchHost(true))
-onActivated(() => markWorkbenchHost(true))
+onActivated(() => {
+  markWorkbenchHost(true)
+  // 从其他页面（如装修器）切回 keep-alive 工作台时刷新发布检查状态
+  if (!loading.value) void preview.load()
+})
 onDeactivated(() => markWorkbenchHost(false))
 onUnmounted(() => markWorkbenchHost(false))
 
@@ -1784,14 +1799,13 @@ window.addEventListener('beforeunload', onBeforeUnload)
 
 <template>
   <div class="ap-hub">
-    <!-- 左：配置面板 -->
+    <!-- 主配置区（全工作台单栏，真机预览统一收口在「预览与发布」） -->
     <section class="ap-main">
       <header class="ap-bar">
         <div>
           <h1 class="saas-title">搭建工作台</h1>
           <p class="saas-cap">
-            配置品牌、系统功能与底部导航，并在这里预览与检查。
-            改动存入草稿，到「版本管理」发布后生效。
+            统一配置品牌、系统页与底部导航，确认预览后即可一键发布。
           </p>
         </div>
         <!--
@@ -1868,24 +1882,35 @@ window.addEventListener('beforeunload', onBeforeUnload)
         每一步显示：序号 / 状态（未配置·已配置·需处理）/ 需要处理时的原因。
         原因**常驻一行**，不靠 tooltip —— 触屏上没有悬停。
       -->
-      <nav class="ap-steps" aria-label="搭建流程">
+      <nav class="ap-tabs" role="tablist" aria-label="搭建工作台标签">
         <button
           v-for="s in STEPS"
           :key="s.k"
           type="button"
-          class="ap-step"
+          role="tab"
+          class="ap-tab"
           :class="[`is-${stepStates[s.k]}`, { 'is-on': tab === s.k }]"
+          :aria-selected="tab === s.k"
           :title="stepReason(s.k) || STEP_STATE_LABEL[stepStates[s.k]]"
           @click="goStep(s.k)"
         >
-          <span class="ap-step__n">
-            <MiniIcon v-if="stepStates[s.k] === 'done'" name="check" :size="11" />
-            <MiniIcon v-else-if="stepStates[s.k] === 'attention'" name="warn" :size="11" />
-            <template v-else>{{ s.n }}</template>
+          <span
+            v-if="stepStates[s.k] === 'attention'"
+            class="ap-tab__dot is-warn"
+            aria-hidden="true"
+          />
+          <span
+            v-else-if="stepStates[s.k] === 'done'"
+            class="ap-tab__dot is-ok"
+            aria-hidden="true"
+          />
+          <span class="ap-tab__label">{{ s.t }}</span>
+          <span
+            v-if="s.k === 'publish' && preview.wb.facts.value.publishableCount > 0"
+            class="ap-tab__badge"
+          >
+            {{ preview.wb.facts.value.publishableCount }}
           </span>
-          <span class="ap-step__t">{{ s.t }}</span>
-          <!-- 未完成原因常驻一行，不用悬停：悬停在触屏上不存在 -->
-          <span v-if="stepReason(s.k)" class="ap-step__why">{{ stepReason(s.k) }}</span>
         </button>
       </nav>
 
@@ -2063,14 +2088,6 @@ window.addEventListener('beforeunload', onBeforeUnload)
                 </div>
 
                 <div class="ap-ops">
-                  <button
-                    type="button"
-                    class="saas-btn saas-btn--sm saas-btn--icon saas-btn--ghost"
-                    title="在小程序里预览这个入口"
-                    @click="simActiveIdx = i"
-                  >
-                    <MiniIcon name="eye" :size="13" />
-                  </button>
                   <button
                     type="button"
                     class="saas-btn saas-btn--sm saas-btn--icon saas-btn--ghost"
@@ -2375,8 +2392,7 @@ window.addEventListener('beforeunload', onBeforeUnload)
               -->
               <div class="saas-panel__hint">
                 内置页面（小程序里必须有、但不进装修器）。
-                保存后小程序端下次拉取配置即生效（端上缓存最长 10 分钟）；
-                右侧是<strong>本页草稿预览</strong>，未保存也会跟着变。
+                保存后小程序端下次拉取配置即生效（端上缓存最长 10 分钟），可在「预览与发布」查看真机效果。
               </div>
             </div>
           </div>
@@ -2499,548 +2515,316 @@ window.addEventListener('beforeunload', onBeforeUnload)
         </div>
       </div>
 
-      <!-- ── Tab 4：预览检查 ──────────────────────────────────────────────
-           配置完直接在这里验证与放行，不再跳去另一个页面。 -->
-      <div v-if="!loading && tab === 'preview'" class="ap-panel">
-        <!-- 发布资格 -->
-        <div class="saas-panel">
-          <div class="saas-panel__hd">
-            <div>
-              <!-- 静态标题给"这是什么"，动态结论给"现在怎样"。
-                   只有动态结论的话，用户扫一眼不知道这块是干什么的。 -->
-              <div class="saas-panel__title">发布前检查</div>
-              <div class="ap-verdict">{{ preview.verdictTitle.value }}</div>
-              <div class="saas-panel__hint">{{ preview.verdictDesc.value }}</div>
-            </div>
-            <!--
-              🔴 CTA 闭环（2026-10-06）+ 去重（2026-10-12）：
-              2026-10-06 把「去版本管理发布」提到这里，解决的是「看完检查要往下滚才能发布」。
-              但那让第⑤步与第⑥步「检查与发布」各有一个发布入口，且这里**直接跳版本管理、
-              绕过第⑥步的发布前确认**。现在这一步只负责「检查 → 去下一步」，
-              真正的发布决策（含确认弹窗与阻断项复核）统一在第⑥步。
-            -->
-            <div class="ap-check__cta">
-              <button
-                type="button"
-                class="saas-btn saas-btn--primary saas-btn--sm"
-                :disabled="!preview.canPublish.value || !preview.wb.facts.value.publishableCount"
-                :title="
-                  !preview.canPublish.value
-                    ? '有阻断项或检查服务不可用，先处理左侧问题'
-                    : !preview.wb.facts.value.publishableCount
-                      ? '当前没有待发布改动'
-                      : '进入第 6 步「检查与发布」确认后再发布'
-                "
-                @click="goStep('publish')"
-              >
-                <MiniIcon name="chev" :size="13" />
-                {{ preview.wb.facts.value.publishableCount ? '去检查与发布' : '无待发布改动' }}
-              </button>
-              <button
-                type="button"
-                class="saas-btn saas-btn--sm"
-                :disabled="preview.loading.value"
-                @click="preview.load()"
-              >
-                重新检查
-              </button>
-            </div>
-          </div>
-
-          <div class="saas-panel__bd ap-check">
-            <!-- 检查服务不可用：不能显示「0 阻断」 -->
-            <div v-if="!preview.preflightKnown.value" class="saas-note saas-note--warn">
-              <MiniIcon name="warn" :size="15" />
-              <span>发布前检查服务暂时不可用，<b>无法确认</b>是否可以发布。请稍后重试。</span>
-            </div>
-
-            <!-- 体检与发布资格矛盾时必须点破，不能装作没事 -->
-            <div v-if="preview.scanConflict.value" class="saas-note saas-note--warn">
-              <MiniIcon name="warn" :size="15" />
-              <span>{{ preview.scanConflict.value }}</span>
-            </div>
-
-            <!-- 阻断项 -->
-            <div v-if="preview.blockers.value.length" class="ap-issues">
-              <div class="ap-issues__hd">
-                <span class="ap-issues__n">{{ preview.blockers.value.length }}</span> 个阻断项
-                <span class="saas-cap">处理完才能发布</span>
+      <!-- ── 预览与发布（合并原第⑤步预览检查 + 第⑥步检查与发布）──────────────
+           左栏：发布检查与一键发布；右栏：唯一一台真机预览（不再出现双手机）。 -->
+      <div v-if="!loading && tab === 'publish'" class="ap-pub-grid">
+        <div class="ap-pub-left">
+          <!-- 核心卡片：发布检查与发布 -->
+          <div class="saas-panel">
+            <div class="saas-panel__hd">
+              <div>
+                <div class="saas-panel__title">发布本次配置</div>
+                <div class="saas-panel__hint">
+                  {{ preview.verdictTitle.value }} · 发布后用户下次打开小程序即生效
+                </div>
               </div>
-              <div v-for="(b, i) in preview.blockers.value" :key="`b${i}`" class="ap-issue is-danger">
-                <MiniIcon name="x" :size="13" />
-                <span class="saas-grow">{{ b.text }}</span>
+              <div class="ap-check__cta">
                 <button
-                  v-if="b.action?.to"
                   type="button"
                   class="saas-btn saas-btn--sm"
-                  @click="goIssueTarget(b.action.to)"
+                  :disabled="preview.loading.value"
+                  @click="preview.load()"
                 >
-                  修复
+                  重新检查
+                </button>
+                <button
+                  type="button"
+                  class="saas-btn saas-btn--primary"
+                  :disabled="!preview.canPublish.value || !preview.wb.facts.value.publishableCount || publishing"
+                  @click="goPublish"
+                >
+                  <MiniIcon name="upload" :size="14" />{{ publishing ? '发布中…' : '去发布' }}
                 </button>
               </div>
             </div>
 
-            <div v-else-if="preview.preflightKnown.value" class="saas-note saas-note--success">
-              <MiniIcon name="check" :size="15" />
-              <span>没有阻断发布的问题。</span>
-            </div>
-
-            <!-- 提醒：折叠时露出前 2 条。
-                 🔴 2026-10-06 修正：原来默认全折叠，标题只写「7 条提醒」，
-                    下方内容体检却四项都是 0 —— 运营看到的是「要发 7 个问题，但检查说没问题」，
-                    完全不知道该不该发。现在收起时也把前 2 条亮出来，
-                    让人知道提醒是关于什么的。 -->
-            <div v-if="preview.warnings.value.length" class="ap-issues">
-              <button type="button" class="ap-issues__toggle" @click="warnOpen = !warnOpen">
-                <span class="ap-issues__n ap-issues__n--warn">{{ preview.warnings.value.length }}</span>
-                条提醒
-                <span class="saas-cap">{{ warnOpen ? '收起' : '展开全部' }}</span>
-                <MiniIcon :name="warnOpen ? 'chev' : 'down'" :size="13" />
-              </button>
-              <!-- 收起时也展示前 2 条（高危优先），不逼用户点开才知道内容 -->
-              <div v-for="(w, i) in (warnOpen
-                ? preview.warnings.value
-                : preview.warnings.value.slice(0, 2))" :key="`w${i}`" class="ap-issue is-warn">
-                <MiniIcon name="warn" :size="13" />
-                <span class="saas-grow">{{ w.text }}</span>
-                <button
-                  v-if="w.action?.to"
-                  type="button"
-                  class="saas-btn saas-btn--sm"
-                  @click="goIssueTarget(w.action.to)"
-                >
-                  {{ w.action.label || '立即修复' }}
-                </button>
+            <div class="saas-panel__bd ap-check">
+              <!-- 预检未知：不能显示"0 个问题" -->
+              <div v-if="!preview.preflightKnown.value" class="saas-note saas-note--warn">
+                <MiniIcon name="warn" :size="15" />
+                <span>
+                  发布预检结果未知（接口未返回）。<b>这不等于没有问题</b>，请稍后重试或联系管理员。
+                </span>
               </div>
-              <p v-if="!warnOpen && preview.warnings.value.length > 2" class="ap-issues__more">
-                还有 {{ preview.warnings.value.length - 2 }} 条，点击展开
+
+              <!-- 体检与发布资格矛盾时点破 -->
+              <div v-if="preview.scanConflict.value" class="saas-note saas-note--warn">
+                <MiniIcon name="warn" :size="15" />
+                <span>{{ preview.scanConflict.value }}</span>
+              </div>
+
+              <!-- 三项核心发布指标 -->
+              <div v-if="preview.preflightKnown.value" class="ap-pub-metrics">
+                <div class="ap-pub-metric">
+                  <span class="ap-pub-metric__k">阻断问题</span>
+                  <strong class="ap-pub-metric__v" :class="{ 'is-bad': preview.blockers.value.length }">
+                    {{ preview.blockers.value.length }} 项
+                  </strong>
+                </div>
+                <div class="ap-pub-metric">
+                  <span class="ap-pub-metric__k">风险提醒</span>
+                  <strong class="ap-pub-metric__v" :class="{ 'is-warn': preview.risks.value.length }">
+                    {{ preview.risks.value.length }} 项
+                  </strong>
+                </div>
+                <div class="ap-pub-metric">
+                  <span class="ap-pub-metric__k">未发布改动</span>
+                  <strong
+                    class="ap-pub-metric__v"
+                    :class="{ 'is-accent': preview.wb.facts.value.publishableCount > 0 }"
+                  >
+                    {{ preview.wb.facts.value.publishableCount }} 项
+                  </strong>
+                </div>
+              </div>
+
+              <p v-if="unboundedPendingCount > 0" class="ap-pub__extra">
+                另有 {{ unboundedPendingCount }} 项来自未绑定导航的页面，不会随本次发布上线
               </p>
-            </div>
-          </div>
-        </div>
 
-        <!-- 内容体检 -->
-        <div class="saas-panel">
-          <div class="saas-panel__hd">
-            <div>
-              <div class="saas-panel__title">内容体检</div>
-              <div class="saas-panel__hint">扫描导航失效、缺名称与已下线页面</div>
-            </div>
-          </div>
-
-          <div class="saas-panel__bd">
-            <!-- 🔴 读取失败时不能显示 0，那会被误读成"没有问题" -->
-            <div v-if="preview.scanError.value" class="saas-note saas-note--danger">
-              <MiniIcon name="warn" :size="15" />
-              <span>
-                页面清单读取失败：{{ preview.scanError.value }}
-                <b>体检结果不可用</b>，这不是"没有问题"。
-              </span>
-            </div>
-
-            <template v-else>
-              <div class="ap-scan">
-                <div class="ap-scan__cell">
-                  <span class="saas-cap">失效导航</span>
-                  <strong :class="preview.scan.value.brokenLink ? 'bad' : 'good'">
-                    {{ preview.scan.value.brokenLink }}
-                  </strong>
+              <!-- 阻断项明细 -->
+              <div v-if="preview.blockers.value.length" class="ap-issues">
+                <div class="ap-issues__hd">
+                  <span class="ap-issues__n">{{ preview.blockers.value.length }}</span> 个阻断项
+                  <span class="saas-cap">处理完才能发布</span>
                 </div>
-                <div class="ap-scan__cell">
-                  <span class="saas-cap">缺名称</span>
-                  <strong :class="preview.scan.value.noname ? 'warn' : 'good'">
-                    {{ preview.scan.value.noname }}
-                  </strong>
-                </div>
-                <div class="ap-scan__cell">
-                  <span class="saas-cap">可疑空页</span>
-                  <strong :class="preview.scan.value.emptyPage ? 'warn' : 'good'">
-                    {{ preview.scan.value.emptyPage }}
-                  </strong>
-                </div>
-                <div class="ap-scan__cell">
-                  <span class="saas-cap">已下线</span>
-                  <strong :class="preview.scan.value.offline ? 'warn' : 'good'">
-                    {{ preview.scan.value.offline }}
-                  </strong>
-                </div>
-                <!-- 🔴 占位内容单独一格（2026-10-06 新增）。
-                     前四格是"结构问题"（链接/命名/上下线），这一格是"内容问题"：
-                     研发演示数据漏到用户可见页面。性质不同，不能混在同一组里。 -->
-                <div class="ap-scan__cell" :class="{ 'ap-scan__cell--alert': preview.mockLeaks.value.length }">
-                  <span class="saas-cap">占位内容</span>
-                  <strong :class="preview.mockLeaks.value.length ? 'bad' : 'good'">
-                    {{ preview.mockLeaks.value.length }}
-                  </strong>
+                <div v-for="(b, i) in preview.blockers.value" :key="`pb${i}`" class="ap-issue is-danger">
+                  <MiniIcon name="x" :size="13" />
+                  <span class="saas-grow">{{ b.text }}</span>
+                  <button
+                    v-if="b.action?.to"
+                    type="button"
+                    class="saas-btn saas-btn--sm"
+                    @click="goIssueTarget(b.action.to)"
+                  >
+                    {{ b.action.label || '去处理' }}
+                  </button>
                 </div>
               </div>
 
-              <!-- 占位内容明细：必须列出具体是哪几页，光给数字等于让人猜 -->
-              <div v-if="preview.mockLeaks.value.length" class="ap-scan__leak">
-                <div class="ap-scan__leak-hd">
+              <!-- 风险提醒（与上方「风险提醒 N 项」同口径，有才展示） -->
+              <div v-if="preview.risks.value.length" class="ap-issues">
+                <button type="button" class="ap-issues__toggle" @click="warnOpen = !warnOpen">
+                  <span class="ap-issues__n ap-issues__n--warn">{{ preview.risks.value.length }}</span>
+                  条风险提醒
+                  <span class="saas-cap">{{ warnOpen ? '收起' : '展开全部' }}</span>
+                  <MiniIcon :name="warnOpen ? 'chev' : 'down'" :size="13" />
+                </button>
+                <div
+                  v-for="(w, i) in (warnOpen ? preview.risks.value : preview.risks.value.slice(0, 2))"
+                  :key="`w${i}`"
+                  class="ap-issue is-warn"
+                >
                   <MiniIcon name="warn" :size="13" />
-                  检测到未清理的示例/占位内容，发布后用户会看到
+                  <span class="saas-grow">{{ w.text }}</span>
+                  <button
+                    v-if="w.action?.to"
+                    type="button"
+                    class="saas-btn saas-btn--sm"
+                    @click="goIssueTarget(w.action.to)"
+                  >
+                    {{ w.action.label || '去处理' }}
+                  </button>
                 </div>
-                <ul>
-                  <li v-for="(d, i) in preview.mockLeaks.value" :key="i">{{ d }}</li>
+                <p v-if="!warnOpen && preview.risks.value.length > 2" class="ap-issues__more">
+                  还有 {{ preview.risks.value.length - 2 }} 条，点击展开
+                </p>
+              </div>
+
+              <!-- 优化建议/参考说明（不影响发布，默认折叠为不占眼的灰字） -->
+              <div v-if="preview.advices.value.length" class="ap-advices">
+                <button type="button" class="ap-advices__toggle" @click="adviceOpen = !adviceOpen">
+                  <MiniIcon name="info" :size="13" />
+                  <span>{{ preview.advices.value.length }} 条参考说明（不影响发布）</span>
+                  <span class="ap-advices__act">{{ adviceOpen ? '收起' : '查看' }}</span>
+                </button>
+                <ul v-if="adviceOpen" class="ap-advices__list">
+                  <li v-for="(a, i) in preview.advices.value" :key="`a${i}`" class="ap-advices__item">
+                    <span>{{ a.text }}</span>
+                    <button
+                      v-if="a.action?.to"
+                      type="button"
+                      class="linkbtn"
+                      @click="goIssueTarget(a.action.to)"
+                    >
+                      {{ a.action.label || '查看' }}
+                    </button>
+                  </li>
                 </ul>
               </div>
 
-              <ul v-if="preview.scan.value.details.length" class="ap-scan__list">
-                <li v-for="(d, i) in preview.scan.value.details" :key="i">{{ d }}</li>
-              </ul>
+              <!-- 底部状态提示 + 版本管理入口 -->
+              <div class="ap-pub-foot">
+                <span v-if="!preview.canPublish.value" class="ap-pub__blocked">
+                  还有阻断项没处理，处理完才能发布。
+                </span>
+                <span v-else-if="!preview.wb.facts.value.publishableCount" class="ap-pub__blocked">
+                  没有未发布的改动，无需发布。
+                </span>
+                <span v-else class="ap-pub__ready">
+                  <MiniIcon name="check" :size="14" />
+                  已就绪，点击右上角「去发布」即可上线。
+                </span>
+                <span class="ap-pub__note">
+                  发布记录与回滚在
+                  <button type="button" class="linkbtn" @click="router.push('/mini/versions')">版本管理</button>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 内容体检：全通过时折叠为一行绿勾摘要，有异常时自动展开 -->
+          <div class="saas-panel">
+            <div v-if="!hasScanIssues && !scanDetailOpen" class="saas-panel__bd ap-scan-ok">
+              <span class="ap-scan-ok__txt">
+                <MiniIcon name="check" :size="14" />
+                内容体检通过 · 无失效导航、空页或占位内容
+              </span>
+              <button type="button" class="linkbtn" @click="scanDetailOpen = true">查看明细</button>
+            </div>
+
+            <template v-else>
+              <div class="saas-panel__hd">
+                <div>
+                  <div class="saas-panel__title">内容体检</div>
+                  <div class="saas-panel__hint">扫描导航失效、缺名称、空页与占位内容</div>
+                </div>
+                <button
+                  v-if="!hasScanIssues"
+                  type="button"
+                  class="linkbtn"
+                  @click="scanDetailOpen = false"
+                >
+                  收起
+                </button>
+              </div>
+              <div class="saas-panel__bd">
+                <div v-if="preview.scanError.value" class="saas-note saas-note--danger">
+                  <MiniIcon name="warn" :size="15" />
+                  <span>
+                    页面清单读取失败：{{ preview.scanError.value }}
+                    <b>体检结果不可用</b>，这不是"没有问题"。
+                  </span>
+                </div>
+                <template v-else>
+                  <div class="ap-scan">
+                    <div class="ap-scan__cell">
+                      <span class="saas-cap">失效导航</span>
+                      <strong :class="preview.scan.value.brokenLink ? 'bad' : 'good'">
+                        {{ preview.scan.value.brokenLink }}
+                      </strong>
+                    </div>
+                    <div class="ap-scan__cell">
+                      <span class="saas-cap">缺名称</span>
+                      <strong :class="preview.scan.value.noname ? 'warn' : 'good'">
+                        {{ preview.scan.value.noname }}
+                      </strong>
+                    </div>
+                    <div class="ap-scan__cell">
+                      <span class="saas-cap">可疑空页</span>
+                      <strong :class="preview.scan.value.emptyPage ? 'warn' : 'good'">
+                        {{ preview.scan.value.emptyPage }}
+                      </strong>
+                    </div>
+                    <div class="ap-scan__cell">
+                      <span class="saas-cap">已下线</span>
+                      <strong :class="preview.scan.value.offline ? 'warn' : 'good'">
+                        {{ preview.scan.value.offline }}
+                      </strong>
+                    </div>
+                    <div class="ap-scan__cell" :class="{ 'ap-scan__cell--alert': preview.mockLeaks.value.length }">
+                      <span class="saas-cap">占位内容</span>
+                      <strong :class="preview.mockLeaks.value.length ? 'bad' : 'good'">
+                        {{ preview.mockLeaks.value.length }}
+                      </strong>
+                    </div>
+                  </div>
+                  <div v-if="preview.mockLeaks.value.length" class="ap-scan__leak">
+                    <div class="ap-scan__leak-hd">
+                      <MiniIcon name="warn" :size="13" />
+                      检测到未清理的示例/占位内容，发布后用户会看到
+                    </div>
+                    <ul>
+                      <li v-for="(d, i) in preview.mockLeaks.value" :key="i">{{ d }}</li>
+                    </ul>
+                  </div>
+                  <ul v-if="preview.scan.value.details.length" class="ap-scan__list">
+                    <li v-for="(d, i) in preview.scan.value.details" :key="i">{{ d }}</li>
+                  </ul>
+                </template>
+              </div>
             </template>
           </div>
         </div>
 
-        <!-- 预览 -->
-        <div class="saas-panel">
-          <div class="saas-panel__hd">
-            <div>
-              <div class="saas-panel__title">草稿 / 线上预览</div>
-              <div class="saas-panel__hint">草稿含未发布改动；线上是用户当前看到的样子</div>
-            </div>
-            <!--
-              🔴 2026-10-12：原来这里还有一个「手机预览」按钮，与预览框底部的
-              「扫码在手机上看」是两个入口做同一件事。现在统一收到预览下方的
-              紧凑操作行里，头部不再放动作。
-            -->
-          </div>
-          <div class="saas-panel__bd">
-            <!--
-              🔴 身份 / 数据状态切换器放在预览框**上方**而不是塞进 DevicePreview：
-              它改的是 iframe 的 URL（靠 previewKey 强制重建），
-              放进手机壳里会造成"控件在手机画面里"的错觉 ——
-              用户会以为那是小程序的一部分。
-            -->
-            <div class="ap-ctx">
-              <PreviewContextSwitch
-                :identity="preview.previewIdentity.value"
-                :data-state="preview.previewDataState.value"
-                @update:identity="preview.previewIdentity.value = $event"
-                @update:data-state="preview.previewDataState.value = $event"
-              />
-            </div>
-            <!-- 🔴 DevicePreview 自己管草稿/线上切换（内部状态），
-                 所以这里传两个 URL 由它内部决定，不在外面再做一个 seg 假装联动。
-                 外面那个 seg 会和它的内部状态不一致 —— 那是假的联动。
-                 🔴 2026-10-12：新增 `mode-change` 把内部口径同步出来，
-                 否则「复制预览链接 / 二维码」只能猜一个口径，
-                 会出现「看着线上、复制出来却是草稿链接」。 -->
-            <div class="ap-preview">
-              <DevicePreview
-                :preview-url="preview.previewUrl.value"
-                :preview-url-live="preview.previewUrlLive.value"
-                :iframe-key="preview.previewKey.value"
-                :show-mode-switch="true"
-                :show-qr="false"
-                @scan="qrVisible = true"
-                @mode-change="previewShownMode = $event"
-              />
-            </div>
-
-            <!--
-              🔴 2026-10-12：紧凑操作行。
-              改前的「扫码在手机上看」是 DevicePreview 里一个 `width:100%` 的按钮，
-              在 320px 卡片里横跨整张卡、像一条横幅；扫码与复制还绑在同一个动作链上
-              （复制只在二维码弹窗里，用户以为扫码＝复制）。现在拆成两个并列按钮：
-              扫码只开弹窗、复制只复制。
-            -->
-            <div class="ap-actions">
+        <!-- 右栏：唯一一台真机预览（sticky 吸顶） -->
+        <div class="ap-pub-right">
+          <div class="saas-panel">
+            <div class="saas-panel__hd">
+              <div>
+                <div class="saas-panel__title">真机效果预览</div>
+                <div class="saas-panel__hint">草稿含未发布改动；线上为用户当前所见</div>
+              </div>
               <button
                 type="button"
-                class="saas-btn ap-actions__btn"
-                @click="qrVisible = true"
+                class="saas-btn saas-btn--sm"
+                @click="ctxSwitchOpen = !ctxSwitchOpen"
               >
-                <MiniIcon name="qr" :size="15" />手机扫码预览
-              </button>
-              <button
-                type="button"
-                class="saas-btn ap-actions__btn"
-                @click="copyPreviewLink"
-              >
-                <MiniIcon name="copy" :size="15" />复制预览链接
+                {{ ctxSwitchOpen ? '收起模拟条件' : '身份/数据模拟' }}
               </button>
             </div>
-            <!-- 当前预览版本 + 未发布改动数量（口径跟随预览框实际显示的那一份） -->
-            <p class="ap-actions__hint">{{ previewScopeText }}</p>
-          </div>
-        </div>
-
-        <!-- 待发布改动 -->
-        <div class="saas-panel">
-          <div class="saas-panel__hd">
-            <div>
-              <div class="saas-panel__title">待发布改动</div>
-              <div class="saas-panel__hint">改动已存草稿，发布后才会影响线上</div>
-            </div>
-          </div>
-          <!--
-            🔴 2026-10-12：这里原来有一个 primary 的「去版本管理发布」，
-            与第⑥步「检查与发布」里的「去发布」是同一个动作的两个入口 ——
-            而且第⑤步这个入口**绕过了发布前检查**（直接跳版本管理）。
-            现在只留改动摘要，发布统一走第⑥步。
-          -->
-          <div class="saas-panel__bd">
-            <div class="ap-summary">
-              <div
-                class="ap-summary__num"
-                :class="preview.wb.facts.value.pendingCount ? 'is-pending' : 'is-clean'"
-              >
-                {{ preview.wb.facts.value.pendingCount || 0 }}
+            <div class="saas-panel__bd">
+              <div v-if="ctxSwitchOpen" class="ap-ctx">
+                <PreviewContextSwitch
+                  :identity="preview.previewIdentity.value"
+                  :data-state="preview.previewDataState.value"
+                  @update:identity="preview.previewIdentity.value = $event"
+                  @update:data-state="preview.previewDataState.value = $event"
+                />
               </div>
-              <div class="ap-summary__txt">
-                <b>
-                  {{ preview.wb.facts.value.pendingCount
-                    ? '项改动待发布'
-                    : '暂无待发布改动' }}
-                </b>
-                <span>
-                  发布入口在第 6 步「检查与发布」—— 那里会先过一遍阻断项与风险项。
-                </span>
+              <div class="ap-preview">
+                <DevicePreview
+                  :preview-url="preview.previewUrl.value"
+                  :preview-url-live="preview.previewUrlLive.value"
+                  :iframe-key="preview.previewKey.value"
+                  :show-mode-switch="true"
+                  :show-qr="false"
+                  @scan="qrVisible = true"
+                  @mode-change="previewShownMode = $event"
+                />
               </div>
-            </div>
-            <div class="ap-links">
-              <button type="button" class="saas-btn" @click="router.push('/mini/pages')">
-                <MiniIcon name="page" :size="14" />去页面管理
-              </button>
-            </div>
-          </div>
-
-          <!--
-            固定页入口。
-            🔴 2026-10-07 调整：我的页 / 登录页**不再跳出去**了 ——
-               它们现在内嵌在第③步「配系统页」里（复用同一批配置组件）。
-               从这里点会就地切到第③步并选中对应系统页。
-               搜索页 / 内容详情页仍是独立配置页（不在本次改造范围），保持外链。
-            内容列表页**故意不给入口**：它走装修器 DSL，在「页面管理」里改，
-            这里再给一个入口就是让运营在两个地方配同一件事。
-          -->
-          <div class="saas-panel__bd ap-links">
-            <span class="saas-grouptitle">固定页版式</span>
-            <button type="button" class="saas-btn" @click="goSystemPage('mine')">
-              <MiniIcon name="home" :size="14" />我的页
-            </button>
-            <button type="button" class="saas-btn" @click="goSystemPage('login')">
-              <MiniIcon name="lock" :size="14" />登录页
-            </button>
-            <button type="button" class="saas-btn" @click="router.push('/page-builder/search-config')">
-              <MiniIcon name="search" :size="14" />搜索页
-            </button>
-            <button type="button" class="saas-btn" @click="router.push('/page-builder/detail-config')">
-              <MiniIcon name="doc" :size="14" />内容详情页
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!--
-        ── 步骤⑥：检查与发布 ─────────────────────────────────────────────
-        🔴 2026-10-07：取代原来的「检查发布」——那一步是 `router.push('/mini/versions')`。
-        现在**留在工作台内**：先看阻断/风险清单，再决定发布。
-        版本管理仍然是独立路由（查看历史与高级操作），但不再是主流程的一步。
-      -->
-      <div v-if="!loading && tab === 'publish'" class="ap-panel">
-        <div class="saas-panel">
-          <div class="saas-panel__hd">
-            <div>
-              <div class="saas-panel__title">发布检查</div>
-              <div class="saas-panel__hint">
-                发布前把该确认的都确认掉。阻断项必须处理，风险项可以先发但要知道影响。
-              </div>
-            </div>
-          </div>
-
-          <div class="saas-panel__bd">
-            <!-- 预检未知：不能显示"0 个问题"，那会被误读成检查通过 -->
-            <div v-if="!preview.preflightKnown.value" class="saas-note saas-note--warn">
-              <MiniIcon name="warn" :size="15" />
-              <span>
-                发布预检结果未知（接口未返回）。<b>这不等于没有问题</b>，
-                请稍后重试或联系管理员。
-              </span>
-            </div>
-
-            <div v-else class="ap-pub">
-              <div class="ap-pub__row">
-                <span class="ap-pub__k">阻断问题</span>
-                <span class="ap-pub__v" :class="{ 'is-bad': preview.blockers.value.length }">
-                  {{ preview.blockers.value.length }} 项
-                </span>
-              </div>
-              <div class="ap-pub__row">
-                <span class="ap-pub__k">风险提醒</span>
-                <span class="ap-pub__v" :class="{ 'is-warn': preview.risks.value.length }">
-                  {{ preview.risks.value.length }} 项
-                </span>
-              </div>
-              <div class="ap-pub__row">
-                <span class="ap-pub__k">未发布改动</span>
-                <span class="ap-pub__v">
-                  {{ preview.wb.facts.value.publishableCount }} 项
-                  <!--
-                    🔴 2026-10-12：把两件事分开说 ——
-                    「会随本次发布上线」vs「未绑定页的未发布版本（发了也不上线）」。
-                    改前只报一个总数，用户看到"2 项待发布"、点发布却被拒（没有可发布的改动）。
-                  -->
-                  <span v-if="unboundedPendingCount > 0" class="ap-pub__extra">
-                    （另有 {{ unboundedPendingCount }} 项来自未绑定导航的页面，不会随本次发布上线）
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <!-- 阻断项就地处理 -->
-            <div v-if="preview.blockers.value.length" class="ap-issues" style="margin-top: 12px">
-              <div v-for="(b, i) in preview.blockers.value" :key="`pb${i}`" class="ap-issue is-danger">
-                <MiniIcon name="x" :size="13" />
-                <span class="saas-grow">{{ b.text }}</span>
+              <div class="ap-actions">
                 <button
-                  v-if="b.action?.to"
                   type="button"
-                  class="saas-btn saas-btn--sm"
-                  @click="goIssueTarget(b.action.to)"
+                  class="saas-btn ap-actions__btn"
+                  @click="qrVisible = true"
                 >
-                  {{ b.action.label || '去处理' }}
+                  <MiniIcon name="qr" :size="15" />手机扫码预览
+                </button>
+                <button
+                  type="button"
+                  class="saas-btn ap-actions__btn"
+                  @click="copyPreviewLink"
+                >
+                  <MiniIcon name="copy" :size="15" />复制预览链接
                 </button>
               </div>
+              <p class="ap-actions__hint">{{ previewScopeText }}</p>
             </div>
           </div>
-        </div>
-
-        <!-- 发布操作 -->
-        <div class="saas-panel">
-          <div class="saas-panel__hd">
-            <div>
-              <div class="saas-panel__title">发布本次配置</div>
-              <div class="saas-panel__hint">
-                把草稿（品牌、系统页、功能开关、导航）一次性写入线上。发布后用户下次打开即生效。
-              </div>
-            </div>
-          </div>
-          <div class="saas-panel__bd ap-pub__act">
-            <span class="ap-pub__note">
-              <MiniIcon name="info" :size="14" />
-              <span>
-                详细的发布记录与回滚在
-                <button type="button" class="linkbtn" @click="router.push('/mini/versions')">版本管理</button>
-                里。
-              </span>
-            </span>
-            <button
-              type="button"
-              class="saas-btn saas-btn--primary"
-              :disabled="!preview.canPublish.value || !preview.wb.facts.value.publishableCount"
-              @click="goPublish"
-            >
-              <MiniIcon name="upload" :size="14" />去发布
-            </button>
-          </div>
-          <p v-if="!preview.canPublish.value" class="ap-pub__blocked">
-            还有阻断项没处理，处理完才能发布。
-          </p>
-          <p v-else-if="!preview.wb.facts.value.publishableCount" class="ap-pub__blocked">
-            没有未发布的改动，无需发布。
-          </p>
         </div>
       </div>
-
-      <!--
-        底部操作条（2026-10-07）。
-        需求要求「底部：上一步 / 下一步 / 必要的当前步骤操作」。
-        放在左栏底部而不是浮层：浮层会压住表单与滚动条。
-      -->
-      <footer v-if="!loading" class="ap-foot">
-        <button
-          type="button"
-          class="saas-btn"
-          :disabled="!prevStep"
-          @click="goPrev"
-        >
-          <MiniIcon name="back" :size="14" />
-          {{ prevStep ? `上一步：${prevStep.t}` : '已是第一步' }}
-        </button>
-        <span style="flex: 1" />
-        <button
-          type="button"
-          class="saas-btn saas-btn--primary"
-          :disabled="!nextStep"
-          @click="goNext"
-        >
-          {{ nextStep ? `下一步：${nextStep.t}` : '已是最后一步' }}
-          <MiniIcon v-if="nextStep" name="chev" :size="14" />
-        </button>
-      </footer>
     </section>
-
-    <!--
-      右：实时预览。
-      🔴 2026-10-07：预览**随当前步骤切换** —— 原来无论在哪一步都只显示
-      "品牌 + 底部导航外壳"，所以在配系统页时右侧完全看不出改了没有
-      （需求点名的第 9 条）。
-
-      · 第③步「配系统页」→ 显示**当前编辑的那个系统页**（我的页/登录页）
-      · 其余步骤 → 显示站点外壳（品牌 + 导航），这正是那些步骤改的东西
-    -->
-    <!--
-      🔴 2026-10-07：第一步**不显示常驻预览**（需求八）。
-      理由：那是个「不随方案变化」的品牌+导航外壳，在这一步毫无信息量 ——
-      用户会把它当成"应用这个方案后的效果"，而它其实跟选哪个方案无关。
-      腾出的宽度给第①步自己的两栏布局（左方案列表 / 右方案详情）。
-
-      ⚠️ 只是**这一步**不渲染。品牌、系统页、导航、预览检查四步的预览能力原样保留，
-         不要因为"隐藏第一步预览"顺手把这段删了。
-    -->
-    <aside v-if="tab !== 'solution'" class="ap-aside">
-      <div class="saas-panel">
-        <div class="saas-panel__hd">
-          <div>
-            <div class="saas-panel__title">实时预览</div>
-            <div class="saas-panel__hint">{{ previewHintText }}</div>
-          </div>
-          <div class="saas-seg" role="group" aria-label="预览缩放">
-            <button
-              v-for="z in ['75', '100']"
-              :key="z"
-              type="button"
-              class="saas-seg__item"
-              :aria-selected="String(zoom) === z"
-              @click="zoom = z as '75' | '100'"
-            >
-              {{ z }}%
-            </button>
-          </div>
-        </div>
-
-        <!-- 系统页预览：与左栏正在编辑的系统页一致 -->
-        <template v-if="tab === 'system'">
-          <MinePagePreview
-            v-if="systemPage === 'mine'"
-            :mine-config="minePreviewConfig"
-            :theme="sysGlobalTheme"
-          />
-          <LoginPagePreview
-            v-else
-            :login-config="sysForm.loginPageConfig"
-            :theme="sysGlobalTheme"
-          />
-        </template>
-
-        <!-- 其余步骤：站点外壳（品牌 + 导航） -->
-        <LiveSimulator
-          v-else
-          :tabs="tabs"
-          :accent="accent"
-          :app-name="brand.appName"
-          :eyebrow="brand.brandEyebrow"
-          :logo-url="brand.logoUrl"
-          :logo-mark="brand.logoMark"
-          :intro="(brand as any).intro"
-          :zoom="zoom"
-          :active-idx="simActiveIdx"
-        />
-      </div>
-    </aside>
 
     <!-- 真机预览：扫码在手机上打开草稿口径的 H5 模拟 -->
     <!--
@@ -3148,18 +2932,227 @@ window.addEventListener('beforeunload', onBeforeUnload)
 }
 .ap-hub {
   display: grid;
-  /*
-   * 双栏：配置区自适应 + 预览区固定 340。
-   * `minmax(0, 1fr)` 而不是 `1fr` —— 没有 minmax(0,..) 时，
-   * 表格/长内容会撑破 grid 轨道，把右侧预览挤出视口（横向滚动的元凶）。
-   */
-  grid-template-columns: minmax(0, 1fr) 340px;
-  /* 2026-10-06：16px → 24px。16px 在 340px 预览旁边显得挤，
-     两栏之间需要能明显看出"这是两块内容"，不是同一块的左右两半。 */
-  gap: 24px;
-  /* start：两栏各自顶对齐，避免右侧 sticky 因内容高度不同而错位 */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
   min-width: 0;
+}
+
+/* ── 顶部轻量标签栏（取代原 6 格大卡片步骤条）──────────────────────────── */
+.ap-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--saas-border);
+  margin-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.ap-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--saas-ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: transparent;
+    transition: background 0.15s;
+  }
+
+  &:hover {
+    color: var(--saas-ink);
+  }
+
+  &.is-on {
+    color: var(--saas-accent);
+    font-weight: 600;
+    &::after {
+      background: var(--saas-accent);
+    }
+  }
+}
+
+.ap-tab__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+
+  &.is-ok { background: var(--saas-success); }
+  &.is-warn { background: var(--saas-warn); }
+}
+
+.ap-tab__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--saas-accent);
+}
+
+/* ── 预览与发布（左检查+发布，右唯一真机预览）────────────────────────── */
+.ap-pub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 20px;
+  align-items: start;
+}
+
+.ap-pub-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ap-pub-right {
+  position: sticky;
+  top: 72px;
+  min-width: 0;
+}
+
+.ap-pub-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ap-pub-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--saas-r-sm);
+  background: var(--saas-neutral-bg);
+}
+
+.ap-pub-metric__k {
+  font-size: 12px;
+  color: var(--saas-ink-3);
+}
+
+.ap-pub-metric__v {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--saas-ink);
+
+  &.is-bad { color: var(--saas-danger); }
+  &.is-warn { color: var(--saas-warn); }
+  &.is-accent { color: var(--saas-accent); }
+}
+
+.ap-pub-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--saas-border-soft, var(--saas-border));
+}
+
+.ap-pub__ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--saas-success);
+}
+
+.ap-scan-ok {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.ap-scan-ok__txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--saas-success);
+  font-weight: 500;
+}
+
+.ap-advices {
+  font-size: 12px;
+  color: var(--saas-ink-3);
+}
+
+.ap-advices__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--saas-ink-3);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--saas-ink-2);
+  }
+}
+
+.ap-advices__act {
+  color: var(--saas-ink-2);
+  text-decoration: underline;
+}
+
+.ap-advices__list {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: var(--saas-r-xs);
+  background: var(--saas-neutral-bg);
+}
+
+.ap-advices__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 1.5;
+  color: var(--saas-ink-3);
+}
+
+@media (max-width: 1120px) {
+  .ap-pub-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ap-pub-right {
+    position: static;
+    top: auto;
+  }
 }
 
 /* ── 窄屏：预览改为可收起区（2026-10-06）──────────────────────────────

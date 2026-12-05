@@ -141,6 +141,39 @@
         </label>
         <div class="faint">推荐大卡轮播内容库里标了「推荐」的内容</div>
       </section>
+
+      <section class="card">
+        <h2 class="h2">评论控制</h2>
+        <div class="sub">全局开关与单篇文章开关两级联动，关闭后全站生效</div>
+        <label class="kv" style="margin-top:10px">
+          <span>展示文章评论区</span>
+          <input
+            v-model="commentCfg.showComments"
+            type="checkbox"
+            :disabled="commentCfgSaving"
+            @change="saveCommentCfg"
+          />
+        </label>
+        <label class="kv">
+          <span>允许用户发表评论</span>
+          <input
+            v-model="commentCfg.allowComment"
+            type="checkbox"
+            :disabled="commentCfgSaving"
+            @change="saveCommentCfg"
+          />
+        </label>
+        <label class="kv">
+          <span>新评论先审后发</span>
+          <input
+            v-model="commentCfg.auditRequired"
+            type="checkbox"
+            :disabled="commentCfgSaving"
+            @change="saveCommentCfg"
+          />
+        </label>
+        <div class="faint">关闭展示仅隐藏评论区与数量，不会删除历史评论；单篇文章可在编辑页单独控制。</div>
+      </section>
     </div>
   </div>
 </template>
@@ -161,6 +194,8 @@ import {
   updateTag,
   deleteTag,
   mergeTags,
+  getCommentControlConfig,
+  updateCommentControlConfig,
 } from '@/api/content'
 import { getConfigsSilent, updateConfigs } from '@/api/system'
 import { extractConfigList, readConfigEntry, toConfigUpdateItems } from '@/utils/system-config'
@@ -191,6 +226,13 @@ const wall = reactive({
 const listCfg = reactive({
   showRank: true,
   showFeatured: true,
+})
+
+const commentCfgSaving = ref(false)
+const commentCfg = reactive({
+  showComments: true,
+  allowComment: true,
+  auditRequired: true,
 })
 
 function onReadableChange() {
@@ -363,10 +405,46 @@ async function saveListCfg() {
   ElMessage.success('展示配置已保存')
 }
 
+async function loadCommentCfg() {
+  try {
+    const res = await getCommentControlConfig()
+    const data = ((res as any)?.data ?? res) as Partial<typeof commentCfg> | undefined
+    if (data) {
+      commentCfg.showComments = data.showComments !== false
+      commentCfg.allowComment = data.allowComment !== false
+      commentCfg.auditRequired = data.auditRequired !== false
+    }
+  } catch {
+    /* defaults */
+  }
+}
+
+async function saveCommentCfg() {
+  commentCfgSaving.value = true
+  try {
+    const res = await updateCommentControlConfig({
+      showComments: commentCfg.showComments,
+      allowComment: commentCfg.allowComment,
+      auditRequired: commentCfg.auditRequired,
+    })
+    const data = ((res as any)?.data ?? res) as Partial<typeof commentCfg> | undefined
+    if (data) {
+      commentCfg.showComments = data.showComments !== false
+      commentCfg.allowComment = data.allowComment !== false
+      commentCfg.auditRequired = data.auditRequired !== false
+    }
+    ElMessage.success('评论控制配置已保存')
+  } catch {
+    await loadCommentCfg()
+  } finally {
+    commentCfgSaving.value = false
+  }
+}
+
 onMounted(async () => {
   loading.value = true
   try {
-    await Promise.all([loadCats(), loadConfigs(), loadTags()])
+    await Promise.all([loadCats(), loadConfigs(), loadTags(), loadCommentCfg()])
   } finally {
     loading.value = false
   }

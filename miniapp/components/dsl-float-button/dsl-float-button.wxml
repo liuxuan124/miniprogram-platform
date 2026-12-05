@@ -16,8 +16,7 @@
     wx:if="{{iconSrc}}"
     class="dsl-float-button__icon"
     src="{{iconSrc}}"
-    mode="aspectFit"
-  />
+    mode="aspectFit" lazy-load />
   <text
     wx:elif="{{displayEmoji}}"
     class="dsl-float-button__emoji"

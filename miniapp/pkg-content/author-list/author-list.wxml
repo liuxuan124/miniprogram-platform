@@ -1,7 +1,7 @@
 <page-meta page-style="{{themePageStyle}}" />
 <view class="al-page">
   <view class="al-hd">
-    <text class="al-hd__t">暖阁出品</text>
+    <text class="al-hd__t">平台作者</text>
     <text class="al-hd__s">主理人、编辑部与特约作者</text>
   </view>
 

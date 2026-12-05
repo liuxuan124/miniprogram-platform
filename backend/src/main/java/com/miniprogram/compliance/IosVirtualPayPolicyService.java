@@ -3,11 +3,13 @@ package com.miniprogram.compliance;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miniprogram.common.BusinessException;
+import com.miniprogram.config.WxVirtualPayConfig;
 import com.miniprogram.entity.Product;
 import com.miniprogram.product.ProductTypes;
 import com.miniprogram.service.SystemConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -32,6 +34,20 @@ public class IosVirtualPayPolicyService {
     private final ComplianceAuditService complianceAuditService;
     private final ObjectMapper objectMapper;
 
+    @Autowired(required = false)
+    private WxVirtualPayConfig wxVirtualPayConfig;
+
+    public boolean isVirtualPayEnabled() {
+        return wxVirtualPayConfig != null && wxVirtualPayConfig.isReady();
+    }
+
+    public boolean shouldUseVirtualPay(String clientPlatform, List<Product> products) {
+        if (!isIos(clientPlatform) || !isVirtualPayEnabled() || products == null || products.isEmpty()) {
+            return false;
+        }
+        return products.stream().anyMatch(this::isVirtualGoods);
+    }
+
     public record PurchaseGate(boolean canPurchase, boolean virtualGoods, String blockReason, String iosStrategy) {}
 
     public boolean isVirtualGoods(Product product) {
@@ -51,8 +67,11 @@ public class IosVirtualPayPolicyService {
             return new PurchaseGate(true, true, null, readConfig().iosStrategy());
         }
         IosVirtualPayConfig cfg = readConfig();
+        if (isVirtualPayEnabled()) {
+            return new PurchaseGate(true, true, null, "virtual_payment");
+        }
         if ("virtual_payment".equals(cfg.iosStrategy())) {
-            // 占位：未接米大师前仍阻断普通支付，避免误开
+            // 占位：未配置微信虚拟支付密钥前仍阻断普通支付，避免误开
             return new PurchaseGate(false, true, cfg.blockMessage() + "（虚拟支付通道尚未接入）", cfg.iosStrategy());
         }
         if ("block_wx_pay".equals(cfg.iosStrategy()) || !StringUtils.hasText(cfg.iosStrategy())) {
@@ -93,7 +112,7 @@ public class IosVirtualPayPolicyService {
     public Map<String, Object> publicSnapshot() {
         IosVirtualPayConfig cfg = readConfig();
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("iosStrategy", cfg.iosStrategy());
+        m.put("iosStrategy", isVirtualPayEnabled() ? "virtual_payment" : cfg.iosStrategy());
         m.put("blockMessage", cfg.blockMessage());
         m.put("userConfirmRequired", cfg.userConfirmRequired());
         m.put("h5GuideEnabled", cfg.h5GuideEnabled());

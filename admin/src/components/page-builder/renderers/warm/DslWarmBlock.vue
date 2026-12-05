@@ -856,9 +856,23 @@ function onSimplePreviewClick(what: string) {
   gap: 0;
   padding: 4px 16px 12px;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.wh-authors--scroll::-webkit-scrollbar,
+.wh-rail--scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .wh-authors--scroll .wh-author {
   flex: 0 0 auto;
+}
+.wh-authors--scroll .wh-author__n,
+.wh-authors--scroll .wh-author__r {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wh-rail--scroll .wh-col {
   flex: 0 0 auto;

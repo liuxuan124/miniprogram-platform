@@ -169,48 +169,119 @@ function buildWarmView(apiData, components) {
   }
 }
 
-async function hydrateWarmHomeRuntime(components) {
+/**
+ * 按 warm_* 区块类型裁剪下发字段，避免把整份 warmView（含 feedAll/columns/authors/planets）
+ * 原样复制 4~6 份塞进同页每个区块的 setData 里。
+ */
+function pickWarmViewForBlock(warmView, blockType) {
+  if (!warmView || typeof warmView !== 'object') return {}
+  switch (blockType) {
+    case 'warm_greet':
+      return {
+        statusBarHeight: warmView.statusBarHeight,
+        greetTitle: warmView.greetTitle,
+        userAvatar: warmView.userAvatar,
+        brandName: warmView.brandName,
+        isLoggedIn: warmView.isLoggedIn,
+        isPlatformMember: warmView.isPlatformMember,
+        memberLevelName: warmView.memberLevelName,
+        memberBadgeLabel: warmView.memberBadgeLabel,
+        streakDays: warmView.streakDays,
+        todayCount: warmView.todayCount,
+        noticeDot: warmView.noticeDot,
+        vipBar: warmView.vipBar,
+        navs: warmView.navs,
+      }
+    case 'warm_authors':
+      return {
+        authors: warmView.authors,
+      }
+    case 'warm_feature':
+      return {
+        feature: warmView.feature,
+        loading: warmView.loading,
+        loadError: warmView.loadError,
+      }
+    case 'warm_columns':
+      return {
+        columns: warmView.columns,
+        loading: warmView.loading,
+        loadError: warmView.loadError,
+      }
+    case 'warm_planet_rec':
+      return {
+        planet: warmView.planet,
+        planets: warmView.planets,
+        primaryPlanetId: warmView.primaryPlanetId,
+        primaryOnly: warmView.primaryOnly,
+      }
+    case 'warm_feed':
+      return {
+        segs: warmView.segs,
+        feed: warmView.feed,
+        feedAll: warmView.feedAll,
+        activeSeg: warmView.activeSeg,
+        loading: warmView.loading,
+        loadError: warmView.loadError,
+      }
+    default:
+      return warmView
+  }
+}
+
+async function fetchWarmHomeView(components) {
   const list = Array.isArray(components) ? components : []
   const hasWarm = list.some((c) => c && WARM_BLOCK_TYPES.has(c.type))
-  if (!hasWarm) return list
+  if (!hasWarm) return null
 
-  let apiData = {}
-  try {
-    apiData = await HomeService.getWarmHome()
-  } catch (e) {
-    apiData = {}
-  }
-  const warmView = buildWarmView(apiData, list)
-  if (AuthUtil.isLoggedIn()) {
-    try {
-      const mine = await get('/api/v1/mp/mine/overview', {}, { auth: true, showError: false })
-      if (mine) {
-        warmView.isLoggedIn = true
-        const platformMember = !!(mine.platformMemberActive || mine.memberActive)
-        warmView.isPlatformMember = platformMember
-        warmView.memberLevelName = String(mine.levelName || '').trim()
-        if (platformMember) {
-          warmView.memberBadgeLabel = warmView.memberLevelName || '年度会员'
-        }
-        const nick = String(mine.nickname || '').trim()
-        if (nick) {
-          warmView.greetTitle = `${warmView.greetTitle}，${nick}`
-        }
-      }
-    } catch (e) { /* ignore */ }
-  }
+  const loggedIn = AuthUtil.isLoggedIn()
+  const [apiData, mine] = await Promise.all([
+    HomeService.getWarmHome().catch(() => ({})),
+    loggedIn
+      ? get('/api/v1/mp/mine/overview', {}, { auth: true, showError: false }).catch(() => null)
+      : Promise.resolve(null),
+  ])
 
+  const warmView = buildWarmView(apiData || {}, list)
+  if (loggedIn && mine) {
+    warmView.isLoggedIn = true
+    const platformMember = !!(mine.platformMemberActive || mine.memberActive)
+    warmView.isPlatformMember = platformMember
+    warmView.memberLevelName = String(mine.levelName || '').trim()
+    if (platformMember) {
+      warmView.memberBadgeLabel = warmView.memberLevelName || '年度会员'
+    }
+    const nick = String(mine.nickname || '').trim()
+    if (nick) {
+      warmView.greetTitle = `${warmView.greetTitle}，${nick}`
+    }
+  }
+  return warmView
+}
+
+function applyWarmHomeView(components, warmView) {
+  const list = Array.isArray(components) ? components : []
+  if (!warmView) return list
   return list.map((c) => {
     if (!c || !WARM_BLOCK_TYPES.has(c.type)) return c
     return Object.assign({}, c, {
-      runtimeData: warmView,
+      runtimeData: pickWarmViewForBlock(warmView, c.type),
       runtimeDataLoaded: true,
     })
   })
 }
 
+async function hydrateWarmHomeRuntime(components) {
+  const list = Array.isArray(components) ? components : []
+  const warmView = await fetchWarmHomeView(list)
+  return applyWarmHomeView(list, warmView)
+}
+
 module.exports = {
   WARM_BLOCK_TYPES,
   hydrateWarmHomeRuntime,
+  fetchWarmHomeView,
+  applyWarmHomeView,
+  pickWarmViewForBlock,
   buildWarmView,
 }

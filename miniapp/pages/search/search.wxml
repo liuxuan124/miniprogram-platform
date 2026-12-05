@@ -83,8 +83,13 @@
 
     <!-- 结果区 -->
     <view wx:if="{{searched}}" class="result">
-      <view class="result-h">找到 {{results.length}} 条与「{{keyword}}」相关</view>
+      <view wx:if="{{!loading && !loadError}}" class="result-h">找到 {{results.length}} 条与「{{keyword}}」相关</view>
       <view wx:if="{{loading}}" class="empty">搜索中...</view>
+      <view wx:elif="{{loadError}}" class="empty" bindtap="onSearch">
+        <view class="e">⚠️</view>
+        <text class="t">搜索失败，请重试</text>
+        <text class="h">轻触重新搜索</text>
+      </view>
       <view wx:elif="{{!results.length}}" class="empty">
         <view class="e">🔍</view>
         <!--
@@ -104,7 +109,7 @@
         data-id="{{item.id}}"
         bindtap="openResult"
       >
-        <image wx:if="{{item.cover}}" class="cover" src="{{item.cover}}" mode="aspectFill" />
+        <image wx:if="{{item.cover}}" class="cover" src="{{item.cover}}" mode="aspectFill" lazy-load />
         <view class="meta">
           <view class="tag">{{item.typeLabel}}</view>
           <view class="name">{{item.title}}</view>

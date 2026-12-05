@@ -37,18 +37,6 @@
       }
     },
     {
-      "id": "golden-ai-entry",
-      "type": "ai_entry",
-      "props": {
-        "title": "Golden ai_entry"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
       "id": "golden-appointment-service",
       "type": "appointment_service",
       "props": {
@@ -91,6 +79,18 @@
             "summary": "No network"
           }
         ]
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-audio",
+      "type": "audio",
+      "props": {
+        "title": "Golden audio"
       },
       "style": {
         "margin_left": 12,

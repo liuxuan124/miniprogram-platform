@@ -95,7 +95,43 @@ public class MembershipAccessServiceImpl implements MembershipAccessService {
         if (userId == null || !StringUtils.hasText(planetId)) {
             return false;
         }
-        return hasActiveSubscription(userId, SCOPE_PLANET, planetId.trim());
+        String pid = planetId.trim();
+        if (hasActiveSubscription(userId, SCOPE_PLANET, pid)) {
+            return true;
+        }
+        String accessMode = resolvePlanetAccessMode(pid);
+        if ("free".equals(accessMode)) {
+            return true;
+        }
+        if ("platform_member".equals(accessMode)) {
+            return hasPlatformMembership(userId);
+        }
+        return false;
+    }
+
+    private String resolvePlanetAccessMode(String planetId) {
+        if (!StringUtils.hasText(planetId)) {
+            return "platform_member";
+        }
+        Map<String, Object> cfg = readConfigMap();
+        List<PlanetCommunityVO> list = parseCommunities(cfg.get("communities"));
+        for (PlanetCommunityVO c : list) {
+            if (planetId.equals(c.getId())) {
+                return normalizeAccessMode(c.getAccessMode());
+            }
+        }
+        return "platform_member";
+    }
+
+    private static String normalizeAccessMode(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return "platform_member";
+        }
+        String s = raw.trim().toLowerCase();
+        if ("planet_paid".equals(s) || "free".equals(s) || "platform_member".equals(s)) {
+            return s;
+        }
+        return "platform_member";
     }
 
     @Override
@@ -934,6 +970,7 @@ public class MembershipAccessServiceImpl implements MembershipAccessService {
             vo.setIntro(str(m.get("intro"), ""));
             vo.setCtaText(str(m.get("ctaText"), "加入星球"));
             vo.setJoinHint(str(m.get("joinHint"), ""));
+            vo.setAccessMode(normalizeAccessMode(str(m.get("accessMode"), "platform_member")));
             vo.setHighlights(parseHighlights(m.get("highlights")));
             // 缺省介绍时补默认，避免旧配置空白页
             if (!StringUtils.hasText(vo.getIntro()) || vo.getHighlights() == null || vo.getHighlights().isEmpty()) {
@@ -990,6 +1027,7 @@ public class MembershipAccessServiceImpl implements MembershipAccessService {
             vo.setIntro(str(m.get("intro"), ""));
             vo.setCtaText(str(m.get("ctaText"), "加入星球"));
             vo.setJoinHint(str(m.get("joinHint"), ""));
+            vo.setAccessMode(normalizeAccessMode(str(m.get("accessMode"), "platform_member")));
             vo.setHighlights(parseHighlights(m.get("highlights")));
             out.add(vo);
         }

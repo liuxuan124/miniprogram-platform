@@ -11,7 +11,7 @@ const SEGS = [
 ]
 
 const TOPICS = [
-  { name: 'AI 写作工具', width: 88, pct: '↑ 62%' },
+  { name: '写作工具', width: 88, pct: '↑ 62%' },
   { name: '小红书新规', width: 71, pct: '↑ 34%' },
   { name: '付费社群定价', width: 54, pct: '↑ 12%' },
   { name: '公众号流量主', width: 31, pct: '↓ 8%', down: true },

@@ -13,6 +13,57 @@
   },
   "components": [
     {
+      "id": "golden-divider",
+      "type": "divider",
+      "props": {
+        "style": "solid",
+        "color": "#94a3b8",
+        "thickness": 8,
+        "margin": 8
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-feature-cards",
+      "type": "feature_cards",
+      "props": {
+        "columns": 2,
+        "items": [
+          {
+            "icon": "✨",
+            "title": "Feature A",
+            "desc": "Static card"
+          },
+          {
+            "icon": "🛡️",
+            "title": "Feature B",
+            "desc": "No network"
+          }
+        ]
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-flash-sale",
+      "type": "flash_sale",
+      "props": {
+        "title": "Golden flash_sale"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
       "id": "golden-float-button",
       "type": "float_button",
       "props": {
@@ -39,10 +90,10 @@
       }
     },
     {
-      "id": "golden-hot-news",
-      "type": "hot_news",
+      "id": "golden-h-comparison-card",
+      "type": "h_comparison_card",
       "props": {
-        "title": "Golden hot_news"
+        "title": "Golden h_comparison_card"
       },
       "style": {
         "margin_left": 12,
@@ -51,11 +102,10 @@
       }
     },
     {
-      "id": "golden-image",
-      "type": "image",
+      "id": "golden-h-filter-chips",
+      "type": "h_filter_chips",
       "props": {
-        "image": "/images/tab/home.png",
-        "link_type": "none"
+        "title": "Golden h_filter_chips"
       },
       "style": {
         "margin_left": 12,
@@ -64,34 +114,10 @@
       }
     },
     {
-      "id": "golden-image-cube",
-      "type": "image_cube",
+      "id": "golden-h-metric-strip",
+      "type": "h_metric_strip",
       "props": {
-        "layout": "2x2",
-        "gap": 6,
-        "radius": 8,
-        "items": [
-          {
-            "image": "",
-            "link_type": "none",
-            "link_url": ""
-          },
-          {
-            "image": "",
-            "link_type": "none",
-            "link_url": ""
-          },
-          {
-            "image": "",
-            "link_type": "none",
-            "link_url": ""
-          },
-          {
-            "image": "",
-            "link_type": "none",
-            "link_url": ""
-          }
-        ]
+        "title": "Golden h_metric_strip"
       },
       "style": {
         "margin_left": 12,
@@ -100,10 +126,10 @@
       }
     },
     {
-      "id": "golden-image-hotspot",
-      "type": "image_hotspot",
+      "id": "golden-h-peek-carousel",
+      "type": "h_peek_carousel",
       "props": {
-        "title": "Golden image_hotspot"
+        "title": "Golden h_peek_carousel"
       },
       "style": {
         "margin_left": 12,
@@ -112,46 +138,10 @@
       }
     },
     {
-      "id": "golden-image-text",
-      "type": "image_text",
+      "id": "golden-h-split-banner",
+      "type": "h_split_banner",
       "props": {
-        "title": "Golden image_text"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-join-group",
-      "type": "join_group",
-      "props": {
-        "title": "Golden join_group"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-material-list",
-      "type": "material_list",
-      "props": {
-        "title": "Golden material_list"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-member-card",
-      "type": "member_card",
-      "props": {
-        "title": "Golden member_card"
+        "title": "Golden h_split_banner"
       },
       "style": {
         "margin_left": 12,

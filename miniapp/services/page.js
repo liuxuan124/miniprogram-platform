@@ -78,47 +78,44 @@ const PageService = {
 
   _fetchPageDSL(pagePath, forceRefresh) {
     const resolvedPath = this.resolvePagePath(pagePath)
-
     const view = contentView.contentViewParam()
-    return get('/api/v1/mp/config/public', { view }, { auth: false, showError: false })
-      .then((publicConfig) => {
-        const wxVer = (publicConfig && publicConfig.wx_version) || '0'
-        const releaseNo = (publicConfig && publicConfig.live_release_no) || '0'
-        const versionTag = `${wxVer}_r${releaseNo}`
-        const cacheKey = buildDslCacheKey(pagePath, view, versionTag)
+    const releaseNo = String(StorageUtil.get('content_release_no') || '0')
+    const cacheKey = buildDslCacheKey(pagePath, view, `r${releaseNo}`)
 
-        if (!forceRefresh) {
-          const cached = StorageUtil.get(cacheKey)
-          if (cached) {
-            const app = getApp()
-            if (app) {
-              app.globalData.pageDSLCache[pagePath] = cached
-            }
-            return cached
-          }
+    // 线上模式且非强制刷新：优先命中内存/本地缓存直接返回，不再每次串行卡在 /config/public
+    // （版本更新由 app.js onLaunch / content-release-sync.js 统一比对 live_release_no 并清缓存）
+    if (!forceRefresh && view !== 'draft') {
+      const app = getApp()
+      if (app && app.globalData && app.globalData.pageDSLCache && app.globalData.pageDSLCache[pagePath]) {
+        return Promise.resolve(app.globalData.pageDSLCache[pagePath])
+      }
+      const cached = StorageUtil.get(cacheKey) || findStaleDslCache(pagePath, view)
+      if (cached) {
+        if (app && app.globalData) {
+          app.globalData.pageDSLCache[pagePath] = cached
         }
+        return Promise.resolve(cached)
+      }
+    }
 
-        return get('/api/v1/mp/pages', { path: resolvedPath, view }, { auth: false }).then((dsl) => {
-          StorageUtil.set(cacheKey, dsl, DSL_CACHE_EXPIRE)
-          const app = getApp()
-          if (app) {
-            app.globalData.pageDSLCache[pagePath] = dsl
-          }
-          return dsl
-        }).catch((err) => {
-          const stale = findStaleDslCache(pagePath, view)
-          if (stale) {
-            console.warn('[PageService] 使用最近一次有效 DSL 缓存:', pagePath, err)
-            return stale
-          }
-          throw err
-        })
-      })
-      .catch((err) => {
-        const stale = findStaleDslCache(pagePath, contentView.contentViewParam())
-        if (stale) return stale
-        throw err
-      })
+    return get('/api/v1/mp/pages', { path: resolvedPath, view }, { auth: false }).then((dsl) => {
+      if (view !== 'draft') {
+        const latestRelease = String(StorageUtil.get('content_release_no') || releaseNo)
+        StorageUtil.set(buildDslCacheKey(pagePath, view, `r${latestRelease}`), dsl, DSL_CACHE_EXPIRE)
+      }
+      const app = getApp()
+      if (app && app.globalData) {
+        app.globalData.pageDSLCache[pagePath] = dsl
+      }
+      return dsl
+    }).catch((err) => {
+      const stale = findStaleDslCache(pagePath, view)
+      if (stale) {
+        console.warn('[PageService] 使用最近一次有效 DSL 缓存:', pagePath, err)
+        return stale
+      }
+      throw err
+    })
   },
 
   /**

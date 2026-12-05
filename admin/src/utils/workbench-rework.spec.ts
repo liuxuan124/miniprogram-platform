@@ -36,12 +36,12 @@ function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\/[^\n]*/g, '')
 }
 
-describe('① 六步顺序必须是需求指定的那六步', () => {
-  it('顺序：选业务方案与能力 → 配品牌 → 配系统页 → 配导航 → 预览检查 → 检查与发布', () => {
+describe('① 五步标签顺序必须是精简后的五项', () => {
+  it('顺序：方案与能力 → 品牌外观 → 系统页 → 底部导航 → 预览与发布', () => {
     const block = /const STEPS = \[([\s\S]*?)\] as const/.exec(HUB)?.[1] || ''
     expect(block, '找不到 STEPS').toBeTruthy()
     const keys = [...block.matchAll(/k: '([a-z_]+)'/g)].map((m) => m[1])
-    expect(keys).toEqual(['solution', 'brand', 'system', 'nav', 'preview', 'publish'])
+    expect(keys).toEqual(['solution', 'brand', 'system', 'nav', 'publish'])
   })
 
   it('🔴 没有任何一步带 `to`（全部留在工作台内）', () => {
@@ -139,9 +139,8 @@ describe('⑤ 第③步：配系统页（复用既有系统页组件）', () => 
   })
 
   it('🔴 不是靠"把链接改成 /page-builder/mine"实现的（需求明确禁止）', () => {
-    // 「固定页版式」里我的页/登录页必须走 goSystemPage，而不是 router.push 到独立页
-    expect(HUB).toContain("goSystemPage('mine')")
-    expect(HUB).toContain("goSystemPage('login')")
+    // 系统页内嵌在工作台内，不得跳转独立 /page-builder/mine 或 /page-builder/login
+    expect(HUB).toContain('function goSystemPage')
     expect(stripComments(HUB)).not.toContain("router.push('/page-builder/mine')")
     expect(stripComments(HUB)).not.toContain("router.push('/page-builder/login')")
   })
@@ -194,10 +193,11 @@ describe('⑥ 第④步：导航目标过滤', () => {
   })
 })
 
-describe('⑦ 第⑥步：发布留在工作台 + 检查项就地定位', () => {
-  it('有独立的 publish 面板', () => {
+describe('⑦ 预览与发布：发布留在工作台 + 检查项就地定位', () => {
+  it('有独立的 publish 面板（合并预览与发布）', () => {
     expect(HUB).toMatch(/tab === 'publish'/)
-    expect(HUB).toContain('发布检查')
+    expect(HUB).toContain('发布本次配置')
+    expect(HUB).toContain('DevicePreview')
   })
 
   it('🔴 不再从步骤跳 /mini/versions', () => {
@@ -227,11 +227,11 @@ describe('⑦ 第⑥步：发布留在工作台 + 检查项就地定位', () => 
   })
 })
 
-describe('⑧ 布局：顶部步骤 / 右侧预览 / 底部操作', () => {
-  it('有底部「上一步 / 下一步」操作条', () => {
-    expect(HUB).toContain('ap-foot')
-    expect(HUB).toContain('goPrev')
-    expect(HUB).toContain('goNext')
+describe('⑧ 布局：顶部轻量标签 / 全工作台单栏编辑', () => {
+  it('顶部改为轻量标签栏，全工作台移除右侧假预览栏', () => {
+    expect(HUB).toContain('ap-tabs')
+    expect(HUB).not.toContain('<LiveSimulator')
+    expect(HUB).not.toContain('class="ap-aside"')
   })
 
   it('步骤条用三档状态（未配置 / 已配置 / 需处理）', () => {
@@ -247,10 +247,10 @@ describe('⑧ 布局：顶部步骤 / 右侧预览 / 底部操作', () => {
     expect(fn).not.toContain('stepReason')
   })
 
-  it('🔴 预览随步骤切换（原来只有品牌/导航外壳）', () => {
-    expect(HUB).toContain('previewHintText')
-    expect(HUB).toMatch(/tab === 'system'[\s\S]{0,400}MinePagePreview/)
-    expect(HUB).toContain('LoginPagePreview')
+  it('🔴 真机预览统一收口在「预览与发布」页', () => {
+    expect(HUB).toContain('<DevicePreview')
+    expect(HUB).not.toContain('<MinePagePreview')
+    expect(HUB).not.toContain('<LoginPagePreview')
   })
 })
 
@@ -289,8 +289,8 @@ describe('⑨ 第二轮：三层职责解耦', () => {
 
   it('步骤①/③ 名称正确，旧名不再出现', () => {
     const block = /const STEPS = \[([\s\S]*?)\] as const/.exec(HUB)?.[1] || ''
-    expect(block).toContain("t: '选业务方案与能力'")
-    expect(block).toContain("t: '配系统页'")
+    expect(block).toContain("t: '方案与能力'")
+    expect(block).toContain("t: '系统页'")
     expect(block).not.toContain('功能与系统页')
     expect(block).not.toContain('选基础业务方案')
   })

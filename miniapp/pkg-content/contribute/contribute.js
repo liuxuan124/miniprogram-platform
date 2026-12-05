@@ -30,18 +30,53 @@ function uploadLocalImage(filePath) {
     })
 }
 
-const TOPIC_OPTIONS = ['书桌改造', '工位美学', '内容创业', '写作方法', '读书']
+const TOPIC_OPTIONS = ['财税合规', '出口退税与9710', '平台运营', '选品与广告', '跨境物流', '实战复盘']
 const DRAFT_KEY = 'contribute_draft_v1'
 const APPLY_DRAFT_KEY = 'contribute_apply_draft_v1'
 
-const FALLBACK_TOPICS = ['内容创业', '写作方法', '工位美学', '读书', '副业']
-const FALLBACK_FORMS = ['深度长文', '图文笔记']
+const DEFAULT_HERO_TITLE = '墨太白正在招募\n跨境实战特约作者'
+const DEFAULT_HERO_DESC = '面向一线跨境卖家、财税合规从业者与资深服务商开放供稿通道。审核通过后，可在站内署名发布实战复盘、财税指南与行业深度观察。'
+const DEFAULT_STATS = [
+  { b: '严选邀约', s: '实战导向' },
+  { b: '1-3 天', s: '编辑部审核' },
+  { b: '专属署名', s: '作者专栏' },
+]
+const DEFAULT_WHY = [
+  { ic: '✦', b: '特约作者署名标识', p: '通过后获得「特约作者」认证标识，展示在首页作者栏与每篇内容署名处，沉淀个人行业口碑。' },
+  { ic: '◈', b: '星球共建与精选推荐', p: '优质实战复盘与合规干货将加精同步至「跨境实战圈」与资料库，触达精准跨境卖家群体。' },
+  { ic: '♛', b: '年度会员与工具包礼遇', p: '持续输出高质量实战内容的特约作者，可获赠墨太白年度会员或全链路实战工具包权益。' },
+]
+const FALLBACK_TOPICS = ['财税合规', '出口退税与9710', '平台运营', '选品与广告', '跨境物流', '供应链管理']
+const FALLBACK_FORMS = ['深度长文', '图文笔记', '实战案例', '短视频']
 const FALLBACK_PUBLISH_TYPES = [
   { key: 'note', label: '图文笔记' },
   { key: 'video', label: '视频' },
   { key: 'article', label: '长文' },
   { key: 'moment', label: '星球动态' },
 ]
+
+function sanitizeContributeConfig(rawCfg) {
+  const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {}
+  const rawTitle = String(cfg.heroTitle || DEFAULT_HERO_TITLE).replace(/暖阁/g, '墨太白')
+  const rawDesc = String(cfg.heroDesc || DEFAULT_HERO_DESC).replace(/暖阁/g, '墨太白')
+  const hasLegacySplit = Array.isArray(cfg.stats)
+    && cfg.stats.some((x) => /分成/.test(String((x && x.s) || '')))
+  const stats = Array.isArray(cfg.stats) && cfg.stats.length && !hasLegacySplit
+    ? cfg.stats
+    : DEFAULT_STATS
+  const hasLegacyWhy = Array.isArray(cfg.why)
+    && cfg.why.some((x) => /阅读时长与转化参与分成|🪧|💰|🪐/.test(JSON.stringify(x || {})))
+  const why = Array.isArray(cfg.why) && cfg.why.length && !hasLegacyWhy
+    ? cfg.why
+    : DEFAULT_WHY
+  const hasLegacyTopics = Array.isArray(cfg.topics)
+    && cfg.topics.some((t) => /工位美学|咖啡|书桌/.test(String(t || '')))
+  const topics = Array.isArray(cfg.topics) && cfg.topics.length && !hasLegacyTopics
+    ? cfg.topics
+    : FALLBACK_TOPICS
+  const forms = Array.isArray(cfg.forms) && cfg.forms.length ? cfg.forms : FALLBACK_FORMS
+  return { heroTitle: rawTitle, heroDesc: rawDesc, stats, why, topics, forms }
+}
 
 const EDITOR_TITLES = { article: '写长文', note: '写笔记', moment: '发动态', video: '发视频' }
 const VIDEO_MAX_SIZE_MB = 50
@@ -99,10 +134,10 @@ Page({
     portfolio: '',
     portfolioImages: [],
     submitting: false,
-    heroTitle: '成为创作者',
-    heroDesc: '提交申请后由编辑部审核。通过后可在本页发布内容。',
-    stats: [],
-    why: [],
+    heroTitle: DEFAULT_HERO_TITLE,
+    heroDesc: DEFAULT_HERO_DESC,
+    stats: DEFAULT_STATS,
+    why: DEFAULT_WHY,
     topics: FALLBACK_TOPICS,
     forms: FALLBACK_FORMS,
     selectedTopicMap: {},
@@ -153,22 +188,18 @@ Page({
     const SystemService = require('../../services/system')
     SystemService.fetchSystemConfig(true).then((config) => {
       const cfg = (config && (config.contributeConfig || config.contribute_config)) || {}
+      const clean = sanitizeContributeConfig(cfg)
       this.setData({
-        heroTitle: cfg.heroTitle || '成为创作者',
-        heroDesc: cfg.heroDesc || '提交申请后由编辑部审核。通过后可在本页发布内容。',
-        stats: Array.isArray(cfg.stats) ? cfg.stats : [],
-        why: Array.isArray(cfg.why) ? cfg.why : [],
-        topics: Array.isArray(cfg.topics) && cfg.topics.length ? cfg.topics : FALLBACK_TOPICS,
-        forms: Array.isArray(cfg.forms) && cfg.forms.length ? cfg.forms : FALLBACK_FORMS,
+        ...clean,
         publishTypes: withVideoType(cfg.publishTypes),
       })
       this._checkCreatorStatus()
     }).catch(() => {
       this.setData({
-        heroTitle: '成为创作者',
-        heroDesc: '提交申请后由编辑部审核。通过后可在本页发布内容。',
-        stats: [],
-        why: [],
+        heroTitle: DEFAULT_HERO_TITLE,
+        heroDesc: DEFAULT_HERO_DESC,
+        stats: DEFAULT_STATS,
+        why: DEFAULT_WHY,
         topics: FALLBACK_TOPICS,
         forms: FALLBACK_FORMS,
         publishTypes: FALLBACK_PUBLISH_TYPES,

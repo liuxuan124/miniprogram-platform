@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "向博主提问"
+  "navigationBarTitleText": "向博主提问",
+  "usingComponents": {
+    "login-sheet": "/components/login-sheet/login-sheet"
+  }
 }

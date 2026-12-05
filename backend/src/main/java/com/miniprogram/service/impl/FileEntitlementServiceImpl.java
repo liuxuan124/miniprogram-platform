@@ -322,7 +322,8 @@ public class FileEntitlementServiceImpl implements FileEntitlementService {
         if ("free".equals(item.getReadMode())) {
             return false;
         }
-        return true;
+        // 仅真实支持二进制裁切/位图或文本试读的格式才允许标为「可试读」（如 .xlsx 不支持在线试读预览）
+        return isBinaryPreviewable(item) || isTextPreviewable(item);
     }
 
     private String resolvePreviewMode(FileItem item) {
@@ -365,10 +366,13 @@ public class FileEntitlementServiceImpl implements FileEntitlementService {
 
     @Override
     public int resolveKeepPages(FileItem item) {
+        if (!canPreviewByMode(item)) {
+            return 0;
+        }
         String mode = resolvePreviewMode(item);
         int value = resolvePreviewValue(item);
         int total = item != null && item.getPageCount() != null && item.getPageCount() > 0 ? item.getPageCount() : 10;
-        return switch (mode) {
+        int keep = switch (mode) {
             case "none" -> 0;
             case "first_page" -> 1;
             case "pages" -> Math.max(1, value);
@@ -376,6 +380,13 @@ public class FileEntitlementServiceImpl implements FileEntitlementService {
             case "percent" -> Math.max(1, (int) Math.ceil(total * (Math.min(100, Math.max(0, value)) / 100.0)));
             default -> 1;
         };
+        if (keep <= 0) {
+            return 0;
+        }
+        int cap = item != null && item.getPageCount() != null && item.getPageCount() > 0
+                ? Math.min(item.getPageCount(), 20)
+                : 8;
+        return Math.min(keep, cap);
     }
 
     private boolean isColumnBuyer(Long userId, FileItem item) {

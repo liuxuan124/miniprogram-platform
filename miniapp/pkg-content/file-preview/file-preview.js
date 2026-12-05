@@ -219,6 +219,9 @@ Page({
     }
     this.setData({ id: String(id) })
     this._forceLock = forceLock
+    this._planetId = (options && options.planetId) ? decodeURIComponent(String(options.planetId)) : ''
+    this._accessMode = (options && options.accessMode) ? decodeURIComponent(String(options.accessMode)) : 'platform_member'
+    this._fromMoment = !!(options && options.from === 'moment')
     this._load(String(id))
   },
 
@@ -249,7 +252,8 @@ Page({
       if (this.data.loading) this.setData({ loadProgress: p })
       else clearInterval(tick)
     }, 180)
-    get(`/api/v1/mp/files/${id}`, {}, { auth: true, showError: false })
+    const query = this._planetId ? { planetId: this._planetId } : {}
+    get(`/api/v1/mp/files/${id}`, query, { auth: true, showError: false })
       .then((data) => {
         clearInterval(tick)
         if (!data) {
@@ -400,6 +404,7 @@ Page({
       .then((rows) => {
         const pages = (Array.isArray(rows) ? rows : []).map((r) => ({
           no: r.pageNo,
+          totalPages: Number(r.totalPages) || 0,
           label: r.pageLabel,
           // 后端返回 /uploads/... 相对路径，补全成绝对地址
           url: String(r.imageUrl || '').startsWith('http')
@@ -414,17 +419,24 @@ Page({
           if (this.data.canPreview) this._loadPreviewPages(id)
           return
         }
-        const total = pages[0].no ? (pages[pages.length - 1].no < 999 ? pages[pages.length - 1].no : pages.length) : pages.length
-        this.setData({
+        const trialCount = pages.length
+        const total = pages[0].totalPages || this.data.pageCount || trialCount
+        const patch = {
           imgLoading: false,
           imgPages: pages,
           imgIndex: 0,
           imgTotal: total,
-          // 位图模式下用后端给的真实页数与试读页数
+          // 位图模式下用后端给的真实总页数与试读页数，保持按钮/状态/翻页完全一致
           pageCount: total,
           pageLabel: pages[0].label || `1 / ${total}`,
-          previewPages: pages.length,
-        })
+          previewPages: trialCount,
+        }
+        if (!fullyOpen && this.data.hasTrial) {
+          patch.primaryCta = `试读前 ${trialCount} 页`
+          patch.endText = `可试读前 ${trialCount} 页`
+          patch.statusText = `可试读 ${trialCount} 页`
+        }
+        this.setData(patch)
       })
       .catch(() => {
         this.setData({ imgLoading: false })
@@ -466,9 +478,10 @@ Page({
     this.setData({ statusText: '正在下载预览…' })
     const previewOnly = meta && meta.previewOnly
     const previewPath = meta && meta.previewUrl
+    const pq = this._planetId ? `?planetId=${encodeURIComponent(this._planetId)}` : ''
     const url = previewOnly && previewPath
-      ? `${BASE_URL}${previewPath.startsWith('/') ? '' : '/'}${previewPath}`
-      : `${BASE_URL}/api/v1/mp/files/${id}/download`
+      ? `${BASE_URL}${previewPath.startsWith('/') ? '' : '/'}${previewPath}${previewPath.includes('?') ? (this._planetId ? '&planetId=' + encodeURIComponent(this._planetId) : '') : pq}`
+      : `${BASE_URL}/api/v1/mp/files/${id}/download${pq}`
     wx.downloadFile({
       url,
       header: buildDownloadHeader(),
@@ -560,8 +573,17 @@ Page({
   },
 
   onUnlockCta() {
+    const isSeparatePaid = (this._fromMoment || this._planetId) && this._accessMode === 'planet_paid'
     if (!AuthUtil.isLoggedIn()) {
-      AuthUtil.requireLoginForAction('开通会员', { silent: true })
+      AuthUtil.requireLoginForAction(isSeparatePaid ? '加入星球' : '开通会员', { silent: true })
+      return
+    }
+    if (isSeparatePaid) {
+      const pq = this._planetId ? `?planetId=${encodeURIComponent(this._planetId)}` : ''
+      wx.navigateTo({
+        url: `/pkg-content/planet-intro/planet-intro${pq}`,
+        fail: () => wx.switchTab({ url: '/pages/planet/planet' }),
+      })
       return
     }
     wx.navigateTo({

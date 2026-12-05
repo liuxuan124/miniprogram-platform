@@ -103,7 +103,7 @@
           class="dsl-category__icon"
           style="border-radius:{{comp.props._iconRadius}}rpx;{{comp.props._iconShape === 'none' ? 'background:transparent;' : ''}}"
         >
-          <image wx:if="{{item.isImage}}" class="dsl-category__icon-img" src="{{item.icon}}" mode="aspectFit" />
+          <image wx:if="{{item.isImage}}" class="dsl-category__icon-img" src="{{item.icon}}" mode="aspectFit" lazy-load />
           <text wx:else class="dsl-category__icon-emoji">{{item.icon || '📌'}}</text>
           <text wx:if="{{item.badge}}" class="dsl-category__badge" style="background:{{item.badgeColor}}">{{item.badge}}</text>
         </view>
@@ -136,7 +136,7 @@
             class="dsl-category__icon"
             style="border-radius:{{comp.props._iconRadius}}rpx;{{comp.props._iconShape === 'none' ? 'background:transparent;' : ''}}"
           >
-            <image wx:if="{{item.isImage}}" class="dsl-category__icon-img" src="{{item.icon}}" mode="aspectFit" />
+            <image wx:if="{{item.isImage}}" class="dsl-category__icon-img" src="{{item.icon}}" mode="aspectFit" lazy-load />
             <text wx:else class="dsl-category__icon-emoji">{{item.icon || '📌'}}</text>
             <text wx:if="{{item.badge}}" class="dsl-category__badge" style="background:{{item.badgeColor}}">{{item.badge}}</text>
           </view>
@@ -183,7 +183,7 @@
                 class="dsl-category__icon"
                 style="border-radius:{{comp.props._iconRadius}}rpx;{{comp.props._iconShape === 'none' ? 'background:transparent;' : ''}}"
               >
-                <image wx:if="{{item.isImage}}" class="dsl-category__icon-img" src="{{item.icon}}" mode="aspectFit" />
+                <image wx:if="{{item.isImage}}" class="dsl-category__icon-img" src="{{item.icon}}" mode="aspectFit" lazy-load />
                 <text wx:else class="dsl-category__icon-emoji">{{item.icon || '📌'}}</text>
                 <text wx:if="{{item.badge}}" class="dsl-category__badge" style="background:{{item.badgeColor}}">{{item.badge}}</text>
               </view>
@@ -274,9 +274,9 @@
     bind:componentevent="onComponentEvent"
   />
 
-  <!-- 4a2. 笔记瀑布流 note_feed -->
+  <!-- 4a2. 笔记瀑布流 note_feed（含 warm_discover 发现页模板真机渲染） -->
   <dsl-note-feed
-    wx:elif="{{comp.type === 'note_feed'}}"
+    wx:elif="{{comp.type === 'note_feed' || comp.type === 'warm_discover'}}"
     config="{{comp.props}}"
     runtimeData="{{comp.runtimeData}}"
     actions="{{comp.actions}}"
@@ -343,8 +343,7 @@
           wx:if="{{item.cover}}"
           class="dsl-activity-list__cover"
           src="{{item.cover}}"
-          mode="aspectFill"
-        />
+          mode="aspectFill" lazy-load />
         <view class="dsl-activity-list__body">
           <view class="dsl-activity-list__name" style="{{comp.props._titleStyle}}">{{item.title || '活动名称'}}</view>
           <view class="dsl-activity-list__meta" style="{{comp.props._subtitleStyle}}">
@@ -379,28 +378,6 @@
           <view class="dsl-service__desc" style="{{comp.props._subtitleStyle}}">{{item.desc || '服务说明'}}</view>
         </view>
         <view class="dsl-service__btn">{{item.button_text || '立即预约'}}</view>
-      </view>
-    </view>
-  </view>
-
-  <!-- AI 入口 ai_entry -->
-  <view
-    wx:elif="{{comp.type === 'ai_entry'}}"
-    class="dsl-ai-entry-shell"
-    style="{{comp.props._shellStyle}}"
-  >
-    <view
-      class="dsl-ai-entry dsl-ai-entry--{{comp.props._theme || 'gold'}}"
-      style="{{comp.props._cardStyle}}"
-      bindtap="onAiEntryTap"
-    >
-      <view class="dsl-ai-entry__avatar">
-        <image wx:if="{{comp.props.avatar}}" class="dsl-ai-entry__avatar-img" src="{{comp.props.avatar}}" mode="aspectFill" />
-        <text wx:else>🤖</text>
-      </view>
-      <view class="dsl-ai-entry__info">
-        <view class="dsl-ai-entry__title" style="{{comp.props._titleStyle}}">{{comp.props.title || 'AI智能助手'}}</view>
-        <view wx:if="{{comp.props.description}}" class="dsl-ai-entry__desc" style="{{comp.props._descStyle}}">{{comp.props.description}}</view>
       </view>
     </view>
   </view>
@@ -481,8 +458,7 @@
       class="dsl-brand__logo"
       src="{{comp.props.logo}}"
       mode="aspectFit"
-      style="{{comp.props._logoStyle}}"
-    />
+      style="{{comp.props._logoStyle}}" lazy-load />
     <view class="dsl-brand__text" style="{{comp.props._textWrapStyle}}">
       <view class="dsl-brand__title" style="{{comp.props._titleStyle}}">{{comp.props.title || '品牌介绍'}}</view>
       <view wx:if="{{comp.props.subtitle}}" class="dsl-brand__subtitle" style="{{comp.props._subtitleStyle}}">{{comp.props.subtitle}}</view>
@@ -498,7 +474,7 @@
     style="{{comp.styleString}}"
   >
     <view class="dsl-image-text__img">
-      <image wx:if="{{comp.props.image}}" src="{{comp.props.image}}" mode="aspectFill" class="dsl-image-text__img-real" />
+      <image wx:if="{{comp.props.image}}" src="{{comp.props.image}}" mode="aspectFill" class="dsl-image-text__img-real" lazy-load />
       <text wx:else>🖼️</text>
     </view>
     <view class="dsl-image-text__body">
@@ -552,8 +528,7 @@
           wx:if="{{item.image || item.cover}}"
           class="dsl-cert__img-real"
           src="{{item.image || item.cover}}"
-          mode="aspectFill"
-        />
+          mode="aspectFill" lazy-load />
         <view wx:else class="dsl-cert__img">📜</view>
         <view class="dsl-cert__name" style="{{comp.props._subtitleStyle}}">{{item.name || '证书'}}</view>
         <view wx:if="{{item.desc}}" class="dsl-cert__desc">{{item.desc}}</view>
@@ -682,7 +657,7 @@
   </view>
 
   <view wx:elif="{{comp.type === 'image_hotspot'}}" class="dsl-hotspot" style="{{comp.styleString}}">
-    <image wx:if="{{comp.props.image}}" src="{{comp.props.image}}" mode="widthFix" class="dsl-hotspot__img" />
+    <image wx:if="{{comp.props.image}}" src="{{comp.props.image}}" mode="widthFix" class="dsl-hotspot__img" lazy-load />
     <view wx:else class="dsl-hotspot__empty">请配置热区底图</view>
     <view
       wx:for="{{comp.props.hotspots}}"
@@ -745,10 +720,20 @@
     config="{{comp.props}}"
     warm="{{comp.runtimeData}}"
     shellStyle="{{comp.style}}"
+    bind:planet="onWarmBlockPlanet"
+    bind:planetintro="onWarmBlockPlanetIntro"
+    bind:nav="onWarmBlockNav"
+    bind:search="onWarmBlockSearch"
+    bind:notice="onWarmBlockNotice"
+    bind:author="onWarmBlockAuthor"
+    bind:column="onWarmBlockColumn"
+    bind:feature="onWarmBlockFeature"
+    bind:greettap="onWarmBlockGreetTap"
+    bind:seg="onWarmBlockSeg"
   />
 
   <view
-    wx:elif="{{comp.type === 'warm_home' || comp.type === 'warm_discover' || comp.type === 'warm_planet' || comp.type === 'warm_shop' || comp.type === 'warm_mine'}}"
+    wx:elif="{{comp.type === 'warm_home' || comp.type === 'warm_planet' || comp.type === 'warm_shop' || comp.type === 'warm_mine'}}"
     class="dsl-tab-page__state"
     style="padding:48rpx 32rpx;color:#6b5443;text-align:center;"
   >固定模板入口：发现/商城/星球/我的走原生业务页；首页请拆成可编辑区块</view>
@@ -792,7 +777,7 @@
     >
       <view class="wk-qa__q">{{item.question}}</view>
       <view class="wk-qa__answerer">
-        <image wx:if="{{item.answererAvatar}}" class="wk-qa__avatar" src="{{item.answererAvatar}}" mode="aspectFill" />
+        <image wx:if="{{item.answererAvatar}}" class="wk-qa__avatar" src="{{item.answererAvatar}}" mode="aspectFill" lazy-load />
         <view wx:else class="wk-qa__avatar wk-qa__avatar--text">{{item._initial}}</view>
         <text class="wk-qa__who">{{item.answerer}}</text>
         <text wx:if="{{item.answererRole}}" class="wk-qa__role">{{item.answererRole}}</text>
@@ -822,7 +807,7 @@
       <text class="wk-title">{{comp.props.title}}</text>
     </view>
     <view class="wk-ask__host">
-      <image wx:if="{{comp.props.hostAvatar}}" class="wk-ask__avatar" src="{{comp.props.hostAvatar}}" mode="aspectFill" />
+      <image wx:if="{{comp.props.hostAvatar}}" class="wk-ask__avatar" src="{{comp.props.hostAvatar}}" mode="aspectFill" lazy-load />
       <view wx:else class="wk-ask__avatar">{{comp.props._hostInitial}}</view>
       <view class="wk-ask__who">
         <view class="wk-ask__name-row">
@@ -867,7 +852,7 @@
     >
       <view wx:for="{{comp.props._items}}" wx:key="id" class="wk-members__cell">
         <view class="wk-members__avatar">
-          <image wx:if="{{item.avatar}}" class="wk-members__avatar-img" src="{{item.avatar}}" mode="aspectFill" />
+          <image wx:if="{{item.avatar}}" class="wk-members__avatar-img" src="{{item.avatar}}" mode="aspectFill" lazy-load />
           <view wx:else class="wk-members__initial">{{item._initial}}</view>
           <text wx:if="{{item.role}}" class="wk-members__tag" style="background:{{item._tagBg}}">{{item.role}}</text>
         </view>
@@ -1011,7 +996,7 @@
     </view>
     <view class="wk-group__main">
       <view class="wk-group__qrbox">
-        <image wx:if="{{comp.props.qrImage}}" class="wk-group__qr" src="{{comp.props.qrImage}}" mode="aspectFill" />
+        <image wx:if="{{comp.props.qrImage}}" class="wk-group__qr" src="{{comp.props.qrImage}}" mode="aspectFill" lazy-load />
         <view wx:else class="wk-group__qr wk-group__qr--ph">二维码</view>
         <view wx:if="{{comp.props.qrTip}}" class="wk-group__qrtip">{{comp.props.qrTip}}</view>
       </view>
@@ -1070,7 +1055,7 @@
     style="{{comp.styleString}};background:{{comp.props._bg}}"
   >
     <view class="wk-gate__top">
-      <image wx:if="{{comp.props.cover}}" class="wk-gate__cover" src="{{comp.props.cover}}" mode="aspectFill" />
+      <image wx:if="{{comp.props.cover}}" class="wk-gate__cover" src="{{comp.props.cover}}" mode="aspectFill" lazy-load />
       <view wx:else class="wk-gate__cover wk-gate__cover--ph">白皮书</view>
       <view class="wk-gate__info">
         <view class="wk-gate__title">{{comp.props.title}}</view>
@@ -1139,7 +1124,7 @@
           catchtap="onQuickNavigate"
         >
           <view class="wk-peekc__cover">
-            <image wx:if="{{item.image}}" class="wk-peekc__cover-img" src="{{item.image}}" mode="aspectFill" />
+            <image wx:if="{{item.image}}" class="wk-peekc__cover-img" src="{{item.image}}" mode="aspectFill" lazy-load />
             <text wx:else class="wk-peekc__cover-ph">{{item._initial}}</text>
           </view>
           <view class="wk-peekc__body">
@@ -1282,7 +1267,7 @@
     <view class="wk-split__row">
       <view class="wk-split__cell" style="{{comp.props._leftStyle}}" data-link="{{comp.props.leftLink}}" catchtap="onQuickNavigate">
         <view class="wk-split__icon">
-          <image wx:if="{{comp.props._leftIconIsImg}}" class="wk-split__icon-img" src="{{comp.props._leftIcon}}" mode="aspectFill" />
+          <image wx:if="{{comp.props._leftIconIsImg}}" class="wk-split__icon-img" src="{{comp.props._leftIcon}}" mode="aspectFill" lazy-load />
           <text wx:else>{{comp.props._leftIcon}}</text>
         </view>
         <view class="wk-split__text">
@@ -1293,7 +1278,7 @@
       </view>
       <view class="wk-split__cell" style="{{comp.props._rightStyle}}" data-link="{{comp.props.rightLink}}" catchtap="onQuickNavigate">
         <view class="wk-split__icon">
-          <image wx:if="{{comp.props._rightIconIsImg}}" class="wk-split__icon-img" src="{{comp.props._rightIcon}}" mode="aspectFill" />
+          <image wx:if="{{comp.props._rightIconIsImg}}" class="wk-split__icon-img" src="{{comp.props._rightIcon}}" mode="aspectFill" lazy-load />
           <text wx:else>{{comp.props._rightIcon}}</text>
         </view>
         <view class="wk-split__text">
@@ -1356,7 +1341,7 @@
     style="{{comp.styleString}};background:{{comp.props._bg}}"
   >
     <view wx:if="{{comp.props.showCover}}" class="wk-audio__cover">
-      <image wx:if="{{comp.props.cover}}" class="wk-audio__cover-img" src="{{comp.props.cover}}" mode="aspectFill" />
+      <image wx:if="{{comp.props.cover}}" class="wk-audio__cover-img" src="{{comp.props.cover}}" mode="aspectFill" lazy-load />
       <text wx:else class="wk-audio__cover-icon">♪</text>
     </view>
     <view
@@ -1516,12 +1501,7 @@
     </view>
   </view>
 
-  <!-- 未知组件类型 -->
-  <view
-    wx:else
-    class="dsl-renderer__unknown"
-  >
-    <text class="dsl-renderer__unknown-text">未知组件: {{comp.type}}</text>
-  </view>
+  <!-- 未知组件类型：静默忽略，不向用户暴露内部类型名 -->
+  <view wx:else class="dsl-renderer__unknown" hidden></view>
 
 </view>

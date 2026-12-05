@@ -13,7 +13,7 @@
   "window": {
     "backgroundTextStyle": "dark",
     "navigationBarBackgroundColor": "#FDF6EC",
-    "navigationBarTitleText": "暖阁",
+    "navigationBarTitleText": "跨境墨太白",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#FDF6EC"
   },
@@ -168,9 +168,21 @@
       ]
     },
     "pages/discover/discover": {
-      "network": "wifi",
+      "network": "all",
       "packages": [
         "pkg-content",
+        "pkg-extra"
+      ]
+    },
+    "pages/planet/planet": {
+      "network": "all",
+      "packages": [
+        "pkg-extra"
+      ]
+    },
+    "pages/shop/shop": {
+      "network": "all",
+      "packages": [
         "pkg-extra"
       ]
     }

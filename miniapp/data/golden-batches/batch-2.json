@@ -49,6 +49,42 @@
       }
     },
     {
+      "id": "golden-content-faq-accordion",
+      "type": "content_faq_accordion",
+      "props": {
+        "title": "Golden content_faq_accordion"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-content-milestone-tracker",
+      "type": "content_milestone_tracker",
+      "props": {
+        "title": "Golden content_milestone_tracker"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-content-mini-audio",
+      "type": "content_mini_audio",
+      "props": {
+        "title": "Golden content_mini_audio"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
       "id": "golden-content-paywall",
       "type": "content_paywall",
       "props": {
@@ -112,57 +148,6 @@
       "type": "coupon",
       "props": {
         "title": "Golden coupon"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-divider",
-      "type": "divider",
-      "props": {
-        "style": "solid",
-        "color": "#94a3b8",
-        "thickness": 8,
-        "margin": 8
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-feature-cards",
-      "type": "feature_cards",
-      "props": {
-        "columns": 2,
-        "items": [
-          {
-            "icon": "✨",
-            "title": "Feature A",
-            "desc": "Static card"
-          },
-          {
-            "icon": "🛡️",
-            "title": "Feature B",
-            "desc": "No network"
-          }
-        ]
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-flash-sale",
-      "type": "flash_sale",
-      "props": {
-        "title": "Golden flash_sale"
       },
       "style": {
         "margin_left": 12,

@@ -103,6 +103,8 @@ export interface ContentArticle {
   auditStatus?: string
   sort: number
   is_top: boolean
+  commentVisible?: number
+  commentEnabled?: number
   published_at?: string
   first_published_at?: string
   unpublished_at?: string
@@ -129,6 +131,8 @@ export interface CreateContentParams {
   auditStatus?: string
   sort?: number
   is_top?: boolean
+  commentVisible?: number
+  commentEnabled?: number
 }
 
 /** 更新内容参数 */
@@ -148,6 +152,21 @@ export interface UpdateContentParams {
   auditStatus?: string
   sort?: number
   is_top?: boolean
+  commentVisible?: number
+  commentEnabled?: number
+}
+
+/** 全局评论控制配置 */
+export interface CommentControlConfig {
+  showComments: boolean
+  allowComment: boolean
+  auditRequired: boolean
+}
+
+/** 单篇文章评论控制参数 */
+export interface ContentCommentControlParams {
+  commentVisible?: number
+  commentEnabled?: number
 }
 
 /** 内容形态（列表筛选 / 表格展示 / 编辑页统一） */

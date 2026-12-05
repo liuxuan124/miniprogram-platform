@@ -1,8 +1,10 @@
 package com.miniprogram.controller;
 
 import com.miniprogram.common.PageResult;
+import com.miniprogram.dto.CommentControlConfigDTO;
 import com.miniprogram.dto.ContentDetailDTO;
 import com.miniprogram.dto.ContentQueryDTO;
+import com.miniprogram.service.CommentControlService;
 import com.miniprogram.service.ContentInteractService;
 import com.miniprogram.service.ContentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,12 +29,14 @@ class ContentControllerIntegrationTest {
 
     private MockMvc mockMvc;
     private ContentService contentService;
+    private CommentControlService commentControlService;
 
     @BeforeEach
     void setUp() {
         contentService = mock(ContentService.class);
+        commentControlService = mock(CommentControlService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new ContentController(contentService, mock(ContentInteractService.class))
+                new ContentController(contentService, mock(ContentInteractService.class), commentControlService)
         ).build();
     }
 
@@ -48,5 +52,18 @@ class ContentControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    @DisplayName("全局评论控制配置接口 - 返回默认配置")
+    void should_returnCommentControlConfig() throws Exception {
+        when(commentControlService.getGlobalConfig()).thenReturn(CommentControlConfigDTO.defaults());
+
+        mockMvc.perform(get("/api/v1/admin/contents/comment-control"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.showComments").value(true))
+                .andExpect(jsonPath("$.data.allowComment").value(true))
+                .andExpect(jsonPath("$.data.auditRequired").value(true));
     }
 }

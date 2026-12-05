@@ -9,6 +9,7 @@ import com.miniprogram.common.BusinessException;
 import com.miniprogram.common.ErrorCode;
 import com.miniprogram.common.PageResult;
 import com.miniprogram.dto.ContentAttachmentDTO;
+import com.miniprogram.dto.ContentCommentControlDTO;
 import com.miniprogram.dto.ContentDTO;
 import com.miniprogram.dto.ContentDetailDTO;
 import com.miniprogram.dto.ContentQueryDTO;
@@ -145,6 +146,8 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
         if (entity.getIsRecommended() == null) {
             entity.setIsRecommended(0);
         }
+        entity.setCommentVisible(Integer.valueOf(0).equals(dto.getCommentVisible()) ? 0 : 1);
+        entity.setCommentEnabled(Integer.valueOf(0).equals(dto.getCommentEnabled()) ? 0 : 1);
         if (!StringUtils.hasText(entity.getAuthorRole())) {
             entity.setAuthorRole("editor");
         }
@@ -297,6 +300,12 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
         if (dto.getIsRecommended() != null) {
             entity.setIsRecommended(dto.getIsRecommended());
         }
+        if (dto.getCommentVisible() != null) {
+            entity.setCommentVisible(dto.getCommentVisible() == 0 ? 0 : 1);
+        }
+        if (dto.getCommentEnabled() != null) {
+            entity.setCommentEnabled(dto.getCommentEnabled() == 0 ? 0 : 1);
+        }
         if (dto.getPlanetExclusive() != null) {
             entity.setPlanetExclusive(dto.getPlanetExclusive() == 1 ? 1 : 0);
         }
@@ -325,6 +334,29 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
         updateTagUseCount(oldTags, false);
         updateTagUseCount(newTags, true);
 
+        return toDetailDTO(entity);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ContentDetailDTO updateCommentControl(Long id, ContentCommentControlDTO dto) {
+        if (dto == null || (dto.getCommentVisible() == null && dto.getCommentEnabled() == null)) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "请至少指定 commentVisible 或 commentEnabled");
+        }
+        if (dto.getCommentVisible() != null && dto.getCommentVisible() != 0 && dto.getCommentVisible() != 1) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "commentVisible 仅支持 0/1");
+        }
+        if (dto.getCommentEnabled() != null && dto.getCommentEnabled() != 0 && dto.getCommentEnabled() != 1) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "commentEnabled 仅支持 0/1");
+        }
+        Content entity = getExistingContent(id);
+        if (dto.getCommentVisible() != null) {
+            entity.setCommentVisible(dto.getCommentVisible());
+        }
+        if (dto.getCommentEnabled() != null) {
+            entity.setCommentEnabled(dto.getCommentEnabled());
+        }
+        this.updateById(entity);
         return toDetailDTO(entity);
     }
 
@@ -711,8 +743,13 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
             // 否则整条动态的附件都退化成裸字段，前端只能一律写「星球会员可看」。
             String filePlanetId = StringUtils.hasText(entity.getPlanetId())
                     ? entity.getPlanetId().trim() : gatePlanetId;
-            dto.setAttachments(fileEntitlementService.enrichAttachments(
-                    dto.getAttachments(), userId, filePlanetId));
+            String planetAccessMode = resolvePlanetAccessMode(filePlanetId);
+            dto.setPlanetId(filePlanetId);
+            dto.setPlanetAccessMode(planetAccessMode);
+            List<ContentAttachmentDTO> enriched = fileEntitlementService.enrichAttachments(
+                    dto.getAttachments(), userId, filePlanetId);
+            enforcePlanetAttachmentDownloadGate(enriched, unlocked, planetAccessMode);
+            dto.setAttachments(enriched);
             records.add(dto);
         }
         return new PageResult<>(records, page.getTotal(), page.getCurrent(), page.getSize());
@@ -746,13 +783,15 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
             // 详情页不按序号解锁，仅会员可看全文；列表 preview 仅作引流
             unlocked = false;
         }
+        String planetAccessMode = resolvePlanetAccessMode(gatePlanetId);
+        dto.setPlanetId(gatePlanetId);
+        dto.setPlanetAccessMode(planetAccessMode);
         applyPlanetGate(dto, unlocked, mode, true);
         if (unlocked) {
             dto.setAttachments(fileEntitlementService.enrichAttachments(
                     dto.getAttachments(), userId, gatePlanetId));
         } else {
-            // 详情未解锁：仍返回附件元信息（无 URL），便于展示 PDF 卡片；
-            // 并 enrich 让 free 资料在门禁态也正确显示「可下载」，只有 member 档才提示开通。
+            // 详情未解锁（未满足星球准入）：保留附件元信息与试读能力，强制禁止直接下载
             if (dto.getAttachments() == null || dto.getAttachments().isEmpty()) {
                 dto.setAttachments(parseAttachments(entity.getAttachments()));
             }
@@ -760,10 +799,46 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
                     ? (dto.getAttachments() == null ? 0 : dto.getAttachments().size())
                     : entity.getAttachmentCount());
             redactAttachmentUrls(dto);
-            dto.setAttachments(fileEntitlementService.enrichAttachments(
-                    dto.getAttachments(), userId, gatePlanetId));
+            List<ContentAttachmentDTO> enriched = fileEntitlementService.enrichAttachments(
+                    dto.getAttachments(), userId, gatePlanetId);
+            enforcePlanetAttachmentDownloadGate(enriched, false, planetAccessMode);
+            dto.setAttachments(enriched);
         }
         return dto;
+    }
+
+    private String resolvePlanetAccessMode(String planetId) {
+        if (!StringUtils.hasText(planetId)) {
+            return "platform_member";
+        }
+        try {
+            com.miniprogram.dto.planet.PlanetCommunityVO comm = membershipAccessService.getCommunity(planetId);
+            if (comm != null && StringUtils.hasText(comm.getAccessMode())) {
+                return comm.getAccessMode();
+            }
+        } catch (Exception ignored) {
+        }
+        return "platform_member";
+    }
+
+    /** 星球专属动态未满足准入时，强制锁死所有附件下载（保留试读能力） */
+    private void enforcePlanetAttachmentDownloadGate(List<ContentAttachmentDTO> attachments, boolean unlocked, String accessMode) {
+        if (unlocked || attachments == null || attachments.isEmpty()) {
+            return;
+        }
+        String reason = "planet_paid".equals(accessMode)
+                ? "加入星球后可下载完整资料"
+                : "开通会员即可免费加入星球并下载完整资料";
+        for (ContentAttachmentDTO att : attachments) {
+            if (att == null) {
+                continue;
+            }
+            att.setUrl(null);
+            att.setCanDownload(false);
+            if (!StringUtils.hasText(att.getLockedReason())) {
+                att.setLockedReason(reason);
+            }
+        }
     }
 
     private void applyPlanetGate(ContentDetailDTO dto, boolean unlocked, String mode, boolean detail) {
@@ -989,6 +1064,8 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
         dto.setCopyrightNature(entity.getCopyrightNature());
         dto.setCopyrightSources(parseStringList(entity.getCopyrightSourcesJson()));
         dto.setReprintAuthorization(entity.getReprintAuthorization());
+        dto.setCommentVisible(entity.getCommentVisible() == null ? 1 : entity.getCommentVisible());
+        dto.setCommentEnabled(entity.getCommentEnabled() == null ? 1 : entity.getCommentEnabled());
         // 按作者档案带出头衔 + 简介，供小程序作者卡片展示
         if (dto.getAuthorId() != null && dto.getAuthorId() > 0) {
             AuthorDTO authorProfile = authorService.getAuthorById(dto.getAuthorId());

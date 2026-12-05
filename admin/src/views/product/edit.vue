@@ -1038,6 +1038,9 @@
                     :gains="previewGains"
                     :images="previewImages"
                     :type-label="detailTypeLabel"
+                    :has-video="Boolean(formData.video_url)"
+                    :is-digital="isDigitalOnly"
+                    :has-multi-spec="formData.skus.length > 1"
                   />
                 </div>
               </div>
@@ -1212,6 +1215,9 @@
           :gains="previewGains"
           :images="previewImages"
           :type-label="detailTypeLabel"
+          :has-video="Boolean(formData.video_url)"
+          :is-digital="isDigitalOnly"
+          :has-multi-spec="formData.skus.length > 1"
         />
       </div>
     </el-drawer>
@@ -1303,6 +1309,17 @@ function debounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
 
 /** 草稿存储键 */
 const DRAFT_KEY = 'product_edit_draft'
+const serverFingerprint = ref('')
+
+function computeServerFingerprint(): string {
+  return JSON.stringify([
+    formData.name,
+    formData.main_image,
+    formData.images,
+    formData.description,
+    (formData.content || '').length,
+  ])
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -2785,6 +2802,7 @@ async function fetchProduct() {
     formData.sort = product.sortOrder ?? product.sort ?? 0
     formStatus.value = product.status || 'draft'
     formData.skus = Array.isArray(product.skus) ? product.skus.map((sku: any) => mapApiSkuToForm(sku)) : []
+    serverFingerprint.value = computeServerFingerprint()
 
     // 若当前分类已禁用，仍保留在选项中以便展示
     if (formData.category_id) {
@@ -3466,6 +3484,7 @@ function saveDraft() {
       formData: { ...formData },
       specNames: specNames.value,
       savedAt: new Date().toISOString(),
+      serverFingerprint: serverFingerprint.value,
       productId: productId.value,
     }
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draftData))
@@ -3501,7 +3520,14 @@ function restoreDraft() {
     // 仅恢复与当前编辑商品匹配的草稿
     if (draft.productId !== productId.value) return false
     // 草稿超过 24 小时则忽略
-    if (Date.now() - new Date(draft.savedAt).getTime() > 24 * 60 * 60 * 1000) {
+    const draftTs = new Date(draft.savedAt).getTime()
+    if (!Number.isFinite(draftTs) || Date.now() - draftTs > 24 * 60 * 60 * 1000) {
+      localStorage.removeItem(DRAFT_KEY)
+      return false
+    }
+    // 🔴 服务端内容指纹变化（或无指纹的历史旧草稿）→ 丢弃过期本地草稿，
+    //    绝不用旧草稿静默覆盖线上最新主图/标题/详情（后端 PUT 不一定更新 updatedAt，故按内容指纹比对）
+    if (!draft.serverFingerprint || (serverFingerprint.value && draft.serverFingerprint !== serverFingerprint.value)) {
       localStorage.removeItem(DRAFT_KEY)
       return false
     }

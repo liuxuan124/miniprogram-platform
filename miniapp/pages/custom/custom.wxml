@@ -45,4 +45,5 @@
       />
     </view>
   </block>
+  <login-sheet id="global-login-sheet" />
 </view>

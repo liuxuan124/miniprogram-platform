@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent.parent / "components" / "dsl-article-feed"
+BASE = Path(__file__).resolve().parent.parent / "pkg-extra" / "dsl-article-feed"
 WXML = BASE / "dsl-article-feed.wxml"
 WXSS = BASE / "dsl-article-feed.wxss"
 JS = BASE / "dsl-article-feed.js"

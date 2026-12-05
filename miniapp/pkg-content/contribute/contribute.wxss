@@ -134,7 +134,20 @@
   gap: 22rpx;
   align-items: flex-start;
 }
-.ct-why__ic { font-size: 38rpx; line-height: 1.2; }
+.ct-why__ic {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  background: #fbe9d7;
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  font-weight: 750;
+  line-height: 1;
+  flex-shrink: 0;
+}
 .ct-why__b { font-size: 27rpx; font-weight: 740; line-height: 1.35; }
 .ct-why__p {
   font-size: 22rpx;

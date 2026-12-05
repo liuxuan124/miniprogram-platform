@@ -37,7 +37,7 @@ public class MpPaidQaController {
     @PostMapping
     @Operation(summary = "创建提问（待支付）")
     public R<PaidQaQuestion> create(@RequestBody PaidQaQuestion body) {
-        Long userId = SecurityUtils.getCurrentUserId();
+        Long userId = SecurityUtils.getRequiredCurrentUserId();
         return R.ok(paidQaService.createQuestion(userId, body));
     }
 

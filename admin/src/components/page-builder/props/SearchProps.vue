@@ -138,21 +138,21 @@
             </button>
           </div>
 
-          <el-checkbox-group
-            class="srch-scope-group"
-            :model-value="cfg.scopes"
-            @update:model-value="(v: any) => onScopesChange(v as SearchScopeKey[])"
-          >
-            <el-checkbox-tag
+          <div class="srch-scope-group" role="group" aria-label="检索范围">
+            <button
               v-for="opt in SCOPE_OPTIONS"
               :key="opt.value"
-              :value="opt.value"
-              :title="opt.desc"
+              type="button"
+              role="checkbox"
               class="srch-tag"
+              :class="{ 'is-checked': cfg.scopes.includes(opt.value) }"
+              :aria-checked="cfg.scopes.includes(opt.value)"
+              :title="opt.desc"
+              @click="toggleScope(opt.value)"
             >
               {{ opt.label }}
-            </el-checkbox-tag>
-          </el-checkbox-group>
+            </button>
+          </div>
 
           <div class="srch-note">
             <FieldHint text="搜索范围只影响「点了之后去哪儿、搜什么」，不影响搜索框本身的样式。" />
@@ -382,6 +382,12 @@ function patchPlaceholder(index: number, value: string) {
 /* ---------------- 检索范围 ---------------- */
 function onScopesChange(next: SearchScopeKey[]) {
   patch({ scopes: next })
+}
+
+function toggleScope(val: SearchScopeKey) {
+  const cur = cfg.value.scopes
+  const next = cur.includes(val) ? cur.filter((v) => v !== val) : [...cur, val]
+  onScopesChange(next)
 }
 
 /** 「全部」= 清空数组（不是塞一个 'all'）。已全选时再点不响应，允许反悔 */
@@ -660,8 +666,30 @@ function toggleAllScope() {
 }
 
 .srch-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  font-family: inherit;
   font-size: 12px;
+  line-height: 1;
+  color: #6b5b4e;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #e8e2d9;
   border-radius: 7px;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+
+  &:hover {
+    color: var(--el-color-primary, #c08e6e);
+    border-color: color-mix(in srgb, var(--el-color-primary, #c08e6e) 45%, #e8e2d9);
+  }
+
+  &.is-checked {
+    color: #fff;
+    background-color: var(--el-color-primary, #c08e6e);
+    border-color: var(--el-color-primary, #c08e6e);
+  }
 }
 
 /* ---------- 模式按钮 ---------- */

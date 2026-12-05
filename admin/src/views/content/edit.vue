@@ -488,6 +488,13 @@
                   <el-checkbox v-if="contentType === 'moment'" v-model="formData.planet_exclusive">星球专属</el-checkbox>
                 </div>
               </el-form-item>
+              <el-form-item label="评论控制">
+                <div class="publish-ops">
+                  <el-checkbox v-model="formData.comment_visible">展示评论</el-checkbox>
+                  <el-checkbox v-model="formData.comment_enabled">允许评论</el-checkbox>
+                </div>
+                <div class="field-hint">与「内容设置 › 评论控制」全局开关两级联动，全局关闭时全站生效。</div>
+              </el-form-item>
               <div v-if="contentType === 'moment' && formData.planet_exclusive" class="field-hint field-hint--tight">
                 勾选后出现在小程序「星球」时间线。
               </div>
@@ -1125,6 +1132,8 @@ const formData = reactive({
   sort: 0,
   is_pinned: false,
   is_recommended: false,
+  comment_visible: true,
+  comment_enabled: true,
   planet_exclusive: false,
   planet_id: '',
   copyright_nature: 'original',
@@ -1261,6 +1270,8 @@ async function loadDetail(id: number) {
     formData.discover_layout = data.discoverLayout || data.discover_layout || 'auto'
     formData.is_pinned = !!(data.isPinned ?? data.is_pinned)
     formData.is_recommended = !!(data.isRecommended ?? data.is_recommended)
+    formData.comment_visible = (data.commentVisible ?? data.comment_visible ?? 1) !== 0
+    formData.comment_enabled = (data.commentEnabled ?? data.comment_enabled ?? 1) !== 0
     formData.planet_exclusive = !!(data.planetExclusive ?? data.planet_exclusive)
     formData.planet_id = String(data.planetId ?? data.planet_id ?? '')
     formData.copyright_nature = String(data.copyrightNature ?? data.copyright_nature ?? 'original')
@@ -1768,6 +1779,8 @@ async function handleSubmit() {
       discoverLayout: formData.discover_layout || 'auto',
       isPinned: formData.is_pinned ? 1 : 0,
       isRecommended: formData.is_recommended ? 1 : 0,
+      commentVisible: formData.comment_visible ? 1 : 0,
+      commentEnabled: formData.comment_enabled ? 1 : 0,
       planetExclusive: contentType.value === 'moment' && formData.planet_exclusive ? 1 : 0,
       planetId: contentType.value === 'moment' && formData.planet_exclusive
         ? (formData.planet_id || undefined)

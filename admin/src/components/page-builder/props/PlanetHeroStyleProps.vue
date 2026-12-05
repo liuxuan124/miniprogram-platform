@@ -5,8 +5,10 @@
     </div>
 
     <BuilderFieldItem label="背景类型">
-      <BuilderSegmented
+      <GridSegmented
         :model-value="bgType"
+        :cols="2"
+        aria-label="背景类型"
         :options="BG_TYPE_OPTIONS"
         @update:model-value="(v: string | number) => emit('update', { bg_type: String(v) })"
       />
@@ -103,6 +105,7 @@
 import { computed, ref } from 'vue'
 import BuilderFieldItem from '../BuilderFieldItem.vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
+import GridSegmented from '../GridSegmented.vue'
 import NumSliderRow from './NumSliderRow.vue'
 import AssetPickerDialog from '@/components/AssetPickerDialog.vue'
 import { PLANET_BG_PRESETS, PLANET_STYLE_DEFAULTS, PLANET_KPI_STYLES } from '../planetHeroConfig'

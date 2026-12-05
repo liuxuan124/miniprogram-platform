@@ -57,6 +57,7 @@ Page({
     keyword: '',
     searched: false,
     loading: false,
+    loadError: false,
     hotKeywords: HOT,
     history: [],
     suggestions: [
@@ -105,25 +106,6 @@ Page({
         if (Array.isArray(hot) && hot.length) {
           this.setData({ hotKeywords: hot })
         }
-        const agentOn = config && (
-          config.agent_public_enabled === '1'
-          || config.agent_public_enabled === 1
-          || config.agentPublicEnabled === '1'
-          || config.agentPublicEnabled === true
-        )
-        const triggers = (config && (config.agentTriggerConfig || config.agent_trigger_config)) || {}
-        const searchEntry = triggers.searchEntry !== false && triggers.searchEntry !== '0'
-        if (agentOn && searchEntry) {
-          const base = this.data.suggestions || []
-          const has = base.some((s) => s && s.path && String(s.path).indexOf('agent') >= 0)
-          if (!has) {
-            this.setData({
-              suggestions: base.concat([
-                { icon: '✨', title: '问问暖阁', desc: 'AI 检索与问答', type: 'page', path: '/pages/search/search?mode=agent' },
-              ]),
-            })
-          }
-        }
       }).catch(() => {})
     }
     if (query && query.q) {
@@ -141,7 +123,7 @@ Page({
   },
 
   onClearKeyword() {
-    this.setData({ keyword: '', searched: false, results: [] })
+    this.setData({ keyword: '', searched: false, loadError: false, results: [] })
   },
 
   tapKeyword(e) {
@@ -201,7 +183,7 @@ Page({
       return
     }
     this.pushHistory(keyword)
-    this.setData({ searched: true, loading: true, results: [] })
+    this.setData({ searched: true, loading: true, loadError: false, results: [] })
     try {
       if (USE_LOCAL_SOURCE) {
         const kw = keyword.toLowerCase()
@@ -216,7 +198,7 @@ Page({
         } catch (e) {}
         return
       }
-      const contentsRes = await get('/api/v1/mp/contents', { keyword, current: 1, size: 20 }, { auth: false, showError: false }).catch(() => null)
+      const contentsRes = await get('/api/v1/mp/contents', { keyword, current: 1, size: 20 }, { auth: false, showError: false })
       const contents = this._records(contentsRes).map((item) => ({
         id: item.id,
         type: 'content',
@@ -225,14 +207,14 @@ Page({
         summary: this._plainText(item.summary || item.content || ''),
         cover: require('../../utils/article-cover').resolveArticleCover(item),
       }))
-      this.setData({ results: contents, loading: false })
+      this.setData({ results: contents, loading: false, loadError: false })
       try {
         const { trackSearch } = require('../../utils/track')
         trackSearch(keyword, contents.length)
       } catch (e) {}
     } catch (e) {
       console.error('[Search] failed:', e)
-      this.setData({ loading: false, results: [] })
+      this.setData({ loading: false, loadError: true, results: [] })
       try {
         const { trackSearch } = require('../../utils/track')
         trackSearch(keyword, 0)

@@ -44,7 +44,7 @@
  */
 .mn-hero {
   position: relative;
-  padding: 0 var(--mn-gutter) var(--mn-gap);
+  padding: 16rpx var(--mn-gutter) var(--mn-gap);
   color: var(--mn-ink);
   background: transparent;
   overflow: visible;
@@ -91,6 +91,29 @@
 }
 .mn-hero__av image,
 .mn-hero__av-img { width: 100%; height: 100%; background: var(--mn-card-bg-soft); }
+.mn-hero__av-guest {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, #F6E5CE, #EBD1B1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.mn-hero__av-head {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: #A9825E;
+  margin-bottom: 8rpx;
+}
+.mn-hero__av-body {
+  width: 64rpx;
+  height: 34rpx;
+  border-radius: 34rpx 34rpx 0 0;
+  background: #A9825E;
+}
 .mn-hero__fb { font-size: 44rpx; }
 .mn-hero__meta { flex: 1; min-width: 0; }
 .mn-hero__name {
@@ -148,25 +171,25 @@
   position: relative;
   z-index: 4;
   border-radius: var(--mn-radius);
-  padding: 26rpx 28rpx;
+  padding: 20rpx 26rpx;
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  background: var(--mn-card-bg);
-  color: var(--mn-ink);
-  border: 1rpx solid var(--mn-line);
-  box-shadow: var(--mn-card-shadow);
+  gap: 18rpx;
+  background: linear-gradient(135deg, #2D2017 0%, #463222 100%);
+  color: #F6DFB1;
+  border: 1rpx solid rgba(232, 198, 138, 0.28);
+  box-shadow: 0 6rpx 18rpx rgba(45, 32, 23, 0.12);
 }
 .mn-page--member .mn-vip {
-  background: var(--mn-card-bg);
-  color: var(--mn-ink);
-  border-color: var(--mn-line);
-  box-shadow: var(--mn-card-shadow);
+  background: linear-gradient(135deg, #2D2017 0%, #463222 100%);
+  color: #F6DFB1;
+  border-color: rgba(232, 198, 138, 0.28);
+  box-shadow: 0 6rpx 18rpx rgba(45, 32, 23, 0.12);
 }
-.mn-page--member .mn-vip__h { color: var(--mn-ink); }
+.mn-page--member .mn-vip__h { color: #F6DFB1; }
 .mn-page--member .mn-vip__b {
-  color: #fff;
-  background: var(--mn-accent);
+  color: #2D2017;
+  background: linear-gradient(135deg, #F5DCAC, #E3BC78);
 }
 
 /* ===== 经典蓝皮肤（basic）：整页变量覆盖，与后台 MINE_STYLE_PRESETS.basic 对齐 ===== */
@@ -206,6 +229,20 @@
 .mn-page--basic .mn-menu__ar { color: #B9C4E4; }
 .mn-page--basic .mn-logout { color: #3F5CC9; background: #FFFFFF; }
 .mn-page--basic .mn-empty { background: rgba(234, 240, 254, 0.6); }
+.mn-vip__badge {
+  height: 44rpx;
+  padding: 0 14rpx;
+  border-radius: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: #2D2017;
+  background: linear-gradient(135deg, #F5DCAC, #E3BC78);
+  flex: none;
+}
 .mn-vip__ic {
   width: 68rpx;
   height: 68rpx;
@@ -214,19 +251,19 @@
   align-items: center;
   justify-content: center;
   font-size: 34rpx;
-  background: var(--mn-icon-chip-bg);
+  background: rgba(246, 223, 177, 0.14);
   flex: none;
 }
 .mn-vip__tx { flex: 1; min-width: 0; }
-.mn-vip__h { display: block; font-size: 27rpx; font-weight: 760; color: var(--mn-ink); }
-.mn-vip__p { display: block; font-size: 21rpx; color: var(--mn-mute); margin-top: 6rpx; }
+.mn-vip__h { display: block; font-size: 27rpx; font-weight: 700; color: #F6DFB1; }
+.mn-vip__p { display: block; font-size: 21rpx; color: rgba(246, 223, 177, 0.78); margin-top: 4rpx; }
 .mn-vip__b {
   margin-left: auto;
-  font-size: 23rpx;
+  font-size: 22rpx;
   font-weight: 700;
-  color: #fff;
-  background: var(--mn-accent);
-  padding: 12rpx 26rpx;
+  color: #2D2017;
+  background: linear-gradient(135deg, #F5DCAC, #E3BC78);
+  padding: 10rpx 22rpx;
   border-radius: 999rpx;
   flex: none;
 }
@@ -488,8 +525,7 @@
 /* ⚠️ 改前这里把会员卡改铺 `var(--brand-dark)`（深色块）——
    与「会员中心使用独立浅色卡片」直接冲突，已移除；flat 只去阴影。 */
 
-/* 卡片 outline：浅底 + 描边、无阴影 */
-.mn-card--outline .mn-vip,
+/* 卡片 outline：浅底 + 描边、无阴影（会员横条保持暖黑金层级） */
 .mn-card--outline .mn-quick,
 .mn-card--outline .mn-cont,
 .mn-card--outline .mn-pl,
@@ -497,12 +533,6 @@
   background: var(--mn-card-bg);
   border: 1rpx solid var(--mn-line);
   box-shadow: none;
-}
-.mn-card--outline .mn-vip__h { color: var(--mn-ink); }
-.mn-card--outline .mn-vip__p { color: var(--mn-mute); opacity: 1; }
-.mn-card--outline .mn-vip__b {
-  color: #fff;
-  background: var(--mn-accent);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════

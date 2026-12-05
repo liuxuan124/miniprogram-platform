@@ -282,6 +282,10 @@ Page({
     sortLabel: '按热度',
     showInput: false,
     draft: '',
+    planetLocked: false,
+    planetAccessMode: 'platform_member',
+    commentVisible: false,
+    commentEnabled: false,
   },
 
   onLoad(options) {
@@ -359,9 +363,88 @@ Page({
     wx.showToast({ title: liked ? '已点赞' : '已取消点赞', icon: 'none' })
   },
 
+  _goJoinPlanet() {
+    if (this.data.planetAccessMode !== 'planet_paid') {
+      wx.navigateTo({
+        url: '/pkg-user/member-center/member-center',
+        fail: () => {
+          wx.navigateTo({
+            url: '/pages/member-center/member-center',
+            fail: () => wx.showToast({ title: '暂时打不开会员中心', icon: 'none' }),
+          })
+        },
+      })
+      return
+    }
+    const pid = this._planetId ? `?planetId=${encodeURIComponent(this._planetId)}` : ''
+    wx.navigateTo({
+      url: `/pkg-content/planet-intro/planet-intro${pid}`,
+      fail: () => {
+        wx.switchTab({
+          url: '/pages/planet/planet',
+          fail: () => wx.showToast({ title: '请先加入星球', icon: 'none' }),
+        })
+      },
+    })
+  },
+
+  _requirePlanetMember(actionText) {
+    if (!this.data.planetLocked) return true
+    const needLogin = !AuthUtil.isLoggedIn()
+    const isSeparatePaid = this.data.planetAccessMode === 'planet_paid'
+    wx.showModal({
+      title: isSeparatePaid ? '星球成员专享' : '会员专享权益',
+      content: isSeparatePaid
+        ? `加入星球后才可${actionText}`
+        : `开通会员即可免费加入星球并${actionText}`,
+      confirmText: needLogin ? '去登录' : (isSeparatePaid ? '加入星球' : '开通会员'),
+      success: (res) => {
+        if (!res.confirm) return
+        if (needLogin) {
+          AuthUtil.openLoginSheet({
+            action: actionText,
+            onSuccess: () => {
+              if (this._momentId) this._loadDetail(this._momentId)
+            },
+          })
+        } else {
+          this._goJoinPlanet()
+        }
+      },
+    })
+    return false
+  },
+
   onFavoriteTap() {
+    if (!this._requirePlanetMember('收藏')) return
     if (!AuthUtil.requireLoginQuiet('收藏')) return
     const id = String(this._momentId || (this.data.moment && this.data.moment.id) || 'demo')
+    if (this._momentId && !this.data.usingDemo) {
+      request.post(`/api/v1/mp/contents/${this._momentId}/favorite`, {}, { auth: true, showError: false })
+        .then((res) => {
+          const favorited = res && res.favorited !== undefined ? !!res.favorited : !this.data.favorited
+          const ids = readMomentIds(MOMENT_FAVS_KEY)
+          if (favorited) {
+            if (!ids.includes(id)) ids.push(id)
+          } else {
+            const idx = ids.indexOf(id)
+            if (idx >= 0) ids.splice(idx, 1)
+          }
+          writeMomentIds(MOMENT_FAVS_KEY, ids)
+          this.setData({ favorited })
+          wx.showToast({ title: favorited ? '已收藏' : '已取消收藏', icon: 'none' })
+        })
+        .catch((err) => {
+          const msg = (err && (err.message || err.msg)) || '加入星球后才可收藏'
+          if (err && (err.code === 403 || err.code === 403001 || /星球/.test(msg))) {
+            this.setData({ planetLocked: true })
+            this._requirePlanetMember('收藏')
+            return
+          }
+          wx.showToast({ title: msg, icon: 'none' })
+        })
+      return
+    }
     const favorited = !this.data.favorited
     const ids = readMomentIds(MOMENT_FAVS_KEY)
     if (favorited) {
@@ -380,6 +463,9 @@ Page({
   },
 
   onCommentTap() {
+    if (!this.data.commentEnabled) return
+    if (!this._requirePlanetMember('评论')) return
+    if (!AuthUtil.requireLoginQuiet('评论')) return
     this.setData({ showInput: true })
   },
 
@@ -429,6 +515,8 @@ Page({
   },
 
   async onSendComment() {
+    if (!this._requirePlanetMember('评论')) return
+    if (!AuthUtil.requireLoginQuiet('评论')) return
     const text = (this.data.draft || '').trim()
     if (!text) {
       wx.showToast({ title: '请输入内容', icon: 'none' })
@@ -456,7 +544,7 @@ Page({
     }
 
     let posted = false
-    if (this._momentId && AuthUtil.isLoggedIn()) {
+    if (this._momentId && !this.data.usingDemo) {
       try {
         await request.post(
           `/api/v1/mp/contents/${this._momentId}/comments`,
@@ -465,14 +553,14 @@ Page({
         )
         posted = true
       } catch (e) {
-        try {
-          await request.post(
-            `/api/v1/mp/planet/contents/${this._momentId}/comments`,
-            { content: text },
-            { auth: true, showError: false }
-          )
-          posted = true
-        } catch (e2) { /* fall back to local */ }
+        const msg = (e && (e.message || e.msg)) || '评论失败'
+        if (e && (e.code === 403 || e.code === 403001 || /星球/.test(msg))) {
+          this.setData({ planetLocked: true, showInput: false })
+          this._requirePlanetMember('评论')
+          return
+        }
+        wx.showToast({ title: msg, icon: 'none' })
+        return
       }
     }
 
@@ -540,19 +628,30 @@ Page({
       this._showLocked(item)
       return
     }
-    wx.navigateTo({ url: `/pkg-content/file-preview/file-preview?id=${item.fileId}&from=moment` })
+    const pq = this._planetId ? `&planetId=${encodeURIComponent(this._planetId)}` : ''
+    const mq = this.data.planetAccessMode ? `&accessMode=${encodeURIComponent(this.data.planetAccessMode)}` : ''
+    wx.navigateTo({ url: `/pkg-content/file-preview/file-preview?id=${item.fileId}&from=moment${pq}${mq}` })
   },
 
   _showLocked(item) {
     const needLogin = !AuthUtil.isLoggedIn()
+    const isPlanet = this._fromPlanet || this.data.planetLocked || !!this._planetId
+    const isSeparatePaid = this.data.planetAccessMode === 'planet_paid'
     wx.showModal({
-      title: item.qualityTier === 'premium' ? '精品资料' : '资料已锁定',
-      content: item.lockedReason || '开通星球会员后可下载',
-      confirmText: needLogin ? '去登录' : '去开通',
-      success(res) {
+      title: isPlanet ? (isSeparatePaid ? '星球成员专享' : '会员专享权益') : (item.qualityTier === 'premium' ? '精品资料' : '资料已锁定'),
+      content: item.lockedReason || (isSeparatePaid ? '加入星球后可下载完整资料' : '开通会员即可免费加入星球并下载完整资料'),
+      confirmText: needLogin ? '去登录' : (isPlanet && isSeparatePaid ? '加入星球' : '开通会员'),
+      success: (res) => {
         if (!res.confirm) return
         if (needLogin) {
-          wx.navigateTo({ url: '/pages/login/login' })
+          AuthUtil.openLoginSheet({
+            action: isSeparatePaid ? '加入星球' : '开通会员',
+            onSuccess: () => {
+              if (this._momentId) this._loadDetail(this._momentId)
+            },
+          })
+        } else if (isPlanet) {
+          this._goJoinPlanet()
         } else {
           wx.navigateTo({
             url: '/pkg-user/member-center/member-center',
@@ -570,8 +669,9 @@ Page({
 
   _downloadFileItem(item) {
     wx.showLoading({ title: '下载中...', mask: true })
+    const pq = this._planetId ? `?planetId=${encodeURIComponent(this._planetId)}` : ''
     wx.downloadFile({
-      url: `${BASE_URL}/api/v1/mp/files/${item.fileId}/download`,
+      url: `${BASE_URL}/api/v1/mp/files/${item.fileId}/download${pq}`,
       header: buildDownloadHeader(),
       success: (res) => this._openDownloadedFile(res, item),
       fail: () => wx.showToast({ title: '下载失败', icon: 'none' }),
@@ -610,17 +710,35 @@ Page({
     const url = this._fromPlanet
       ? `/api/v1/mp/planet/contents/${id}`
       : `/api/v1/mp/contents/${id}`
-    request.get(url, {}, { auth: false })
+    request.get(url, {}, { auth: true })
       .then((data) => {
         if (!data || (!data.title && !data.content && !data.summary)) {
           applyLoadFailed(this, '动态不存在或已下架')
           return
         }
+        this._planetId = String(data.planetId || data.planet_id || '').trim()
+        const planetAccessMode = String(data.planetAccessMode || data.planet_access_mode || 'platform_member').trim() || 'platform_member'
+        const rawVis = data.commentVisible !== undefined ? data.commentVisible : data.comment_visible
+        const rawEn = data.commentEnabled !== undefined ? data.commentEnabled : data.comment_enabled
+        const commentVisible = rawVis !== undefined ? (rawVis === true || rawVis === 1 || rawVis === '1') : false
+        const commentEnabled = rawEn !== undefined ? (rawEn === true || rawEn === 1 || rawEn === '1') : false
         if (data && data.locked && this._fromPlanet) {
+          const lockedAtts = mapAttachments(data.attachments).map((att) => ({
+            ...att,
+            locked: true,
+            canDownload: false,
+            lockedReason: att.lockedReason || (planetAccessMode === 'planet_paid'
+              ? '加入星球后可下载完整资料'
+              : '开通会员即可免费加入星球并下载完整资料'),
+          }))
           this.setData({
             loading: false,
             usingDemo: false,
             loadFailed: false,
+            planetLocked: true,
+            planetAccessMode,
+            commentVisible,
+            commentEnabled,
             moment: {
               id: data.id,
               title: data.title || '',
@@ -631,13 +749,13 @@ Page({
               time_text: String(data.publishedAt || data.updateTime || '').slice(0, 16).replace('T', ' ') || '',
               cover_url: resolveMediaUrl(data.coverImage || ''),
             },
-            bodyText: String(data.summary || data.lockedReason || '开通会员后可查看全文'),
+            bodyText: String(data.summary || data.lockedReason || '加入星球后可查看全文'),
             // locked 只锁全文与文件下载，图片/附件元信息照常展示（与信息流卡片一致）
             images: (Array.isArray(data.images) ? data.images : [])
               .map((u) => resolveMediaUrl(u))
               .filter(Boolean),
             // 后端 locked 态仍返回附件元信息（name/size/fileId/canPreview/lockedReason），仅 URL 脱敏
-            attachments: mapAttachments(data.attachments),
+            attachments: lockedAtts,
             answer: data.essenceAnswer || null,
             likeWall: data.likeWall || null,
             discussions: [],
@@ -687,6 +805,10 @@ Page({
           loading: false,
           usingDemo: false,
           loadFailed: false,
+          planetLocked: false,
+          planetAccessMode,
+          commentVisible,
+          commentEnabled,
           moment: {
             id: data.id,
             title: data.title || '',

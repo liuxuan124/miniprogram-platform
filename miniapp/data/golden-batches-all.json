@@ -38,18 +38,6 @@
         }
       },
       {
-        "id": "golden-ai-entry",
-        "type": "ai_entry",
-        "props": {
-          "title": "Golden ai_entry"
-        },
-        "style": {
-          "margin_left": 12,
-          "margin_right": 12,
-          "margin_bottom": 8
-        }
-      },
-      {
         "id": "golden-appointment-service",
         "type": "appointment_service",
         "props": {
@@ -92,6 +80,18 @@
               "summary": "No network"
             }
           ]
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-audio",
+        "type": "audio",
+        "props": {
+          "title": "Golden audio"
         },
         "style": {
           "margin_left": 12,
@@ -212,6 +212,42 @@
         }
       },
       {
+        "id": "golden-content-faq-accordion",
+        "type": "content_faq_accordion",
+        "props": {
+          "title": "Golden content_faq_accordion"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-content-milestone-tracker",
+        "type": "content_milestone_tracker",
+        "props": {
+          "title": "Golden content_milestone_tracker"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-content-mini-audio",
+        "type": "content_mini_audio",
+        "props": {
+          "title": "Golden content_mini_audio"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
         "id": "golden-content-paywall",
         "type": "content_paywall",
         "props": {
@@ -281,7 +317,23 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      },
+      }
+    ]
+  },
+  "3": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-3",
+      "name": "渲染比对黄金页 3",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-3",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
       {
         "id": "golden-divider",
         "type": "divider",
@@ -332,23 +384,7 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      }
-    ]
-  },
-  "3": {
-    "schema_version": "1.0",
-    "page": {
-      "id": "golden-parity-3",
-      "name": "渲染比对黄金页 3",
-      "type": "custom",
-      "path": "pages/custom/golden-parity-3",
-      "background_color": "#f5f6f9"
-    },
-    "global_config": {
-      "pull_refresh": false,
-      "reach_bottom_load": false
-    },
-    "components": [
+      },
       {
         "id": "golden-float-button",
         "type": "float_button",
@@ -375,6 +411,82 @@
           "margin_bottom": 8
         }
       },
+      {
+        "id": "golden-h-comparison-card",
+        "type": "h_comparison_card",
+        "props": {
+          "title": "Golden h_comparison_card"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-h-filter-chips",
+        "type": "h_filter_chips",
+        "props": {
+          "title": "Golden h_filter_chips"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-h-metric-strip",
+        "type": "h_metric_strip",
+        "props": {
+          "title": "Golden h_metric_strip"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-h-peek-carousel",
+        "type": "h_peek_carousel",
+        "props": {
+          "title": "Golden h_peek_carousel"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-h-split-banner",
+        "type": "h_split_banner",
+        "props": {
+          "title": "Golden h_split_banner"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      }
+    ]
+  },
+  "4": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-4",
+      "name": "渲染比对黄金页 4",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-4",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
       {
         "id": "golden-hot-news",
         "type": "hot_news",
@@ -473,6 +585,70 @@
         }
       },
       {
+        "id": "golden-layout-flexible-grid",
+        "type": "layout_flexible_grid",
+        "props": {
+          "title": "Golden layout_flexible_grid"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-layout-overlap-wrapper",
+        "type": "layout_overlap_wrapper",
+        "props": {
+          "title": "Golden layout_overlap_wrapper"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-layout-paper-sheet",
+        "type": "layout_paper_sheet",
+        "props": {
+          "title": "Golden layout_paper_sheet"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-layout-sticky-wrapper",
+        "type": "layout_sticky_wrapper",
+        "props": {
+          "title": "Golden layout_sticky_wrapper"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      }
+    ]
+  },
+  "5": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-5",
+      "name": "渲染比对黄金页 5",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-5",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
+      {
         "id": "golden-material-list",
         "type": "material_list",
         "props": {
@@ -495,23 +671,7 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      }
-    ]
-  },
-  "4": {
-    "schema_version": "1.0",
-    "page": {
-      "id": "golden-parity-4",
-      "name": "渲染比对黄金页 4",
-      "type": "custom",
-      "path": "pages/custom/golden-parity-4",
-      "background_color": "#f5f6f9"
-    },
-    "global_config": {
-      "pull_refresh": false,
-      "reach_bottom_load": false
-    },
-    "components": [
+      },
       {
         "id": "golden-member-plan",
         "type": "member_plan",
@@ -601,6 +761,118 @@
         }
       },
       {
+        "id": "golden-op-creator-banner",
+        "type": "op_creator_banner",
+        "props": {
+          "title": "Golden op_creator_banner"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-op-gated-download-card",
+        "type": "op_gated_download_card",
+        "props": {
+          "title": "Golden op_gated_download_card"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-op-quote-card",
+        "type": "op_quote_card",
+        "props": {
+          "title": "Golden op_quote_card"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      }
+    ]
+  },
+  "6": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-6",
+      "name": "渲染比对黄金页 6",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-6",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
+      {
+        "id": "golden-op-referral-banner",
+        "type": "op_referral_banner",
+        "props": {
+          "title": "Golden op_referral_banner"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-op-smart-group-card",
+        "type": "op_smart_group_card",
+        "props": {
+          "title": "Golden op_smart_group_card"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-planet-ask-banner",
+        "type": "planet_ask_banner",
+        "props": {
+          "title": "Golden planet_ask_banner"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-planet-benefit-card",
+        "type": "planet_benefit_card",
+        "props": {
+          "title": "Golden planet_benefit_card"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-planet-challenge-card",
+        "type": "planet_challenge_card",
+        "props": {
+          "title": "Golden planet_challenge_card"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
         "id": "golden-planet-feed",
         "type": "planet_feed",
         "props": {
@@ -617,6 +889,30 @@
         "type": "planet_hero",
         "props": {
           "title": "Golden planet_hero"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-planet-members-strip",
+        "type": "planet_members_strip",
+        "props": {
+          "title": "Golden planet_members_strip"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      },
+      {
+        "id": "golden-planet-qa-card",
+        "type": "planet_qa_card",
+        "props": {
+          "title": "Golden planet_qa_card"
         },
         "style": {
           "margin_left": 12,
@@ -651,7 +947,23 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      },
+      }
+    ]
+  },
+  "7": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-7",
+      "name": "渲染比对黄金页 7",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-7",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
       {
         "id": "golden-product-list",
         "type": "product_list",
@@ -682,23 +994,7 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      }
-    ]
-  },
-  "5": {
-    "schema_version": "1.0",
-    "page": {
-      "id": "golden-parity-5",
-      "name": "渲染比对黄金页 5",
-      "type": "custom",
-      "path": "pages/custom/golden-parity-5",
-      "background_color": "#f5f6f9"
-    },
-    "global_config": {
-      "pull_refresh": false,
-      "reach_bottom_load": false
-    },
-    "components": [
+      },
       {
         "id": "golden-qa-list",
         "type": "qa_list",
@@ -798,7 +1094,23 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      },
+      }
+    ]
+  },
+  "8": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-8",
+      "name": "渲染比对黄金页 8",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-8",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
       {
         "id": "golden-warm-columns",
         "type": "warm_columns",
@@ -822,23 +1134,7 @@
           "margin_right": 12,
           "margin_bottom": 8
         }
-      }
-    ]
-  },
-  "6": {
-    "schema_version": "1.0",
-    "page": {
-      "id": "golden-parity-6",
-      "name": "渲染比对黄金页 6",
-      "type": "custom",
-      "path": "pages/custom/golden-parity-6",
-      "background_color": "#f5f6f9"
-    },
-    "global_config": {
-      "pull_refresh": false,
-      "reach_bottom_load": false
-    },
-    "components": [
+      },
       {
         "id": "golden-warm-feature",
         "type": "warm_feature",
@@ -928,6 +1224,34 @@
         "type": "warm_shop",
         "props": {
           "title": "Golden warm_shop"
+        },
+        "style": {
+          "margin_left": 12,
+          "margin_right": 12,
+          "margin_bottom": 8
+        }
+      }
+    ]
+  },
+  "9": {
+    "schema_version": "1.0",
+    "page": {
+      "id": "golden-parity-9",
+      "name": "渲染比对黄金页 9",
+      "type": "custom",
+      "path": "pages/custom/golden-parity-9",
+      "background_color": "#f5f6f9"
+    },
+    "global_config": {
+      "pull_refresh": false,
+      "reach_bottom_load": false
+    },
+    "components": [
+      {
+        "id": "golden-wechat-channel",
+        "type": "wechat_channel",
+        "props": {
+          "title": "Golden wechat_channel"
         },
         "style": {
           "margin_left": 12,

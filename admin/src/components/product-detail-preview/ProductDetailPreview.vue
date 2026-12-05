@@ -96,7 +96,7 @@
             <!-- 商品详情：渲染 detail 富文本（与端上 richContent 同源同口径），无则回落简介 -->
             <div class="pv__about-h">商品详情</div>
             <template v-if="detailHtml">
-              <div class="pv__rich" v-html="detailHtml"></div>
+              <div class="pv__rich-html" v-html="detailHtml"></div>
             </template>
             <template v-else-if="aboutLines.length">
               <div class="pv__about"><p v-for="(line, i) in aboutLines" :key="i">{{ line }}</p></div>
@@ -107,11 +107,41 @@
           </div>
           <!-- digital_checklist -->
           <div v-else-if="templateId === 'digital_checklist'" class="pv pv-dg pv-dg--checklist">
-            <div class="pv__cover pv__cover--sm"></div>
-            <div class="pv__checklist-h"><b class="warm">{{ name || '资料包标题' }}</b><div class="pv__price-inline">¥{{ price || '19.9' }}</div></div>
-            <div class="pv__checklist"><div class="pv__checklist-card"><div v-for="n in 6" :key="n" class="pv__check-li"><span class="pv__check">✓</span><span>清单项 {{ n }}</span></div></div></div>
-            <div class="pv__spec-tight"><span>格式</span><b>PDF+视频</b></div>
-            <div class="pv__cta">立即获取</div>
+            <div class="pv__nav-safe">
+              <span class="pv__nav-back">‹</span>
+              <span class="pv__nav-title">{{ name || '资料包详情' }}</span>
+            </div>
+            <div class="pv__compact-head">
+              <div class="pv__cover pv__cover--sm">
+                <img v-if="coverUrl" class="pv__swiper-img" :src="coverUrl" alt="" />
+              </div>
+              <div class="pv__compact-info">
+                <b class="warm">{{ name || '资料包标题' }}</b>
+                <div class="pv__price-inline">¥{{ priceText || '19.9' }}</div>
+              </div>
+            </div>
+            <div class="pv__checklist">
+              <div class="pv__checklist-card">
+                <template v-if="gainList.length">
+                  <div v-for="(g, i) in gainList" :key="i" class="pv__check-li">
+                    <span class="pv__check">✓</span><span>{{ g }}</span>
+                  </div>
+                </template>
+                <div v-else class="pv__check-li">
+                  <span class="pv__check">✓</span><span>完整资料包内容</span>
+                </div>
+              </div>
+            </div>
+            <template v-if="detailHtml || aboutLines.length">
+              <div class="pv__about-h">商品详情</div>
+              <div v-if="detailHtml" class="pv__rich-html" v-html="detailHtml"></div>
+              <div v-else class="pv__about"><p v-for="(line, i) in aboutLines" :key="i">{{ line }}</p></div>
+            </template>
+            <div class="pv__ph-bar">
+              <div class="pv__ph-icon"><i>☏</i><span>客服</span></div>
+              <div class="pv__ph-icon"><i>↗</i><span>分享</span></div>
+              <span class="pv__ph-btn pv__ph-btn--buy">{{ priceText ? `¥${priceText} 立即获取` : '立即获取' }}</span>
+            </div>
           </div>
           <!-- digital_video -->
           <div v-else class="pv pv-dg pv-dg--video">
@@ -123,21 +153,68 @@
 
         <!-- 实物 physical -->
         <template v-else>
-          <!-- physical_classic -->
+          <!-- physical_classic（与小程序端 product-detail.wxml 1:1 对齐：独立顶部导航条 + 无遮罩轮播 + 虚拟/实物自适应栏） -->
           <div v-if="templateId === 'physical_classic'" class="pv pv-ph pv-ph--classic">
-            <!-- 2026-10-29（lx：商品主图没完整展示）：原 swiper 是空壳，没渲染真实主图。
-                 接真实轮播图（第 1 张作主图封面），无图回落渐变占位。 -->
-            <div class="pv__swiper">
-              <span class="pv__back">‹</span>
-              <img v-if="coverUrl" class="pv__swiper-img" :src="coverUrl" alt="" />
-              <div class="pv__dots"><i class="on"></i><i v-if="(images||[]).length>1"></i><i v-if="(images||[]).length>2"></i></div>
+            <div class="pv__nav-safe">
+              <span class="pv__nav-back">‹</span>
+              <span class="pv__nav-title">{{ name || '商品详情' }}</span>
             </div>
-            <div class="pv__ph-tt"><b>{{ name || '商品标题' }}</b><span class="pv__muted">已售 128 · 库存 50</span></div>
-            <div class="pv__price"><b>¥{{ price || '88' }}</b><span class="pv__price-tag">券后</span><span class="pv__price-tag">会员价 ¥78</span></div>
-            <div class="pv__picks"><div class="pv__pick"><span>规格</span><b>请选择</b><i>›</i></div><div class="pv__pick"><span>优惠券</span><b>领取</b><i>›</i></div><div class="pv__pick"><span>服务</span><b>快递发货</b><i>›</i></div></div>
-            <div class="pv__rich">商品详情（富文本长图）</div>
-            <div class="pv__review">用户评价 4.8 分 · 128 条</div>
-            <div class="pv__ph-cta"><span class="pv__cta pv__cta--ghost">加购物车</span><span class="pv__cta">立即购买</span></div>
+
+            <div class="pv__swiper">
+              <img v-if="coverUrl" class="pv__swiper-img" :src="coverUrl" alt="" />
+              <template v-if="hasVideo">
+                <span class="pv__badge pv__badge--bottom-left">视频</span>
+                <span class="pv__swiper-play">▶</span>
+              </template>
+              <span v-if="slideTotal > 1" class="pv__pager">1 / {{ slideTotal }}</span>
+            </div>
+
+            <!-- 价格置顶 + 标题左对齐（与小程序 ph-price-top 顺序一致） -->
+            <div class="pv__ph-head">
+              <div class="pv__ph-price">
+                <b v-if="priceText"><span class="pv__yen">¥</span>{{ priceText }}</b>
+                <b v-else class="pv__price--pending">价格待定</b>
+                <s v-if="Number(originalPrice) > Number(price || 0)">¥{{ originalPrice }}</s>
+              </div>
+              <div class="pv__ph-title">{{ name || '商品标题' }}</div>
+            </div>
+
+            <!-- 规格（多规格或实物展示） / 服务 -->
+            <div class="pv__ph-card">
+              <div v-if="!isDigital || hasMultiSpec" class="pv__pick"><span>规格</span><b>请选择规格</b><i>›</i></div>
+              <div class="pv__pick pv__pick--last"><span>服务</span><b>{{ isDigital ? '自动发货 · 售后保障' : '快递发货 · 售后保障' }}</b><i>›</i></div>
+            </div>
+
+            <!-- 你将获得：与端上同口径，空数组不渲染 -->
+            <div v-if="gainList.length" class="pv__gains">
+              <div class="pv__gains-h">你将获得</div>
+              <div class="pv__gains-card">
+                <div v-for="(g, i) in gainList" :key="i" class="pv__gains-li">· {{ g }}</div>
+              </div>
+            </div>
+
+            <!-- 商品详情：优先渲染真实富文本，无则回落商品简介 -->
+            <div class="pv__about-h">商品详情</div>
+            <div class="pv__ph-detail">
+              <div v-if="detailHtml" class="pv__rich-html" v-html="detailHtml"></div>
+              <div v-else-if="aboutLines.length" class="pv__about">
+                <p v-for="(line, i) in aboutLines" :key="i">{{ line }}</p>
+              </div>
+              <p v-else class="pv__about-empty">商家暂未填写详情，可先咨询客服了解。</p>
+            </div>
+
+            <!-- 底部操作栏：虚拟商品精简一步转化，实物保留加购 -->
+            <div v-if="isDigital" class="pv__ph-bar">
+              <div class="pv__ph-icon"><i>☏</i><span>客服</span></div>
+              <div class="pv__ph-icon"><i>↗</i><span>分享</span></div>
+              <span class="pv__ph-btn pv__ph-btn--buy">{{ priceText ? `¥${priceText} 立即购买` : '立即购买' }}</span>
+            </div>
+            <div v-else class="pv__ph-bar">
+              <div class="pv__ph-icon"><i>☏</i><span>客服</span></div>
+              <div class="pv__ph-icon"><i>⊞</i><span>购物车</span></div>
+              <span class="pv__ph-btn pv__ph-btn--cart">加入购物车</span>
+              <span class="pv__ph-btn pv__ph-btn--buy">{{ priceText ? `¥${priceText} 立即购买` : '立即购买' }}</span>
+            </div>
           </div>
           <!-- physical_minimal -->
           <div v-else-if="templateId === 'physical_minimal'" class="pv pv-ph pv-ph--minimal">
@@ -193,6 +270,12 @@ const props = defineProps<{
   images?: string[]
   /** 商品类型标签（如「资料包」「电子书」） */
   typeLabel?: string
+  /** 是否上传了宣传视频（用于在首图显示视频标识，与端上第 0 项视频一致） */
+  hasVideo?: boolean
+  /** 是否为数字/虚拟商品（控制服务文案与一步转化底栏） */
+  isDigital?: boolean
+  /** 是否存在多规格（单规格数字商品自动隐藏冗余「规格」行） */
+  hasMultiSpec?: boolean
   /** 无图占位字（如品牌字「暖」） */
   placeholderMark?: string
 }>()
@@ -202,6 +285,7 @@ const group = computed(() => templateMeta.value?.group || 'physical')
 
 /* ---- 真实数据归一 ---- */
 const coverUrl = computed(() => (props.images && props.images[0]) || '')
+const slideTotal = computed(() => (props.hasVideo ? 1 : 0) + (Array.isArray(props.images) ? props.images.filter(Boolean).length : 0))
 const gainList = computed(() => (Array.isArray(props.gains) ? props.gains.filter(Boolean) : []))
 const aboutLines = computed(() => {
   const d = (props.description || '').trim()
@@ -834,14 +918,27 @@ const detailHtml = computed(() => {
   line-height: 1.55;
 }
 
-/* 2026-10-28：详情富文本（与端上 rich-content 同口径：全宽拼图去缝） */
-.pv__rich {
-  padding: 0 0 4px;
+/* 2026-10-28：详情富文本（与端上 rich-content 同口径：全宽拼图去缝，文本左对齐） */
+.pv__rich-html {
+  padding: 0 0 6px;
+  color: #3a2e25;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: left;
+  word-break: break-word;
+}
+
+.pv__rich-html :deep(p) {
+  margin: 0 12px 6px;
+}
+
+.pv__rich-html :deep(p:has(img)) {
+  margin: 0;
   font-size: 0;
   line-height: 0;
 }
 
-.pv__rich :deep(img) {
+.pv__rich-html :deep(img) {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -1045,6 +1142,191 @@ const detailHtml = computed(() => {
   flex: 1;
   margin-top: 0;
   padding: 8px;
+}
+
+/* 2026-12-01：physical_classic 暖米宣纸风格（与小程序端 1:1 对齐） */
+.pv-ph--classic,
+.pv-dg--checklist {
+  background: #fcf5ea;
+}
+
+.pv__nav-safe {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 56px 0 8px;
+  background: #fdf6ec;
+  border-bottom: 1px solid rgba(60, 30, 10, 0.06);
+}
+
+.pv__nav-back {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2c241d;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pv__nav-title {
+  flex: 1;
+  min-width: 0;
+  color: #2c241d;
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pv__badge--bottom-left {
+  top: auto;
+  bottom: 8px;
+  left: 8px;
+  right: auto;
+}
+
+.pv__pager {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(18, 16, 14, 0.58);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.pv__swiper-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 2px;
+  color: #e65308;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.pv__ph-head {
+  margin: 8px 10px 6px;
+  padding: 10px;
+  background: #fffdf9;
+  border-radius: 10px;
+}
+
+.pv__ph-price {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+.pv__ph-price b {
+  color: #e65308;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.pv__yen {
+  font-size: 12px;
+  margin-right: 1px;
+}
+
+.pv__ph-price s {
+  color: #a89888;
+  font-size: 11px;
+}
+
+.pv__ph-title {
+  color: #2c241d;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.pv__ph-card {
+  margin: 0 10px 6px;
+  padding: 2px 10px;
+  background: #fffdf9;
+  border-radius: 10px;
+}
+
+.pv__pick--last {
+  border-bottom: none;
+}
+
+.pv__ph-detail {
+  margin-top: 4px;
+  background: #fffdf9;
+}
+
+.pv__ph-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 7px 8px;
+  background: #fffaf2;
+  border-top: 1px solid #efe4d6;
+}
+
+.pv__ph-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  color: #6b5b4c;
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+.pv__ph-icon i {
+  font-style: normal;
+  font-size: 13px;
+}
+
+.pv__ph-btn {
+  flex: 1;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pv__ph-btn--cart {
+  color: #c84b0a;
+  background: #fdebd8;
+}
+
+.pv__ph-btn--buy {
+  color: #fff;
+  background: #e65308;
 }
 
 .pv__min-tt {

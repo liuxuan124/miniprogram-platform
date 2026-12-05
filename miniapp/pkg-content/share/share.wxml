@@ -1,70 +1,105 @@
-<page-meta page-style="background:#20140a" />
-<view class="sh-page">
+<page-meta page-style="background:{{showPoster ? '#1E140D' : '#FDF6EC'}}" />
+<view class="sh-page {{showPoster ? 'sh-page--dark' : ''}}">
+  <!-- 默认视图：暖米宣纸出版物风分享页 -->
   <block wx:if="{{!showPoster}}">
-    <view class="sh-bg">
-      <view class="sh-cover">
-        <image src="{{cover}}" mode="aspectFill" binderror="onCoverError" />
-        <view class="sh-sc"></view>
-        <view class="sh-bd">
-          <text class="warm-tag warm-tag--soft">暖阁分享</text>
-          <view class="sh-bd__title warm-serif">{{title}}</view>
-        </view>
+    <view class="sh-topbar" style="padding-top: {{statusBarHeight}}px; height: {{navTotalHeight}}px;">
+      <view class="sh-topbar__row" style="height: {{navBarHeight}}px;">
+        <view class="sh-topbar__bk" bindtap="onCancel">‹</view>
+        <view class="sh-topbar__title">分享给好友</view>
+        <view class="sh-topbar__sp"></view>
       </view>
     </view>
-    <view class="sh-mask" bindtap="onCancel"></view>
-    <view class="sh-panel">
-      <view class="sh-pt">
-        <view class="sh-pt__h">分享这篇文章</view>
-        <view class="sh-pt__p">{{tip}}</view>
-      </view>
-      <view class="sh-reward" wx:if="{{inviteLoggedIn}}">
-        <text style="font-size:34rpx">🎁</text>
-        <view style="flex:1">
-          <view class="sh-reward__b">我的邀请</view>
-          <view class="sh-reward__p">已成功邀请 {{inviteCount}} 人。{{rewardTip || '奖励以实际到账为准。'}}</view>
+
+    <view class="sh-body" style="padding-top: {{navTotalHeight + 16}}px;">
+      <!-- 中央分享预览卡片 -->
+      <view class="sh-card">
+        <view class="sh-card__cover" wx:if="{{cover}}">
+          <image class="sh-card__img" src="{{cover}}" mode="aspectFill" lazy-load binderror="onCoverError" />
+          <view class="sh-card__brand-pill">跨境墨太白</view>
+        </view>
+        <view class="sh-card__cover sh-card__cover--empty" wx:else>
+          <view class="sh-card__seal warm-serif">墨</view>
+          <view class="sh-card__empty-sub">跨境墨太白 · 实战与方法</view>
+        </view>
+
+        <view class="sh-card__body">
+          <view class="sh-card__title warm-serif">{{title}}</view>
+          <view class="sh-card__quote" wx:if="{{quote}}">{{quote}}</view>
+
+          <view class="sh-card__meta">
+            <view class="sh-card__from">
+              <image class="sh-card__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
+              <text class="sh-card__from-txt">{{shareFrom}}</text>
+            </view>
+            <view class="sh-card__code" wx:if="{{shortCode}}" bindtap="onCopyCode">
+              <text class="sh-card__code-lb">邀请码</text>
+              <text class="sh-card__code-val">{{shortCode}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 仅在有真实邀请战绩或记录了邀请人时展示轻量暖金细条，避免出现尴尬的「0 人」大黑条 -->
+        <view class="sh-card__invite-bar" wx:if="{{inviteLoggedIn && inviteCount > 0}}">
+          <text class="sh-card__invite-dot">✦</text>
+          <text class="sh-card__invite-txt">已累计邀请 {{inviteCount}} 位同行加入跨境墨太白</text>
+        </view>
+        <view class="sh-card__invite-bar" wx:elif="{{inviterTip}}">
+          <text class="sh-card__invite-dot">✦</text>
+          <text class="sh-card__invite-txt">{{inviterTip}}</text>
         </view>
       </view>
-      <view class="sh-reward" wx:else>
-        <text style="font-size:34rpx">🎁</text>
-        <view style="flex:1">
-          <view class="sh-reward__b">邀请有礼</view>
-          <view class="sh-reward__p">登录后可查看真实邀请人数与奖励到账情况</view>
-        </view>
-      </view>
-      <view class="sh-row">
-        <button class="sh-act share-button-reset" open-type="share" style="background:transparent;padding:0;margin:0;line-height:1.2;border:0">
-          <view class="sh-act__ic wx">💬</view>
-          微信好友
-          <text class="sh-act__bdg" wx:if="{{shortCode}}">带邀请码</text>
+
+      <!-- 核心双主操作：微信好友 + 生成海报（朋友圈） -->
+      <view class="sh-primary">
+        <button class="sh-primary__btn sh-primary__btn--wx share-button-reset" open-type="share">
+          <view class="sh-primary__ic">↗</view>
+          <view class="sh-primary__tx">
+            <view class="sh-primary__h">转发给微信好友</view>
+            <view class="sh-primary__s">{{shortCode ? '附专属邀请码直达' : '一键转发原文链接'}}</view>
+          </view>
         </button>
-        <view class="sh-act" bindtap="onTimelineHint">
-          <view class="sh-act__ic pyq">☀️</view>
-          朋友圈
-          <text class="sh-act__bdg">需生成图</text>
-        </view>
-        <view class="sh-act" bindtap="onMakePoster">
-          <view class="sh-act__ic ps">🖼</view>
-          生成海报
-          <text class="sh-act__bdg">可长按识别</text>
-        </view>
-        <view class="sh-act" bindtap="onSendToGroup">
-          <view class="sh-act__ic">👥</view>
-          发到读者群
+
+        <view class="sh-primary__btn sh-primary__btn--poster" bindtap="onMakePoster">
+          <view class="sh-primary__ic sh-primary__ic--ink">▣</view>
+          <view class="sh-primary__tx">
+            <view class="sh-primary__h sh-primary__h--ink">生成分享海报</view>
+            <view class="sh-primary__s sh-primary__s--ink">保存发朋友圈 · 3 款模版</view>
+          </view>
         </view>
       </view>
-      <view class="sh-div"></view>
-      <view class="sh-row" style="padding-top:28rpx">
-        <view class="sh-act" bindtap="onFav">
-          <view class="sh-act__ic">{{favorited ? '⭐️' : '☆'}}</view>{{favorited ? '已收藏' : '收藏'}}
+
+      <!-- 辅助功能区：单色线性风 5 格对齐，全站统一克制质感 -->
+      <view class="sh-tools-card">
+        <view class="sh-tools__hd">更多操作</view>
+        <view class="sh-tools__grid">
+          <view class="sh-tool" bindtap="onFav">
+            <view class="sh-tool__ic {{favorited ? 'sh-tool__ic--on' : ''}}">{{favorited ? '★' : '☆'}}</view>
+            <text class="sh-tool__lb {{favorited ? 'sh-tool__lb--on' : ''}}">{{favorited ? '已收藏' : '收藏'}}</text>
+          </view>
+          <view class="sh-tool" bindtap="onSendToGroup">
+            <view class="sh-tool__ic">☏</view>
+            <text class="sh-tool__lb">联系客服</text>
+          </view>
+          <view class="sh-tool" bindtap="onCopyTitle">
+            <view class="sh-tool__ic">❐</view>
+            <text class="sh-tool__lb">复制标题</text>
+          </view>
+          <view class="sh-tool" bindtap="onFontSize">
+            <view class="sh-tool__ic sh-tool__ic--aa">Aa</view>
+            <text class="sh-tool__lb">字号·{{fontSizeLabel}}</text>
+          </view>
+          <view class="sh-tool" bindtap="onReport">
+            <view class="sh-tool__ic">!</view>
+            <text class="sh-tool__lb">举报</text>
+          </view>
         </view>
-        <view class="sh-act" bindtap="onCopyTitle"><view class="sh-act__ic">🔤</view>复制标题</view>
-        <view class="sh-act" bindtap="onFontSize"><view class="sh-act__ic">🅰️</view>字号</view>
-        <view class="sh-act" bindtap="onReport"><view class="sh-act__ic">⚠️</view>举报</view>
       </view>
-      <view class="sh-cancel" bindtap="onCancel">取消</view>
+
+      <view class="sh-foot-note">转发或海报均自动关联原文路径，长按海报可识别直达</view>
     </view>
   </block>
 
+  <!-- 海报预览展台 -->
   <block wx:else>
     <view class="sh-poster-view">
       <view class="sh-ptop" style="padding-top: {{statusBarHeight}}px; height: {{navTotalHeight}}px;">
@@ -83,16 +118,16 @@
             <view class="sh-poster__sc"></view>
             <view class="sh-poster__fade"></view>
             <view class="sh-poster__kk">
-              <text>暖阁</text>
+              <text>跨境墨太白</text>
               <view class="sh-poster__title warm-serif">{{title}}</view>
             </view>
           </view>
           <view class="sh-poster__pb">
-            <view class="sh-poster__quote">「{{quote}}」</view>
+            <view class="sh-poster__quote" wx:if="{{quote}}">「{{quote}}」</view>
             <view class="sh-poster__ft">
               <image class="sh-poster__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
               <view class="sh-poster__meta">
-                <view class="sh-poster__nm">{{author || '暖阁'}}</view>
+                <view class="sh-poster__nm">{{author || '跨境墨太白'}}</view>
                 <view class="sh-poster__sb">{{shareFrom}}</view>
               </view>
               <view class="sh-poster__qr">
@@ -107,13 +142,13 @@
         <!-- quote template -->
         <view class="sh-poster sh-poster--quote" wx:elif="{{posterStyle === 'quote'}}">
           <view class="sh-poster__pb sh-poster__pb--quote">
-            <view class="sh-poster__brand">暖阁 · 金句</view>
-            <view class="sh-poster__bigq warm-serif">「{{quote}}」</view>
+            <view class="sh-poster__brand">墨太白 · 金句</view>
+            <view class="sh-poster__bigq warm-serif">「{{quote || title}}」</view>
             <view class="sh-poster__from">—— {{title}}</view>
             <view class="sh-poster__ft">
               <image class="sh-poster__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
               <view class="sh-poster__meta">
-                <view class="sh-poster__nm">{{author || '暖阁'}}</view>
+                <view class="sh-poster__nm">{{author || '跨境墨太白'}}</view>
                 <view class="sh-poster__sb">{{shareFrom}}</view>
               </view>
               <view class="sh-poster__qr">
@@ -127,14 +162,14 @@
         <!-- text template -->
         <view class="sh-poster sh-poster--text" wx:else>
           <view class="sh-poster__pb sh-poster__pb--text">
-            <view class="sh-poster__brand">暖阁 · 深度阅读</view>
+            <view class="sh-poster__brand">墨太白 · 深度阅读</view>
             <view class="sh-poster__title warm-serif sh-poster__title--ink">{{title}}</view>
-            <view class="sh-poster__quote sh-poster__quote--gap">{{quote}}</view>
+            <view class="sh-poster__quote sh-poster__quote--gap" wx:if="{{quote}}">{{quote}}</view>
             <view class="sh-poster__ft">
               <image class="sh-poster__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
               <view class="sh-poster__meta">
-                <view class="sh-poster__nm">{{author || '暖阁'}}</view>
-                <view class="sh-poster__sb">邀请码 {{shortCode || '登录后生成'}}</view>
+                <view class="sh-poster__nm">{{author || '跨境墨太白'}}</view>
+                <view class="sh-poster__sb">{{shortCode ? ('邀请码 ' + shortCode) : shareFrom}}</view>
               </view>
               <view class="sh-poster__qr">
                 <image wx:if="{{qrImageUrl}}" src="{{qrImageUrl}}" mode="aspectFill" />
@@ -152,7 +187,7 @@
 
         <view class="sh-poster-spacer"></view>
 
-        <view class="sh-savehint">海报含你的专属邀请码；好友是否算邀请成功，以系统实际绑定结果为准</view>
+        <view class="sh-savehint">保存后可直接发朋友圈或微信群，好友长按识别即可阅读</view>
 
         <view class="sh-pbtns">
           <view class="sh-pbtns__save" bindtap="onSavePoster">保存到相册</view>
@@ -164,4 +199,5 @@
 
   <canvas canvas-id="shareQrCanvas" class="sh-qr-canvas" style="width:174px;height:174px;"></canvas>
   <canvas type="2d" id="posterCanvas" class="sh-canvas" style="width:{{canvasW}}px;height:{{canvasH}}px"></canvas>
+  <login-sheet id="global-login-sheet" />
 </view>

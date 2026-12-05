@@ -6,12 +6,17 @@
         布局模式
         <FieldHint text="横向单列与横向滑动的列数由布局固定，宫格可切两列/三列。" />
       </label>
-      <BuilderSegmented
+      <!-- 4 个 4-5 字中文选项：用 GridSegmented 2 列避免窄栏挤压 -->
+      <GridSegmented
         :model-value="config.layout"
-        block
+        :cols="2"
+        aria-label="布局模式"
         :options="LAYOUT_OPTIONS"
-        @update:model-value="(v) => patch({ layout: v as ProductListLayout })"
+        @update:model-value="(v) => onLayoutChange(v as ProductListLayout)"
       />
+      <div class="pls-lock-note">
+        切布局时自动匹配不裁图的默认比例与完整显示，仍可在下方「图片设置」微调。
+      </div>
       <div class="pls-layout-preview" :class="previewClass">
         <span
           v-for="n in previewCells"
@@ -262,6 +267,19 @@ const DEFAULTS = PRODUCT_LIST_DEFAULT_PROPS
 
 function patch(partial: Record<string, unknown>) {
   emit('patch', partial)
+}
+
+/**
+ * 切换布局模式时智能联动最佳图片比例与完整显示：
+ * - 双列瀑布流：自适应原图（0 裁切、0 留白、自然错落）
+ * - 宫格/单列/横滑：1:1 正方形 + 完整显示（卡片对齐且带文字主图不被裁切）
+ */
+function onLayoutChange(nextLayout: ProductListLayout) {
+  if (nextLayout === 'waterfall') {
+    patch({ layout: nextLayout, image_aspect_ratio: 'auto', image_fit: 'contain' })
+    return
+  }
+  patch({ layout: nextLayout, image_aspect_ratio: '1:1', image_fit: 'contain' })
 }
 
 /** 非宫格时列数被布局固定 → 锁定并说明原因 */

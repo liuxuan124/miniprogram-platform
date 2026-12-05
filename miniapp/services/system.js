@@ -18,6 +18,8 @@ const CONFIG_CACHE_KEY = 'system_config'
 const CONTENT_RELEASE_NO_KEY = 'content_release_no'
 const CONFIG_CACHE_EXPIRE = 10 * 60 * 1000
 const STORAGE_KEY_PREFIX = 'mp_'
+/** 同 view 并发请求去重，避免 app.onLaunch 与首页 onLoad 重复打 /system/config */
+const CONFIG_INFLIGHT = {}
 
 const DEFAULT_TABBAR_LIST = [
   { pagePath: '/pages/index/index', text: '首页', icon: '🏠' },
@@ -689,113 +691,129 @@ function getTabbarListSync() {
   return getTabbarList() || DEFAULT_TABBAR_LIST.filter(item => item.enabled !== false)
 }
 
+function _normalizeCachedConfig(cached) {
+  if (!cached || typeof cached !== 'object' || Array.isArray(cached) || !cached.miniappBrandConfig) {
+    return null
+  }
+  cached.miniappBrandConfig = normalizeBrandConfig(
+    parseConfigField(cached.miniappBrandConfig, null),
+    {
+      site_name: cached.site_name,
+      site_logo: cached.site_logo,
+      appName: cached.appName,
+    },
+  )
+  if (cached.minePageConfig) {
+    cached.minePageConfig = normalizeMinePageConfig(
+      parseConfigField(cached.minePageConfig, DEFAULT_MINE_PAGE_CONFIG),
+    )
+  }
+  cached.loginPageConfig = normalizeLoginPageConfig(
+    parseConfigField(cached.loginPageConfig, DEFAULT_LOGIN_PAGE_CONFIG),
+  )
+  if (cached.tabbarItems) {
+    cached.tabbarItems = applyProductModuleGate(
+      normalizeTabbarItems(parseConfigField(cached.tabbarItems, null)),
+      cached.plugins,
+    )
+  }
+  attachListConfigs(cached)
+  attachSearchConfig(cached)
+  attachContentDetailConfig(cached)
+  return cached
+}
+
+function getCachedConfigNormalized() {
+  return _normalizeCachedConfig(getCachedConfig())
+}
+
 async function fetchSystemConfig(forceRefresh) {
   if (!forceRefresh) {
-    const cached = getCachedConfig()
-    if (Array.isArray(cached)) {
-      forceRefresh = true
-    } else if (cached && typeof cached === 'object') {
-      if (!cached.miniappBrandConfig) {
-        forceRefresh = true
-      } else {
-        cached.miniappBrandConfig = normalizeBrandConfig(
-          parseConfigField(cached.miniappBrandConfig, null),
+    const normalized = getCachedConfigNormalized()
+    if (normalized) return normalized
+  }
+
+  const view = contentView.contentViewParam()
+  if (CONFIG_INFLIGHT[view]) {
+    return CONFIG_INFLIGHT[view]
+  }
+
+  const task = (async () => {
+    try {
+      const res = await get('/api/v1/mp/system/config', { view }, { auth: false })
+      const config = res && res.data ? res.data : res
+      if (config && typeof config === 'object') {
+        config.tabbarItems = parseConfigField(config.tabbarItems, null)
+        config.minePageConfig = normalizeMinePageConfig(
+          parseConfigField(config.minePageConfig, DEFAULT_MINE_PAGE_CONFIG),
+        )
+        config.loginPageConfig = normalizeLoginPageConfig(
+          parseConfigField(config.loginPageConfig, DEFAULT_LOGIN_PAGE_CONFIG),
+        )
+        config.plugins = parseConfigField(config.plugins, [])
+        config.miniappThemeConfig = parseConfigField(config.miniappThemeConfig, null)
+        config.miniappBrandConfig = normalizeBrandConfig(
+          parseConfigField(config.miniappBrandConfig, null),
           {
-            site_name: cached.site_name,
-            site_logo: cached.site_logo,
-            appName: cached.appName,
+            site_name: config.site_name,
+            site_logo: config.site_logo,
+            appName: config.appName,
           },
         )
-        if (cached.minePageConfig) {
-          cached.minePageConfig = normalizeMinePageConfig(
-            parseConfigField(cached.minePageConfig, DEFAULT_MINE_PAGE_CONFIG),
+        config.tabbarItems = normalizeTabbarItems(config.tabbarItems)
+        config.tabbarItems = applyProductModuleGate(config.tabbarItems, config.plugins)
+        attachListConfigs(config)
+        attachSearchConfig(config)
+        attachContentDetailConfig(config)
+        const releaseNo = String(config.live_release_no != null ? config.live_release_no : '0')
+        const prevRelease = StorageUtil.get(CONTENT_RELEASE_NO_KEY)
+        if (prevRelease && prevRelease !== releaseNo) {
+          clearSystemConfigCache()
+          clearPageDslStorageCaches()
+          try {
+            const app = getApp()
+            if (app && app.globalData) app.globalData.pageDSLCache = {}
+          } catch (e) { /* ignore */ }
+        }
+        StorageUtil.set(CONTENT_RELEASE_NO_KEY, releaseNo)
+        StorageUtil.set(CONFIG_CACHE_KEY, config, CONFIG_CACHE_EXPIRE)
+        return config
+      }
+    } catch (e) {
+      console.warn('[SystemService] 获取系统配置失败:', e)
+      const stale = getCachedConfig()
+      if (stale && typeof stale === 'object' && !Array.isArray(stale)) {
+        if (stale.tabbarItems) {
+          stale.tabbarItems = applyProductModuleGate(
+            normalizeTabbarItems(parseConfigField(stale.tabbarItems, null)),
+            stale.plugins,
           )
         }
-        cached.loginPageConfig = normalizeLoginPageConfig(
-          parseConfigField(cached.loginPageConfig, DEFAULT_LOGIN_PAGE_CONFIG),
-        )
-        if (cached.tabbarItems) {
-          cached.tabbarItems = applyProductModuleGate(
-            normalizeTabbarItems(parseConfigField(cached.tabbarItems, null)),
-            cached.plugins,
-          )
-        }
-        attachListConfigs(cached)
-        attachSearchConfig(cached)
-        attachContentDetailConfig(cached)
-        return cached
+        attachListConfigs(stale)
+        attachSearchConfig(stale)
+        attachContentDetailConfig(stale)
+        return stale
       }
     }
-  }
 
-  try {
-    const view = contentView.contentViewParam()
-    const res = await get('/api/v1/mp/system/config', { view }, { auth: false })
-    const config = res && res.data ? res.data : res
-    if (config && typeof config === 'object') {
-      config.tabbarItems = parseConfigField(config.tabbarItems, null)
-      config.minePageConfig = normalizeMinePageConfig(
-        parseConfigField(config.minePageConfig, DEFAULT_MINE_PAGE_CONFIG),
-      )
-      config.loginPageConfig = normalizeLoginPageConfig(
-        parseConfigField(config.loginPageConfig, DEFAULT_LOGIN_PAGE_CONFIG),
-      )
-      config.plugins = parseConfigField(config.plugins, [])
-      config.miniappThemeConfig = parseConfigField(config.miniappThemeConfig, null)
-      config.miniappBrandConfig = normalizeBrandConfig(
-        parseConfigField(config.miniappBrandConfig, null),
-        {
-          site_name: config.site_name,
-          site_logo: config.site_logo,
-          appName: config.appName,
-        },
-      )
-      config.tabbarItems = normalizeTabbarItems(config.tabbarItems)
-      config.tabbarItems = applyProductModuleGate(config.tabbarItems, config.plugins)
-      attachListConfigs(config)
-    attachSearchConfig(config)
-    attachContentDetailConfig(config)
-      const releaseNo = String(config.live_release_no != null ? config.live_release_no : '0')
-      const prevRelease = StorageUtil.get(CONTENT_RELEASE_NO_KEY)
-      if (prevRelease && prevRelease !== releaseNo) {
-        clearSystemConfigCache()
-        clearPageDslStorageCaches()
-        try {
-          const app = getApp()
-          if (app && app.globalData) app.globalData.pageDSLCache = {}
-        } catch (e) { /* ignore */ }
-      }
-      StorageUtil.set(CONTENT_RELEASE_NO_KEY, releaseNo)
-      StorageUtil.set(CONFIG_CACHE_KEY, config, CONFIG_CACHE_EXPIRE)
-      return config
+    return {
+      tabbarItems: DEFAULT_TABBAR_LIST,
+      minePageConfig: DEFAULT_MINE_PAGE_CONFIG,
+      loginPageConfig: normalizeLoginPageConfig(DEFAULT_LOGIN_PAGE_CONFIG),
+      miniappThemeConfig: null,
+      miniappBrandConfig: DEFAULT_MINIAPP_BRAND_CONFIG,
+      contentListConfig: DEFAULT_CONTENT_LIST_CONFIG,
+      productListConfig: DEFAULT_PRODUCT_LIST_CONFIG,
+      contentMemberWall: normalizeContentMemberWall(null),
     }
-  } catch (e) {
-    console.warn('[SystemService] 获取系统配置失败:', e)
-    const stale = getCachedConfig()
-    if (stale && typeof stale === 'object' && !Array.isArray(stale)) {
-      if (stale.tabbarItems) {
-        stale.tabbarItems = applyProductModuleGate(
-          normalizeTabbarItems(parseConfigField(stale.tabbarItems, null)),
-          stale.plugins,
-        )
-      }
-      attachListConfigs(stale)
-      attachSearchConfig(stale)
-      attachContentDetailConfig(stale)
-      return stale
-    }
-  }
+  })()
 
-  return {
-    tabbarItems: DEFAULT_TABBAR_LIST,
-    minePageConfig: DEFAULT_MINE_PAGE_CONFIG,
-    loginPageConfig: normalizeLoginPageConfig(DEFAULT_LOGIN_PAGE_CONFIG),
-    miniappThemeConfig: null,
-    miniappBrandConfig: DEFAULT_MINIAPP_BRAND_CONFIG,
-    contentListConfig: DEFAULT_CONTENT_LIST_CONFIG,
-    productListConfig: DEFAULT_PRODUCT_LIST_CONFIG,
-    contentMemberWall: normalizeContentMemberWall(null),
+  CONFIG_INFLIGHT[view] = task
+  const release = () => {
+    if (CONFIG_INFLIGHT[view] === task) delete CONFIG_INFLIGHT[view]
   }
+  task.then(release, release)
+  return task
 }
 
 async function fetchTabbarList(forceRefresh) {
@@ -1033,6 +1051,7 @@ module.exports = {
   DEFAULT_CONTENT_LIST_CONFIG,
   DEFAULT_PRODUCT_LIST_CONFIG,
   getCachedConfig,
+  getCachedConfigNormalized,
   getTabbarList,
   getTabbarListSync,
   fetchSystemConfig,

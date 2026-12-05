@@ -38,8 +38,21 @@ export type CouponSort = 'amountDesc' | 'expiringSoon' | 'latest'
 /** 排列布局 */
 export type CouponLayout = 'scroll' | 'grid' | 'stack'
 
-/** 票券风格 */
-export type CouponTheme = 'tear' | 'punch' | 'rounded'
+/** 票券风格（保留老三档向后兼容 + 新增黑金/朱砂/清爽分栏三档） */
+export type CouponTheme = 'tear' | 'punch' | 'rounded' | 'luxe' | 'stamp' | 'split'
+
+/** 一键精选视觉模版 */
+export interface CouponPreset {
+  id: string
+  name: string
+  tag: string
+  theme: CouponTheme
+  bg_color: string
+  amount_color: string
+  btn_color: string
+  amount_size: number
+  desc_size: number
+}
 
 /** 手动自选模式下被选中的券（只存必要字段，详情在渲染时按 id 回查） */
 export interface CouponPick {
@@ -110,10 +123,10 @@ export const COUPON_MANUAL_MAX = 20
 /** 字号区间 */
 export const COUPON_TITLE_SIZE = { min: 12, max: 24, step: 1, fallback: 15 } as const
 export const COUPON_AMOUNT_SIZE = { min: 16, max: 36, step: 1, fallback: 24 } as const
-export const COUPON_DESC_SIZE = { min: 9, max: 16, step: 1, fallback: 11 } as const
+export const COUPON_DESC_SIZE = { min: 9, max: 16, step: 1, fallback: 12 } as const
 /** 间距区间 */
-export const COUPON_GAP = { min: 4, max: 20, step: 1, fallback: 8 } as const
-export const COUPON_PADDING = { min: 0, max: 24, step: 2, fallback: 8 } as const
+export const COUPON_GAP = { min: 4, max: 20, step: 1, fallback: 10 } as const
+export const COUPON_PADDING = { min: 0, max: 24, step: 2, fallback: 10 } as const
 
 export const COUPON_DATA_MODE_OPTIONS: Array<{ value: CouponDataMode; label: string; desc: string }> = [
   { value: 'auto', label: '自动读取', desc: '按筛选条件自动取已发布券' },
@@ -140,9 +153,81 @@ export const COUPON_LAYOUT_OPTIONS: Array<{ value: CouponLayout; label: string; 
 ]
 
 export const COUPON_THEME_OPTIONS: Array<{ value: CouponTheme; label: string; desc: string }> = [
-  { value: 'tear', label: '经典锯齿撕边', desc: '票券感最强，适合营销' },
-  { value: 'punch', label: '内凹打孔卡片', desc: '两侧半圆缺口，柔和' },
-  { value: 'rounded', label: '极简圆角卡片', desc: '无装饰，最干净' },
+  { value: 'stamp', label: '国风朱砂', desc: '暖宣纸底 + 朱砂双线边' },
+  { value: 'luxe', label: '黑金尊享', desc: '深邃暗金边框，高级感强' },
+  { value: 'split', label: '清爽白卡', desc: '纯白浮雕 + 彩条分隔' },
+  { value: 'punch', label: '内凹打孔', desc: '两侧半圆缺口，柔和票券' },
+  { value: 'tear', label: '经典撕边', desc: '锯齿票券感，适合大促' },
+  { value: 'rounded', label: '极简圆角', desc: '轻量无装饰，干净百搭' },
+]
+
+export const COUPON_PRESETS: CouponPreset[] = [
+  {
+    id: 'cinnabar',
+    name: '国风朱砂',
+    tag: '墨太白推荐',
+    theme: 'stamp',
+    bg_color: '#FDF8F1',
+    amount_color: '#C0392B',
+    btn_color: '#C0392B',
+    amount_size: 24,
+    desc_size: 12,
+  },
+  {
+    id: 'blackGold',
+    name: '黑金尊享',
+    tag: '高客单/VIP',
+    theme: 'luxe',
+    bg_color: '#211E1A',
+    amount_color: '#F2CE82',
+    btn_color: '#E6BC68',
+    amount_size: 24,
+    desc_size: 12,
+  },
+  {
+    id: 'cleanWhite',
+    name: '清爽白卡',
+    tag: '极简电商',
+    theme: 'split',
+    bg_color: '#FFFFFF',
+    amount_color: '#E04832',
+    btn_color: '#E04832',
+    amount_size: 24,
+    desc_size: 12,
+  },
+  {
+    id: 'amberTicket',
+    name: '琥珀暖券',
+    tag: '温馨零售',
+    theme: 'punch',
+    bg_color: '#FFF7EB',
+    amount_color: '#D45814',
+    btn_color: '#D45814',
+    amount_size: 24,
+    desc_size: 12,
+  },
+  {
+    id: 'pineEditorial',
+    name: '松绿知享',
+    tag: '知识工具包',
+    theme: 'rounded',
+    bg_color: '#F1F8F5',
+    amount_color: '#0F5C45',
+    btn_color: '#0F5C45',
+    amount_size: 24,
+    desc_size: 12,
+  },
+  {
+    id: 'promoRed',
+    name: '大促红包',
+    tag: '强转化',
+    theme: 'tear',
+    bg_color: '#D93026',
+    amount_color: '#FFFFFF',
+    btn_color: '#FFF2CC',
+    amount_size: 24,
+    desc_size: 12,
+  },
 ]
 
 /* ------------------------------------------------------------------ */
@@ -169,15 +254,15 @@ export const COUPON_DEFAULT_PROPS: CouponProps = {
   auto_hide_when_empty: true,
 
   layout: 'scroll',
-  theme: 'tear',
+  theme: 'split',
 
   title_size: COUPON_TITLE_SIZE.fallback,
   amount_size: COUPON_AMOUNT_SIZE.fallback,
   desc_size: COUPON_DESC_SIZE.fallback,
 
-  bg_color: '#FFF5F5',
-  amount_color: '#F56C6C',
-  btn_color: '#F56C6C',
+  bg_color: '#FFFFFF',
+  amount_color: '#E04832',
+  btn_color: '#E04832',
 
   card_gap: COUPON_GAP.fallback,
   block_padding: COUPON_PADDING.fallback,
@@ -297,7 +382,7 @@ export function normalizeCouponProps(
     auto_hide_when_empty: p.auto_hide_when_empty === undefined ? true : !!p.auto_hide_when_empty,
 
     layout: normalizeCouponLayout(p.layout, p.style_type),
-    theme: pickString(p.theme, ['tear', 'punch', 'rounded'] as const, 'tear'),
+    theme: pickString(p.theme, ['tear', 'punch', 'rounded', 'luxe', 'stamp', 'split'] as const, 'tear'),
 
     // 🔴 字号双名兼容：面板按新字段名（title_size / amount_size / desc_size）写入，
     //    历史 DSL 仍存旧字段名（title_font_size / amount_font_size / desc_font_size）。
@@ -403,7 +488,7 @@ export const COUPON_PROPS_SCHEMA = {
       description: '旧字段 style_type（horizontal/vertical）仍被识别',
     },
     style_type: { type: 'string', description: '旧字段：horizontal / vertical' },
-    theme: { type: 'string', enum: ['tear', 'punch', 'rounded'], default: 'tear' },
+    theme: { type: 'string', enum: ['tear', 'punch', 'rounded', 'luxe', 'stamp', 'split'], default: 'tear' },
 
     title_font_size: {
       type: 'number', minimum: COUPON_TITLE_SIZE.min, maximum: COUPON_TITLE_SIZE.max, default: COUPON_TITLE_SIZE.fallback,

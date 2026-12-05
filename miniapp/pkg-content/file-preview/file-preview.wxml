@@ -134,14 +134,15 @@
     disabled="{{locked}}"
     style="opacity:{{locked ? 0.4 : 1}}"
   >
-    <text class="fp-ac__ic">↗️</text>
+    <text class="fp-ac__ic">↗</text>
     <text class="fp-ac__lb">转发保存</text>
   </button>
   <view class="fp-ac" style="opacity:{{locked ? 0.4 : 1}}" bindtap="onFavorite">
-    <text class="fp-ac__ic">⭐️</text>
+    <text class="fp-ac__ic">☆</text>
     <text class="fp-ac__lb">收藏</text>
   </view>
   <view class="warm-btn fp-primary" bindtap="{{sourceContentId ? 'onGoSource' : 'onUnlockCta'}}">
     {{sourceContentId ? '回到原帖讨论' : (locked ? '解锁后查看' : primaryCta)}}
   </view>
 </view>
+<login-sheet id="global-login-sheet" />

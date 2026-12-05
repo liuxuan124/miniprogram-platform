@@ -36,6 +36,9 @@ public class WxAuthServiceImpl implements WxAuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final SystemConfigService systemConfigService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.miniprogram.service.WxVirtualPayService wxVirtualPayService;
+
     @Value("${wx.miniapp.appid:}")
     private String appId;
 
@@ -129,7 +132,10 @@ public class WxAuthServiceImpl implements WxAuthService {
             }
         }
 
-        // 3. 生成Token（使用 openid 作为 username 标识）
+        // 3. 缓存微信 session_key（供微信官方虚拟支付用户签名使用）并生成 Token
+        if (wxVirtualPayService != null && StringUtils.hasText(sessionKey)) {
+            wxVirtualPayService.cacheSessionKey(user.getId(), sessionKey);
+        }
         String accessToken = jwtTokenProvider.generateToken(user.getId(), "wx_" + user.getId());
         String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId(), "wx_" + user.getId());
 

@@ -2,12 +2,15 @@ package com.miniprogram.controller;
 
 import com.miniprogram.common.PageResult;
 import com.miniprogram.common.R;
+import com.miniprogram.dto.CommentControlConfigDTO;
+import com.miniprogram.dto.ContentCommentControlDTO;
 import com.miniprogram.dto.ContentCommentDTO;
 import com.miniprogram.dto.ContentDTO;
 import com.miniprogram.dto.ContentDetailDTO;
 import com.miniprogram.dto.ContentQueryDTO;
 import com.miniprogram.dto.ContentStatsDTO;
 import com.miniprogram.dto.ContentUnpublishDTO;
+import com.miniprogram.service.CommentControlService;
 import com.miniprogram.service.ContentInteractService;
 import com.miniprogram.service.ContentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +33,7 @@ public class ContentController {
 
     private final ContentService contentService;
     private final ContentInteractService contentInteractService;
+    private final CommentControlService commentControlService;
 
     @Operation(summary = "内容列表", description = "分页查询内容列表，支持关键词/分类/标签/状态筛选；默认排除回收站")
     @GetMapping
@@ -141,5 +145,28 @@ public class ContentController {
     public R<Void> deleteComment(@PathVariable Long commentId) {
         contentInteractService.adminDeleteComment(commentId);
         return R.ok();
+    }
+
+    @Operation(summary = "获取全局评论控制配置")
+    @GetMapping("/comment-control")
+    @PreAuthorize("hasAuthority('content:list')")
+    public R<CommentControlConfigDTO> getCommentControlConfig() {
+        return R.ok(commentControlService.getGlobalConfig());
+    }
+
+    @Operation(summary = "更新全局评论控制配置（展示/发表/先审后发）")
+    @PutMapping("/comment-control")
+    @PreAuthorize("hasAuthority('content:update')")
+    public R<CommentControlConfigDTO> updateCommentControlConfig(@RequestBody CommentControlConfigDTO dto) {
+        return R.ok(commentControlService.updateGlobalConfig(dto));
+    }
+
+    @Operation(summary = "更新单篇文章评论控制开关（展示/发表）")
+    @PutMapping("/{id}/comment-control")
+    @PreAuthorize("hasAuthority('content:update')")
+    public R<ContentDetailDTO> updateContentCommentControl(
+            @PathVariable Long id,
+            @RequestBody ContentCommentControlDTO dto) {
+        return R.ok(contentService.updateCommentControl(id, dto));
     }
 }

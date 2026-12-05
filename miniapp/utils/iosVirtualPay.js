@@ -3,6 +3,7 @@
 const { getPlatform } = require('./system-info')
 
 let cachedBlockMessage = ''
+let cachedIosStrategy = ''
 
 function isIos() {
   try {
@@ -25,6 +26,9 @@ function applyPublicConfig(publicConfigs) {
   if (cfg && cfg.blockMessage) {
     cachedBlockMessage = String(cfg.blockMessage)
   }
+  if (cfg && cfg.iosStrategy) {
+    cachedIosStrategy = String(cfg.iosStrategy)
+  }
 }
 
 function virtualPayHint() {
@@ -37,6 +41,9 @@ function shouldBlockVirtualPurchase(productType, product) {
     return true
   }
   if (product && product.canPurchase === true) {
+    return false
+  }
+  if (cachedIosStrategy === 'virtual_payment') {
     return false
   }
   if (!isIos()) return false

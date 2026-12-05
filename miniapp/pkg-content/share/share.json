@@ -1,8 +1,10 @@
 {
-  "navigationBarTitleText": "分享海报",
+  "navigationBarTitleText": "分享给好友",
   "navigationStyle": "custom",
-  "backgroundColor": "#20140a",
-  "usingComponents": {},
-  "navigationBarBackgroundColor": "#20140a",
-  "navigationBarTextStyle": "white"
+  "backgroundColor": "#FDF6EC",
+  "usingComponents": {
+    "login-sheet": "/components/login-sheet/login-sheet"
+  },
+  "navigationBarBackgroundColor": "#FDF6EC",
+  "navigationBarTextStyle": "black"
 }

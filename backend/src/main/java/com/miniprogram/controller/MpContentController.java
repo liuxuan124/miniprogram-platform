@@ -55,18 +55,12 @@ public class MpContentController {
         } catch (Exception ignored) {
             // 匿名可读
         }
-        if (userId != null && userId > 0) {
-            ContentInteractStateDTO state = contentInteractService.getState(id, userId);
-            dto.setLiked(state.getLiked());
-            dto.setFavorited(state.getFavorited());
-            dto.setCommentCount(featureModuleGuard.isEnabled("comment") ? state.getCommentCount() : 0);
-        } else {
-            dto.setLiked(false);
-            dto.setFavorited(false);
-            dto.setCommentCount(featureModuleGuard.isEnabled("comment")
-                    ? contentInteractService.getState(id, null).getCommentCount()
-                    : 0);
-        }
+        ContentInteractStateDTO state = contentInteractService.getState(id, (userId != null && userId > 0) ? userId : null);
+        dto.setLiked(Boolean.TRUE.equals(state.getLiked()));
+        dto.setFavorited(Boolean.TRUE.equals(state.getFavorited()));
+        dto.setCommentCount(state.getCommentCount());
+        dto.setCommentVisible(Boolean.TRUE.equals(state.getCommentVisible()) ? 1 : 0);
+        dto.setCommentEnabled(Boolean.TRUE.equals(state.getCommentEnabled()) ? 1 : 0);
         return R.ok(dto);
     }
 

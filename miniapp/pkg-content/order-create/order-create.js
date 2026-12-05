@@ -46,6 +46,7 @@ Page({
     showPaySheet: false,
     pendingOrder: null,
     isVirtual: true,
+    isMembership: false,
     payAmount: '0.00',
     payMethod: 'wechat',
     walletBalance: '0.00',
@@ -60,6 +61,9 @@ Page({
     virtualRefundLabel: '虚拟商品退款规则以页面说明为准',
     // 暖阁虚拟商品展示
     virtualSubtitle: '',
+    virtualDeliveryPrefix: '数字内容，',
+    virtualDeliveryHighlight: '支付成功后立即开通阅读权限',
+    virtualDeliverySuffix: '，无需填写收货地址，不产生物流',
     originalPrice: '',
     memberSaveText: '',
     memberSubText: '',
@@ -81,6 +85,12 @@ Page({
     }
     if (mode === 'auto' || mode === 'virtual' || mode === 'digital' || mode === 'auto_fulfill') return true
     return false
+  },
+
+  _isMembershipItem(item) {
+    if (!item) return false
+    const type = String(item.productType || item.product_type || item.type || '').toLowerCase()
+    return type === 'membership' || type === 'member'
   },
 
   _isPay1(items) {
@@ -112,8 +122,45 @@ Page({
     const isWarmEbook = this._isWarmEbook(items)
     const first = items[0] || {}
     const type = String(first.productType || first.product_type || first.type || '').toLowerCase()
+    const types = Array.isArray(first.productTypes || first.product_types)
+      ? (first.productTypes || first.product_types).map((t) => String(t || '').toLowerCase())
+      : []
+    const deliveryMode = String(first.deliveryMode || first.delivery_mode || '').toLowerCase()
+    const autoFulfillRaw = first.autoFulfill != null ? first.autoFulfill : first.auto_fulfill
+    const isManualDelivery = deliveryMode === 'manual' || autoFulfillRaw === 0 || autoFulfillRaw === false
+    const isResourcePack = type === 'resource_pack' || types.includes('resource_pack') || type === 'digital'
+    const isMember = type === 'membership' || type === 'member'
     const origin = first.originalPrice || first.original_price || ''
     const hasRealCoupon = !!(this.data.userCouponId && (this.data.couponValue || this.data.couponLabel))
+
+    let virtualSubtitle = '虚拟商品 · 数字内容'
+    let virtualDeliveryPrefix = '数字内容，'
+    let virtualDeliveryHighlight = '支付成功后立即开通阅读权限'
+    let virtualDeliverySuffix = '，无需填写收货地址，不产生物流'
+
+    if (isPay1) {
+      virtualSubtitle = '虚拟商品 · 支付后立即开通 · 实付以商品价为准'
+    } else if (isMember) {
+      virtualSubtitle = '会员权益 · 支付后立即生效'
+      virtualDeliveryPrefix = '会员权益，'
+      virtualDeliveryHighlight = '支付成功后立即生效'
+      virtualDeliverySuffix = '，无需填写收货地址，不产生物流'
+    } else if (isManualDelivery) {
+      virtualSubtitle = '虚拟商品 · 客服发送下载链接'
+      virtualDeliveryPrefix = '资料工具包，'
+      virtualDeliveryHighlight = '支付成功后请凭订单号联系在线客服获取下载链接'
+      virtualDeliverySuffix = '，无需填写收货地址'
+    } else if (isResourcePack) {
+      virtualSubtitle = '虚拟商品 · 自动发放下载链接'
+      virtualDeliveryPrefix = '资料工具包，'
+      virtualDeliveryHighlight = '支付成功后在订单页自动发放下载链接与提取码'
+      virtualDeliverySuffix = '，无需填写收货地址'
+    } else if (type === 'ebook') {
+      virtualSubtitle = '虚拟商品 · 电子书'
+    } else if (type === 'column') {
+      virtualSubtitle = '虚拟商品 · 专栏'
+    }
+
     const patch = {
       showWarmVirtual: true,
       isPay1,
@@ -124,9 +171,10 @@ Page({
       beansAmount: '0.00',
       beansOn: false,
       originalPrice: origin ? String(origin).replace(/\.0+$/, '') : '',
-      virtualSubtitle: isPay1
-        ? '虚拟商品 · 支付后立即开通 · 实付以商品价为准'
-        : (type === 'ebook' ? '虚拟商品 · 电子书' : (type === 'column' ? '虚拟商品 · 专栏' : '虚拟商品 · 数字内容')),
+      virtualSubtitle,
+      virtualDeliveryPrefix,
+      virtualDeliveryHighlight,
+      virtualDeliverySuffix,
     }
     if (!hasRealCoupon) {
       patch.couponName = this.data.couponName || ''
@@ -173,7 +221,10 @@ Page({
         const isVirtual = Array.isArray(items) && items.length > 0
           ? items.every((it) => this._isVirtualItem(it))
           : false
-        this.setData({ items, isVirtual, hasAddress: false, agreedVirtual: false })
+        const isMembership = Array.isArray(items) && items.length > 0
+          ? items.every((it) => this._isMembershipItem(it))
+          : false
+        this.setData({ items, isVirtual, isMembership, hasAddress: false, agreedVirtual: false })
         if (isVirtual) {
           this._applyWarmVirtualDefaults(items)
           this._loadVirtualRefundRules(items)

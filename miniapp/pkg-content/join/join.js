@@ -3,7 +3,7 @@ const { createSharePageConfig } = require('../../utils/share')
 const { DEMO_JOIN } = require('../../data/warm-demo')
 const { USE_LOCAL_SOURCE, FORCE_LOCAL_DEMO } = require('../../data/warm-source')
 
-const NAV_TITLE = '加入社群 · 联系我们'
+const NAV_TITLE = '客服与读者交流'
 
 function parseExpireAt(raw) {
   if (!raw) return null
@@ -138,7 +138,7 @@ Page({
       this.setData({
         loading: false,
         loadError: false,
-        heroTitle: cfg.title || '加入读者群',
+        heroTitle: cfg.title || '客服与读者交流',
         desc: cfg.desc || cfg.description || cfg.joinNotice || '有问题可先找在线客服；进群后可收到更新通知。',
         memberCount: memberCount || '',
         avatars,

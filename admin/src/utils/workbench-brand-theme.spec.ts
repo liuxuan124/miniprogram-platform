@@ -185,11 +185,10 @@ describe('工作台：全局主题取值', () => {
     )
   })
 
-  it('系统页组件与两处预览、缩略图统一走 sysGlobalTheme / thumbPalette（不再各自拼对象）', () => {
+  it('系统页组件与缩略图统一走 sysGlobalTheme / thumbPalette（不再各自拼对象）', () => {
     const uses = HUB.match(/:global-theme="sysGlobalTheme"/g) || []
     expect(uses.length).toBe(2) // 我的页 + 登录页
     expect(HUB).toContain('@goto-brand="onGotoBrand"')
-    expect(HUB).toContain(':theme="sysGlobalTheme"')
     expect(HUB).toContain(':palette="thumbPalette"')
   })
 })
@@ -261,9 +260,8 @@ describe('保存提示与「预览 / 手机端」口径', () => {
     expect(HUB).toContain('端上缓存最长 10 分钟')
   })
 
-  it('明确区分「本页草稿预览」与手机端线上配置', () => {
-    expect(HUB).toContain('本页草稿预览')
-    expect(HUB).toContain('未保存也会跟着变')
+  it('系统页明确引导到「预览与发布」查看真机效果', () => {
+    expect(HUB).toContain('可在「预览与发布」查看真机效果')
   })
 })
 

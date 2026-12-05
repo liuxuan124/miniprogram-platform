@@ -167,7 +167,7 @@
       <text class="n-goods__go" catchtap="onNoteGoodsTap">去看看</text>
     </view>
 
-    <view class="n-comments" wx:if="{{commentEnabled && comments.length}}">
+    <view class="n-comments" wx:if="{{commentVisible && comments.length}}">
       <view class="n-comments__head">共 {{commentCountDisplay || commentCount}} 条评论</view>
       <view wx:for="{{comments}}" wx:key="id" wx:if="{{index < 3}}" class="n-comment">
         <image wx:if="{{item.avatar}}" class="n-comment__av" src="{{item.avatar}}" mode="aspectFill" data-index="{{index}}" binderror="onCommentAvatarError" />
@@ -371,25 +371,31 @@
     </view>
   </view>
 
-  <!-- 暖阁底栏（长文 + 笔记统一：说点什么 + 心/星/分享 横排） -->
+  <!-- 暖阁底栏（长文 + 笔记统一：有评论输入框时横排；评论关闭时三等分均匀工具条） -->
   <view
-    class="bottom-bar bottom-bar--warm"
+    class="bottom-bar bottom-bar--warm {{(!commentEnabled && !commentVisible) ? 'bottom-bar--no-input' : ''}}"
     wx:if="{{!loading && !loadFailed && !isWechatNewspic && (isWarmNote || !isNote)}}"
   >
     <view
+      wx:if="{{commentEnabled}}"
       class="warm-bottom-input {{hasCommented ? 'warm-bottom-input--done' : ''}}"
       bindtap="onCommentTap"
     >{{hasCommented ? '已评论，再说一句…' : '说点什么…'}}</view>
+    <view
+      wx:elif="{{commentVisible}}"
+      class="warm-bottom-input"
+      bindtap="onCommentTap"
+    >查看评论（{{commentCountDisplay}}）</view>
     <view class="action-item action-item--warm {{liked ? 'active action-item--liked' : ''}}" bindtap="onLikeTap">
-      <text class="action-icon {{liked ? 'action-icon--liked' : ''}}">❤️</text>
-      <text class="action-text">{{likeDisplay}}</text>
+      <text class="action-icon {{liked ? 'action-icon--liked' : ''}}">{{liked ? '♥' : '♡'}}</text>
+      <text class="action-text">{{(likeDisplay && likeDisplay !== '0') ? likeDisplay : '点赞'}}</text>
     </view>
     <view class="action-item action-item--warm {{favorited ? 'active action-item--star' : ''}}" bindtap="onFavoriteTap">
-      <text class="action-icon {{favorited ? 'action-icon--star' : ''}}">⭐️</text>
-      <text class="action-text">{{favoriteDisplay}}</text>
+      <text class="action-icon {{favorited ? 'action-icon--star' : ''}}">{{favorited ? '★' : '☆'}}</text>
+      <text class="action-text">{{(favoriteDisplay && favoriteDisplay !== '0') ? favoriteDisplay : '收藏'}}</text>
     </view>
-    <view class="action-item action-item--warm" bindtap="onShareTap">
-      <text class="action-icon">↗️</text>
+    <view class="action-item action-item--warm action-item--share" bindtap="onShareTap">
+      <text class="action-icon">↗</text>
       <text class="action-text">分享</text>
     </view>
   </view>
@@ -408,7 +414,7 @@
       <text class="action-icon {{liked ? 'action-icon--liked' : ''}}">{{liked ? '♥' : '♡'}}</text>
       <text class="action-text">{{likeDisplay}}</text>
     </view>
-    <view class="action-item" bindtap="onCommentTap" wx:if="{{commentEnabled}}">
+    <view class="action-item" bindtap="onCommentTap" wx:if="{{commentVisible}}">
       <text class="action-icon">💬</text>
       <text class="action-text">{{commentCountDisplay}}</text>
     </view>
@@ -423,18 +429,18 @@
   </view>
 
   <!-- 评论半屏 -->
-  <block wx:if="{{commentEnabled}}">
+  <block wx:if="{{commentVisible || commentEnabled}}">
   <view class="cmt-mask" wx:if="{{showCommentSheet}}" catchtouchmove="noop" bindtap="onCloseCommentSheet"></view>
   <view class="cmt-sheet {{showCommentSheet ? 'cmt-sheet--on' : ''}}" wx:if="{{showCommentSheet}}" catchtouchmove="noop">
     <view class="cmt-sheet__handle"></view>
     <view class="cmt-sheet__head">
-      <text class="cmt-sheet__title">评论 {{commentCount}}</text>
+      <text class="cmt-sheet__title">{{commentVisible ? ('评论 ' + commentCount) : '发表评论'}}</text>
       <view class="cmt-sheet__close" bindtap="onCloseCommentSheet">✕</view>
     </view>
 
-    <scroll-view scroll-y class="cmt-list" enhanced show-scrollbar="{{false}}">
+    <scroll-view wx:if="{{commentVisible}}" scroll-y class="cmt-list" enhanced show-scrollbar="{{false}}">
       <view wx:if="{{!comments.length}}" class="cmt-empty">
-        <text>还没有评论，来说两句吧</text>
+        <text>{{commentEnabled ? '还没有评论，来说两句吧' : '暂无评论'}}</text>
       </view>
       <view wx:for="{{comments}}" wx:key="id" class="cmt-item">
         <image wx:if="{{item.avatar}}" class="cmt-av cmt-av--img" src="{{item.avatar}}" mode="aspectFill" data-index="{{index}}" binderror="onCommentAvatarError" />
@@ -445,7 +451,7 @@
             <text class="cmt-time">{{item.timeText}}</text>
           </view>
           <text class="cmt-text">{{item.content}}</text>
-          <view class="cmt-reply-bar" catchtap="onReplyTap" data-index="{{index}}">回复</view>
+          <view wx:if="{{commentEnabled}}" class="cmt-reply-bar" catchtap="onReplyTap" data-index="{{index}}">回复</view>
           <!-- 楼中楼回复区 -->
           <view class="cmt-sub" wx:if="{{item.replies && item.replies.length}}">
             <view wx:for="{{item.replies}}" wx:for-item="r" wx:for-index="ridx" wx:key="id" class="cmt-sub__item">
@@ -461,8 +467,11 @@
       </view>
       <view class="cmt-list__pad"></view>
     </scroll-view>
+    <view wx:else class="cmt-empty">
+      <text>当前评论区已隐藏</text>
+    </view>
 
-    <view class="cmt-composer">
+    <view wx:if="{{commentEnabled}}" class="cmt-composer">
       <view class="cmt-reply-hint" wx:if="{{replyTarget}}">
         <text>回复 @{{replyToName || replyTarget.nickName}}</text>
         <text class="cmt-reply-hint__close" catchtap="onCancelReply">✕</text>
@@ -481,6 +490,9 @@
         class="cmt-send {{commentDraft ? '' : 'cmt-send--off'}} {{commentSubmitting ? 'cmt-send--off' : ''}}"
         bindtap="onSubmitComment"
       >发送</view>
+    </view>
+    <view wx:else class="cmt-composer">
+      <text class="cmt-input__ph">当前内容已关闭评论</text>
     </view>
   </view>
   </block>

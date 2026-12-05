@@ -13,10 +13,10 @@
   },
   "components": [
     {
-      "id": "golden-warm-feature",
-      "type": "warm_feature",
+      "id": "golden-op-referral-banner",
+      "type": "op_referral_banner",
       "props": {
-        "title": "Golden warm_feature"
+        "title": "Golden op_referral_banner"
       },
       "style": {
         "margin_left": 12,
@@ -25,10 +25,10 @@
       }
     },
     {
-      "id": "golden-warm-feed",
-      "type": "warm_feed",
+      "id": "golden-op-smart-group-card",
+      "type": "op_smart_group_card",
       "props": {
-        "title": "Golden warm_feed"
+        "title": "Golden op_smart_group_card"
       },
       "style": {
         "margin_left": 12,
@@ -37,10 +37,10 @@
       }
     },
     {
-      "id": "golden-warm-greet",
-      "type": "warm_greet",
+      "id": "golden-planet-ask-banner",
+      "type": "planet_ask_banner",
       "props": {
-        "title": "Golden warm_greet"
+        "title": "Golden planet_ask_banner"
       },
       "style": {
         "margin_left": 12,
@@ -49,10 +49,10 @@
       }
     },
     {
-      "id": "golden-warm-home",
-      "type": "warm_home",
+      "id": "golden-planet-benefit-card",
+      "type": "planet_benefit_card",
       "props": {
-        "title": "Golden warm_home"
+        "title": "Golden planet_benefit_card"
       },
       "style": {
         "margin_left": 12,
@@ -61,10 +61,10 @@
       }
     },
     {
-      "id": "golden-warm-mine",
-      "type": "warm_mine",
+      "id": "golden-planet-challenge-card",
+      "type": "planet_challenge_card",
       "props": {
-        "title": "Golden warm_mine"
+        "title": "Golden planet_challenge_card"
       },
       "style": {
         "margin_left": 12,
@@ -73,10 +73,10 @@
       }
     },
     {
-      "id": "golden-warm-planet",
-      "type": "warm_planet",
+      "id": "golden-planet-feed",
+      "type": "planet_feed",
       "props": {
-        "title": "Golden warm_planet"
+        "title": "Golden planet_feed"
       },
       "style": {
         "margin_left": 12,
@@ -85,10 +85,10 @@
       }
     },
     {
-      "id": "golden-warm-planet-rec",
-      "type": "warm_planet_rec",
+      "id": "golden-planet-hero",
+      "type": "planet_hero",
       "props": {
-        "title": "Golden warm_planet_rec"
+        "title": "Golden planet_hero"
       },
       "style": {
         "margin_left": 12,
@@ -97,10 +97,50 @@
       }
     },
     {
-      "id": "golden-warm-shop",
-      "type": "warm_shop",
+      "id": "golden-planet-members-strip",
+      "type": "planet_members_strip",
       "props": {
-        "title": "Golden warm_shop"
+        "title": "Golden planet_members_strip"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-planet-qa-card",
+      "type": "planet_qa_card",
+      "props": {
+        "title": "Golden planet_qa_card"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-planet-topics",
+      "type": "planet_topics",
+      "props": {
+        "source_mode": "manual",
+        "title": "Golden topics",
+        "badge": "Static",
+        "note": "No network",
+        "items": [
+          {
+            "name": "Topic A",
+            "width": 72,
+            "pct": "↑ 12%"
+          },
+          {
+            "name": "Topic B",
+            "width": 48,
+            "pct": "↓ 3%",
+            "down": true
+          }
+        ]
       },
       "style": {
         "margin_left": 12,

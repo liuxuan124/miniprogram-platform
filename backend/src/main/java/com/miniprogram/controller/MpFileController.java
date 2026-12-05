@@ -243,21 +243,15 @@ public class MpFileController {
         if (!fullAccess && !fileEntitlementService.canPreview(item, userId, planetId)) {
             throw new BusinessException(403001, "暂无试读权限");
         }
-        // 试读比例：未开通全文按 preview_percent 折算页数。
-        // page_count 库里常为 0（未回填），此时不能当成"总页数=999"否则会全量下发，
-        // 改走 0 = 「先渲一页，后续按需续渲」，并配合理上限封顶。
+        // 试读页数与列表/详情接口保持单一真相源（FileEntitlementService.resolveKeepPages）
         int realPageCount = item.getPageCount() == null ? 0 : item.getPageCount();
         int keep;
-        if (realPageCount > 0) {
-            keep = filePreviewImageService.resolveKeepPages(realPageCount,
-                    item.getPreviewPercent() == null ? 20 : item.getPreviewPercent(), fullAccess);
-        } else if (fullAccess) {
-            // 已可读全文（含 free 资料 / 已开通会员）：一次给足合理上限，避免每翻一页都请求一次
-            keep = 30;
+        if (fullAccess) {
+            keep = realPageCount > 0
+                    ? filePreviewImageService.resolveKeepPages(realPageCount, 100, true)
+                    : 30;
         } else {
-            // 无全文权：按 preview_percent 折算，总页未知时封顶 8 页
-            keep = Math.min(8, Math.max(1,
-                    (item.getPreviewPercent() == null ? 20 : item.getPreviewPercent()) / 5));
+            keep = Math.max(1, fileEntitlementService.resolveKeepPages(item));
         }
         // 试读态加水印（昵称 + 手机后四位），已开通的不加
         String watermark = fullAccess ? null : buildWatermark(userId);

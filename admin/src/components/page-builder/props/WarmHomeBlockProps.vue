@@ -686,13 +686,13 @@
         <el-input :model-value="data.footer" @input="emit('update', { footer: $event })" />
       </el-form-item>
       <el-form-item label="阅读/点赞">
-        <el-radio-group
+        <GridSegmented
           :model-value="feedStatsMode"
-          @change="onFeedStatsMode"
-        >
-          <el-radio-button value="auto">自动（内容真实数）</el-radio-button>
-          <el-radio-button value="manual">手动（配置 meta）</el-radio-button>
-        </el-radio-group>
+          :cols="1"
+          aria-label="阅读点赞统计模式"
+          :options="FEED_STATS_MODE_OPTIONS"
+          @update:model-value="(v) => onFeedStatsMode(String(v))"
+        />
       </el-form-item>
       <el-alert
         title="自动：长文用阅读数、笔记用点赞数，并写入系统 warm_home_config。手动：沿用 feed[].meta。内容编辑页可改阅读/点赞基数。"
@@ -714,6 +714,7 @@ import AssetPickerDialog from '@/components/AssetPickerDialog.vue'
 import FieldHint from '../FieldHint.vue'
 import PathPickerField from '../PathPickerField.vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
+import GridSegmented from '../GridSegmented.vue'
 import BuilderFieldItem from '../BuilderFieldItem.vue'
 import SubItemList from '../SubItemList.vue'
 import NumSliderRow from './NumSliderRow.vue'
@@ -1575,6 +1576,11 @@ async function hydrateNavs() {
   }
 }
 
+
+const FEED_STATS_MODE_OPTIONS = [
+  { value: 'auto', label: '自动（内容真实数）' },
+  { value: 'manual', label: '手动（配置 meta）' },
+]
 
 async function onFeedStatsMode(v: string) {
   const mode = v === 'manual' ? 'manual' : 'auto'

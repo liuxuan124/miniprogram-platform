@@ -41,7 +41,7 @@
           bindtap="onTapItem"
         >
           <view wx:if="{{showCover}}" class="dsl-hot-news__cover">
-            <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+            <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" lazy-load />
             <text wx:else>📰</text>
           </view>
           <view class="dsl-hot-news__card-info">
@@ -80,7 +80,7 @@
             bindtap="onTapItem"
           >
             <view wx:if="{{showCover}}" class="dsl-hot-news__cover">
-              <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+              <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" lazy-load />
               <text wx:else>📰</text>
             </view>
             <view class="dsl-hot-news__card-info">

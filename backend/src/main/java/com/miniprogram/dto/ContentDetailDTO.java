@@ -121,11 +121,20 @@ public class ContentDetailDTO {
     /** 首页推荐 */
     private Integer isRecommended;
 
+    /** 评论是否展示：1展示 0隐藏（小程序端返回两级联动最终值） */
+    private Integer commentVisible;
+
+    /** 是否允许发表评论：1允许 0关闭（小程序端返回两级联动最终值） */
+    private Integer commentEnabled;
+
     /** 星球专属 */
     private Integer planetExclusive;
 
     /** 所属星球 ID（communities.id） */
     private String planetId;
+
+    /** 所属星球准入方式：platform_member | planet_paid | free */
+    private String planetAccessMode;
 
     /** 当前用户是否可看全文/下载 */
     private Boolean accessGranted;

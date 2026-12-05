@@ -3,6 +3,7 @@
   "navigationBarBackgroundColor": "#FDF6EC",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "planet-switch-sheet": "/components/planet-switch-sheet/planet-switch-sheet"
+    "planet-switch-sheet": "/components/planet-switch-sheet/planet-switch-sheet",
+    "login-sheet": "/components/login-sheet/login-sheet"
   }
 }

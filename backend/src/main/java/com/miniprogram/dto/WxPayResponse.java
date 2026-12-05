@@ -30,4 +30,19 @@ public class WxPayResponse {
 
     @Schema(description = "小程序appid")
     private String appId;
+
+    @Schema(description = "支付通道：wx_pay（普通微信支付）| wx_virtual（微信官方虚拟支付）")
+    private String payChannel;
+
+    @Schema(description = "虚拟支付模式：short_series_goods")
+    private String virtualPayMode;
+
+    @Schema(description = "虚拟支付 signData JSON 字符串")
+    private String signData;
+
+    @Schema(description = "虚拟支付 paySig（HMAC-SHA256）")
+    private String paySig;
+
+    @Schema(description = "虚拟支付用户态 signature（HMAC-SHA256）")
+    private String signature;
 }

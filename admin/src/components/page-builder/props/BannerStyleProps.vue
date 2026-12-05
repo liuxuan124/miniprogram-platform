@@ -54,9 +54,10 @@
           反之选具体比例时高度由比例决定，两者不会同时生效。
         -->
         <el-form-item label="宽高比">
-          <BuilderSegmented
+          <GridSegmented
             :model-value="cfg.aspect"
-            block
+            :cols="3"
+            aria-label="宽高比"
             :options="ASPECT_OPTIONS"
             @update:model-value="(v) => patch({ aspect: v as BannerAspectKey })"
           />
@@ -147,9 +148,10 @@
     <StyleFoldGroup v-model:open="indicatorOpen" title="指示器" :summary="indicatorSummary">
       <el-form label-width="76px" size="small" class="bnr-style__form">
         <el-form-item label="形态">
-          <BuilderSegmented
+          <GridSegmented
             :model-value="cfg.indicator_type"
-            block
+            :cols="2"
+            aria-label="指示器形态"
             :options="INDICATOR_OPTIONS"
             @update:model-value="(v) => patch({ indicator_type: v as BannerIndicatorType })"
           />

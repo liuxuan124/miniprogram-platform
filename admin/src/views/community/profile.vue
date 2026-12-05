@@ -47,6 +47,13 @@
       <div class="section-card">
         <h3 class="section-title">入场设置</h3>
         <div class="form-grid">
+          <label class="fld"><span class="fld-label">准入方式</span>
+            <select v-model="accessMode" class="inp">
+              <option value="platform_member">平台会员免费加入（初期默认）</option>
+              <option value="planet_paid">星球单独计费（需单独购买本星球）</option>
+              <option value="free">公开免费（登录即可）</option>
+            </select>
+          </label>
           <label class="fld"><span class="fld-label">主按钮文案</span><input v-model="activeComm.btn" class="inp" maxlength="10" /></label>
           <label class="fld"><span class="fld-label">加入提示语</span><input v-model="joinHint" class="inp" placeholder="加入后可参与打卡" maxlength="40" /></label>
           <label class="fld"><span class="fld-label">介绍页 URL</span><input v-model="introUrl" class="inp" /></label>
@@ -176,6 +183,7 @@ const cards = ref<CommCard[]>([])
 const activeComm = ref<CommCard | null>(null)
 
 const joinHint = ref('')
+const accessMode = ref<'platform_member' | 'planet_paid' | 'free'>('platform_member')
 const introUrl = ref('')
 const feedUrl = ref('')
 const homeUrl = ref('')
@@ -195,6 +203,8 @@ const EMOJI_PRESETS = ['🪐', '🌍', '🌟', '📚', '💎', '🔥', '🎯', '
 function syncFromRaw() {
   if (!activeComm.value?.raw) return
   joinHint.value = activeComm.value.raw.joinHint || ''
+  const rawMode = String(activeComm.value.raw.accessMode || 'platform_member')
+  accessMode.value = (rawMode === 'planet_paid' || rawMode === 'free') ? rawMode : 'platform_member'
   introUrl.value = activeComm.value.raw.introUrl || ''
   feedUrl.value = activeComm.value.raw.feedUrl || ''
   homeUrl.value = activeComm.value.raw.homeUrl || ''
@@ -209,7 +219,7 @@ async function save() {
   try {
     activeComm.value.raw = {
       ...activeComm.value.raw,
-      joinHint: joinHint.value, introUrl: introUrl.value, feedUrl: feedUrl.value,
+      joinHint: joinHint.value, accessMode: accessMode.value, introUrl: introUrl.value, feedUrl: feedUrl.value,
       homeUrl: homeUrl.value, sortOrder: sortOrder.value,
       highlights: highlights.value.filter((h) => h.title.trim()),
     }

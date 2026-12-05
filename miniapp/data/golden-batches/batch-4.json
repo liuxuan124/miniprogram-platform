@@ -13,10 +13,10 @@
   },
   "components": [
     {
-      "id": "golden-member-plan",
-      "type": "member_plan",
+      "id": "golden-hot-news",
+      "type": "hot_news",
       "props": {
-        "title": "Golden member_plan"
+        "title": "Golden hot_news"
       },
       "style": {
         "margin_left": 12,
@@ -25,17 +25,11 @@
       }
     },
     {
-      "id": "golden-moments-feed",
-      "type": "moments_feed",
+      "id": "golden-image",
+      "type": "image",
       "props": {
-        "title": "Golden moments_feed",
-        "limit": 2,
-        "items": [
-          {
-            "title": "Static row",
-            "summary": "No network"
-          }
-        ]
+        "image": "/images/tab/home.png",
+        "link_type": "none"
       },
       "style": {
         "margin_left": 12,
@@ -44,20 +38,30 @@
       }
     },
     {
-      "id": "golden-nav",
-      "type": "nav",
+      "id": "golden-image-cube",
+      "type": "image_cube",
       "props": {
-        "columns": 4,
+        "layout": "2x2",
+        "gap": 6,
+        "radius": 8,
         "items": [
           {
-            "icon": "📚",
-            "title": "A",
+            "image": "",
             "link_type": "none",
             "link_url": ""
           },
           {
-            "icon": "📘",
-            "title": "B",
+            "image": "",
+            "link_type": "none",
+            "link_url": ""
+          },
+          {
+            "image": "",
+            "link_type": "none",
+            "link_url": ""
+          },
+          {
+            "image": "",
             "link_type": "none",
             "link_url": ""
           }
@@ -70,17 +74,10 @@
       }
     },
     {
-      "id": "golden-note-feed",
-      "type": "note_feed",
+      "id": "golden-image-hotspot",
+      "type": "image_hotspot",
       "props": {
-        "title": "Golden note_feed",
-        "limit": 2,
-        "items": [
-          {
-            "title": "Static row",
-            "summary": "No network"
-          }
-        ]
+        "title": "Golden image_hotspot"
       },
       "style": {
         "margin_left": 12,
@@ -89,10 +86,10 @@
       }
     },
     {
-      "id": "golden-notice-bar",
-      "type": "notice_bar",
+      "id": "golden-image-text",
+      "type": "image_text",
       "props": {
-        "title": "Golden notice_bar"
+        "title": "Golden image_text"
       },
       "style": {
         "margin_left": 12,
@@ -101,10 +98,10 @@
       }
     },
     {
-      "id": "golden-planet-feed",
-      "type": "planet_feed",
+      "id": "golden-join-group",
+      "type": "join_group",
       "props": {
-        "title": "Golden planet_feed"
+        "title": "Golden join_group"
       },
       "style": {
         "margin_left": 12,
@@ -113,10 +110,10 @@
       }
     },
     {
-      "id": "golden-planet-hero",
-      "type": "planet_hero",
+      "id": "golden-layout-flexible-grid",
+      "type": "layout_flexible_grid",
       "props": {
-        "title": "Golden planet_hero"
+        "title": "Golden layout_flexible_grid"
       },
       "style": {
         "margin_left": 12,
@@ -125,26 +122,10 @@
       }
     },
     {
-      "id": "golden-planet-topics",
-      "type": "planet_topics",
+      "id": "golden-layout-overlap-wrapper",
+      "type": "layout_overlap_wrapper",
       "props": {
-        "source_mode": "manual",
-        "title": "Golden topics",
-        "badge": "Static",
-        "note": "No network",
-        "items": [
-          {
-            "name": "Topic A",
-            "width": 72,
-            "pct": "↑ 12%"
-          },
-          {
-            "name": "Topic B",
-            "width": 48,
-            "pct": "↓ 3%",
-            "down": true
-          }
-        ]
+        "title": "Golden layout_overlap_wrapper"
       },
       "style": {
         "margin_left": 12,
@@ -153,17 +134,10 @@
       }
     },
     {
-      "id": "golden-product-list",
-      "type": "product_list",
+      "id": "golden-layout-paper-sheet",
+      "type": "layout_paper_sheet",
       "props": {
-        "title": "Golden product_list",
-        "limit": 2,
-        "items": [
-          {
-            "title": "Static row",
-            "summary": "No network"
-          }
-        ]
+        "title": "Golden layout_paper_sheet"
       },
       "style": {
         "margin_left": 12,
@@ -172,10 +146,10 @@
       }
     },
     {
-      "id": "golden-promo-banner",
-      "type": "promo_banner",
+      "id": "golden-layout-sticky-wrapper",
+      "type": "layout_sticky_wrapper",
       "props": {
-        "title": "Golden promo_banner"
+        "title": "Golden layout_sticky_wrapper"
       },
       "style": {
         "margin_left": 12,

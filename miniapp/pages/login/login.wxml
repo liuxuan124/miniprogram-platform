@@ -24,7 +24,7 @@
       <!-- ① 简洁表单型：品牌标识压缩成一行，无欢迎语大标题 -->
       <block wx:if="{{loginTemplate === 'simple'}}">
         <view class="brand-identity brand-identity--compact">
-          <image wx:if="{{brandLogoUrl}}" class="brand-mark brand-mark--img brand-mark--sm" src="{{brandLogoUrl}}" mode="aspectFill" binderror="onBrandLogoError" />
+          <image wx:if="{{brandLogoUrl}}" class="brand-mark brand-mark--img brand-mark--sm" src="{{brandLogoUrl}}" mode="aspectFill" binderror="onBrandLogoError" lazy-load />
           <view wx:else class="brand-mark brand-mark--sm">{{brandMark}}</view>
           <view class="brand-copy">
             <text class="brand-copy__name brand-copy__name--sm">{{brandName}}</text>
@@ -36,7 +36,7 @@
       <!-- ② 内容引导型：品牌 + 欢迎语 + 顶部内容卖点条 -->
       <block wx:elif="{{loginTemplate === 'content'}}">
         <view class="brand-identity">
-          <image wx:if="{{brandLogoUrl}}" class="brand-mark brand-mark--img" src="{{brandLogoUrl}}" mode="aspectFill" binderror="onBrandLogoError" />
+          <image wx:if="{{brandLogoUrl}}" class="brand-mark brand-mark--img" src="{{brandLogoUrl}}" mode="aspectFill" binderror="onBrandLogoError" lazy-load />
           <view wx:else class="brand-mark">{{brandMark}}</view>
           <view class="brand-copy">
             <text class="brand-copy__eyebrow">{{brandEyebrow}}</text>
@@ -61,8 +61,7 @@
             class="brand-mark brand-mark--img"
             src="{{brandLogoUrl}}"
             mode="aspectFill"
-            binderror="onBrandLogoError"
-          />
+            binderror="onBrandLogoError" lazy-load />
           <view wx:else class="brand-mark">{{brandMark}}</view>
           <view class="brand-copy">
             <text class="brand-copy__eyebrow">{{brandEyebrow}}</text>

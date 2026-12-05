@@ -116,6 +116,12 @@ public class ContentDTO {
     /** 首页推荐 0/1 */
     private Integer isRecommended;
 
+    /** 单篇评论是否展示 0/1（默认 1） */
+    private Integer commentVisible;
+
+    /** 单篇是否允许发表评论 0/1（默认 1） */
+    private Integer commentEnabled;
+
     /** 星球专属 0/1 */
     private Integer planetExclusive;
 

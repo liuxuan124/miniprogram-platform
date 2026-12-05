@@ -77,7 +77,8 @@ class PaymentServiceImplTest {
                 mock(RefundService.class),
                 mock(ReferralCommissionService.class),
                 mock(PaidQaService.class),
-                mock(IosVirtualPayPolicyService.class)
+                mock(IosVirtualPayPolicyService.class),
+                mock(com.miniprogram.service.WxVirtualPayService.class)
         );
         ReflectionTestUtils.setField(service, "baseMapper", paymentMapper);
         return service;

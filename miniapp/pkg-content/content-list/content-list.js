@@ -71,7 +71,7 @@ function mapApiRow(item) {
     tag: type === 'moment' ? '星球内容' : (item.visibility === 'member_only' ? '会员专享' : formatLabel),
     toMoment: type === 'moment' || item.planetExclusive === 1 || item.planet_exclusive === 1,
     viewNum: Number(item.viewCount || item.view_count || 0),
-    author: item.authorName || item.author || item.nickname || '暖阁',
+    author: item.authorName || item.author || item.nickname || '跨境墨太白',
     avatar: resolveMediaUrl(item.authorAvatar || item.avatar || ''),
   }
 }
@@ -84,7 +84,7 @@ function mapBigCard(item) {
     title: row.title,
     summary: row.summary || '',
     cover: row.cover || row.cover_url || '',
-    author: row.author || '暖阁',
+    author: row.author || '跨境墨太白',
     avatar: row.avatar || '',
     meta: row.meta || '',
     tag: '精选',

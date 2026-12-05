@@ -7,23 +7,37 @@
     <template v-else-if="variant === 'discover'">
       <div class="dc-tabs">
         <span
-          v-for="tab in tabs"
+          v-for="tab in visibleTabs"
           :key="tab.key"
           class="dc-tab"
           :class="{ on: tab.key === activeTabKey }"
-          @click="activeTabKey = tab.key"
+          @click="selectTab(tab.key)"
         >{{ tab.label }}</span>
       </div>
-      <div v-if="chips.length" class="dc-chips">
-        <span v-for="(c, i) in chips" :key="i" class="dc-chip">{{ c.label }}</span>
+      <div v-if="activeSource !== 'goods' && categoryChips.length > 1" class="dc-chips">
+        <span
+          v-for="c in categoryChips"
+          :key="c.id || 'all'"
+          class="dc-chip"
+          :class="{ on: c.id === activeCategoryId }"
+          @click="selectCategory(c.id)"
+        >{{ c.name }}</span>
       </div>
-      <div class="dc-grid">
+      <div v-if="items.length" class="dc-grid">
         <div v-for="item in items" :key="String(item.id)" class="dc-card">
           <img v-if="item.cover" class="dc-card__img" :src="item.cover" alt="" />
-          <div class="dc-card__t">{{ item.title }}</div>
+          <div class="dc-card__bd">
+            <div class="dc-card__t">{{ item.title }}</div>
+            <div v-if="!item.cover && item.summary" class="dc-card__sum">{{ item.summary }}</div>
+            <div class="dc-card__meta">
+              <span v-if="item.price" class="dc-card__price">{{ item.price }}</span>
+              <span v-else class="dc-card__author">{{ item.author || '原创内容' }}</span>
+              <span v-if="item.meta" class="dc-card__stat">{{ item.meta }}</span>
+            </div>
+          </div>
         </div>
       </div>
-      <div v-if="!items.length" class="warm-tab-preview__state">暂无内容</div>
+      <div v-else class="warm-tab-preview__state">暂无内容</div>
     </template>
 
     <!-- 星球 -->
@@ -71,6 +85,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { get } from '@/api/request'
+import { normalizeUploadUrl } from '@/api/system'
 import { defaultWarmDiscoverProps } from '@/constants/warmDiscoverDefaults'
 import type { DiscoverTab } from '@/constants/warmDiscoverDefaults'
 
@@ -79,15 +94,28 @@ const props = defineProps<{
   shellProps?: Record<string, unknown>
 }>()
 
+interface DiscoverItem {
+  id: unknown
+  title: string
+  cover?: string
+  summary?: string
+  author?: string
+  meta?: string
+  price?: string
+  _ts?: number
+}
+
 const loading = ref(true)
 const error = ref('')
-const items = ref<Array<{ id: unknown; title: string; cover?: string }>>([])
+const items = ref<DiscoverItem[]>([])
 const products = ref<Array<Record<string, unknown>>>([])
 const planet = ref<Record<string, unknown>>({})
 const planetTopics = ref<Array<Record<string, unknown>>>([])
 const mine = ref<Record<string, unknown>>({})
 const mineMenus = ref<Array<Record<string, unknown>>>([])
 const activeTabKey = ref('all')
+const activeCategoryId = ref('')
+const categoryChips = ref<Array<{ id: string; name: string }>>([{ id: '', name: '全部' }])
 
 const variant = computed(() => {
   const p = props.path || ''
@@ -106,23 +134,155 @@ const tabs = computed<DiscoverTab[]>(() => {
   return defaultWarmDiscoverProps().tabs as DiscoverTab[]
 })
 
-const chips = computed(() => {
-  const tab = tabs.value.find((t) => t.key === activeTabKey.value) || tabs.value[0]
-  return (tab?.chips || []).slice(0, 10)
+const visibleTabs = computed(() => tabs.value.filter((t) => t && t.visible !== false))
+
+const activeSource = computed(() => {
+  const hit = visibleTabs.value.find((t) => t.key === activeTabKey.value) || visibleTabs.value[0]
+  return String(hit?.source || hit?.key || 'all').toLowerCase()
 })
 
+function extractFirstImage(raw: unknown): string {
+  if (Array.isArray(raw) && raw.length) {
+    const first = raw[0]
+    return typeof first === 'string' ? first : String((first as any)?.url || '')
+  }
+  if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+    try {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr) && arr.length) return String(arr[0] || '')
+    } catch { /* ignore */ }
+  }
+  return ''
+}
+
+function stripText(html: unknown): string {
+  return String(html || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48)
+}
+
+function resolveCover(row: any): string {
+  const raw =
+    row?.coverImage ||
+    row?.cover_image ||
+    row?.mainImage ||
+    row?.main_image ||
+    row?.coverUrl ||
+    row?.cover ||
+    row?.thumb ||
+    extractFirstImage(row?.images) ||
+    ''
+  return raw ? normalizeUploadUrl(String(raw)) : ''
+}
+
+async function loadCategories() {
+  try {
+    const res = await get<any>('/api/v1/mp/content-categories', {}, { showError: false } as any)
+    const raw = (res as any)?.data?.records || (res as any)?.data || (Array.isArray(res) ? res : [])
+    const rows = (Array.isArray(raw) ? raw : [])
+      .filter((c: any) => c && (c.status === undefined || Number(c.status) === 1))
+      .filter((c: any) => {
+        const pid = c.parentId ?? c.parent_id
+        return pid == null || Number(pid) === 0
+      })
+      .map((c: any) => ({ id: String(c.id ?? ''), name: String(c.name || '').trim() }))
+      .filter((c: any) => c.id && c.name)
+    categoryChips.value = [{ id: '', name: '全部' }, ...rows]
+  } catch {
+    categoryChips.value = [{ id: '', name: '全部' }]
+  }
+}
+
+function selectTab(key: string) {
+  if (activeTabKey.value === key) return
+  activeTabKey.value = key
+  activeCategoryId.value = ''
+}
+
+function selectCategory(id: string) {
+  if (activeCategoryId.value === id) return
+  activeCategoryId.value = id
+  void loadDiscover()
+}
+
+function pickTs(row: any): number {
+  const raw = row?.publishedAt || row?.publishTime || row?.updatedAt || row?.updateTime || row?.createdAt || row?.createTime
+  if (!raw) return 0
+  const t = new Date(String(raw).replace(/-/g, '/')).getTime()
+  return Number.isFinite(t) ? t : 0
+}
+
+function mapProduct(row: any): DiscoverItem {
+  return {
+    id: `p-${row.id}`,
+    title: row.name || row.title || '未命名商品',
+    cover: resolveCover(row),
+    summary: stripText(row.description),
+    price: row.price != null ? `¥${Number(row.price).toFixed(2)}` : '',
+    meta: row.sales ? `已售 ${row.sales}` : '',
+    _ts: pickTs(row),
+  }
+}
+
+function mapContent(row: any): DiscoverItem {
+  const views = Number(row.viewCount ?? row.view_count ?? 0) || 0
+  return {
+    id: `c-${row.id}`,
+    title: row.title || row.name || '未命名',
+    cover: resolveCover(row),
+    summary: stripText(row.summary || row.excerpt || row.content),
+    author: String(row.authorName || row.author_name || '').trim(),
+    meta: views > 0 ? `阅读 ${views}` : '',
+    _ts: pickTs(row),
+  }
+}
+
 async function loadDiscover() {
-  const res = await get<{ records?: unknown[] }>('/api/v1/mp/contents', {
+  const src = activeSource.value
+  if (src === 'goods') {
+    const res = await get<{ records?: unknown[] }>('/api/v1/mp/products', {
+      page: 1,
+      pageSize: 12,
+      status: 'on_sale',
+    }, { showError: false } as any)
+    const list = (res as any)?.data?.records || (res as any)?.data || []
+    items.value = (Array.isArray(list) ? list : []).slice(0, 12).map(mapProduct)
+    return
+  }
+
+  const params: Record<string, unknown> = {
     page: 1,
     pageSize: 12,
     status: 'published',
-  }, { showError: false } as any)
+  }
+  if (src === 'note' || src === 'article') params.contentType = src
+  if (activeCategoryId.value) params.categoryId = activeCategoryId.value
+
+  const contentReq = get<{ records?: unknown[] }>('/api/v1/mp/contents', params, { showError: false } as any)
+  // 与手机端 dsl-note-feed 对齐：「全部」且未选分类时，内容与在售商品按时间混排
+  if (src === 'all' && !activeCategoryId.value) {
+    const productReq = get<{ records?: unknown[] }>('/api/v1/mp/products', {
+      page: 1,
+      pageSize: 12,
+      status: 'on_sale',
+    }, { showError: false } as any).catch(() => null)
+    const [cRes, pRes] = await Promise.all([contentReq, productReq])
+    const cList = (cRes as any)?.data?.records || (cRes as any)?.data || []
+    const pList = (pRes as any)?.data?.records || (pRes as any)?.data || []
+    const merged = [
+      ...(Array.isArray(cList) ? cList : []).map(mapContent),
+      ...(Array.isArray(pList) ? pList : []).map(mapProduct),
+    ].sort((a, b) => (b._ts || 0) - (a._ts || 0))
+    items.value = merged.slice(0, 12)
+    return
+  }
+
+  const res = await contentReq
   const list = (res as any)?.data?.records || (res as any)?.data || []
-  items.value = (Array.isArray(list) ? list : []).slice(0, 12).map((row: any) => ({
-    id: row.id,
-    title: row.title || row.name || '未命名',
-    cover: row.coverUrl || row.cover || row.thumb,
-  }))
+  items.value = (Array.isArray(list) ? list : []).slice(0, 12).map(mapContent)
 }
 
 async function loadPlanet() {
@@ -165,7 +325,9 @@ async function reload() {
   loading.value = true
   error.value = ''
   try {
-    if (variant.value === 'discover') await loadDiscover()
+    if (variant.value === 'discover') {
+      await Promise.all([loadCategories(), loadDiscover()])
+    }
     else if (variant.value === 'planet') await loadPlanet()
     else if (variant.value === 'shop') await loadShop()
     else if (variant.value === 'mine') await loadMine()
@@ -204,6 +366,7 @@ onMounted(() => { void reload() })
   font-weight: 650;
   color: #a1897a;
   white-space: nowrap;
+  cursor: pointer;
 }
 .dc-tab.on {
   color: #2a1c12;
@@ -212,42 +375,88 @@ onMounted(() => { void reload() })
 }
 .dc-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
-  padding: 0 16px 12px;
+  padding: 0 14px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dc-chips::-webkit-scrollbar {
+  display: none;
 }
 .dc-chip {
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: #f8ecdd;
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #f0e3d4;
   font-size: 12px;
+  color: #6b5443;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dc-chip.on {
+  background: #fae8dd;
+  border-color: transparent;
+  color: #c2410c;
+  font-weight: 600;
 }
 .dc-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  column-count: 2;
+  column-gap: 10px;
   padding: 0 12px 16px;
 }
 .dc-card {
-  background: #fffaf3;
+  break-inside: avoid;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #f0dcc4;
+  border: 1px solid #f0e3d4;
 }
 .dc-card__img {
   width: 100%;
-  height: 100px;
-  object-fit: cover;
+  height: auto;
+  display: block;
   background: #f8ecdd;
 }
+.dc-card__bd {
+  padding: 8px 9px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
 .dc-card__t {
-  padding: 8px;
-  font-size: 12px;
-  line-height: 1.35;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.38;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.dc-card__sum {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #7c6758;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dc-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #a1897a;
+}
+.dc-card__price {
+  color: #ea580c;
+  font-weight: 700;
 }
 .pl-hero {
   padding: 20px 16px;

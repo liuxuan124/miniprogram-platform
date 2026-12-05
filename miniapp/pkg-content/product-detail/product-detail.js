@@ -4,6 +4,7 @@
 const productService = require('../../services/product')
 const cartService = require('../../services/cart')
 const couponService = require('../../services/coupon')
+const request = require('../../utils/request')
 const { AuthUtil } = require('../../utils/auth')
 const { createSharePageConfig, openWarmShareSheet } = require('../../utils/share')
 const { previewRichHtmlImages } = require('../../utils/rich-html')
@@ -17,6 +18,57 @@ function getStatusBarHeight() {
   } catch (e) {
     return 20
   }
+}
+
+function getNavMetrics() {
+  const sys = getWindowInfo() || {}
+  const statusBarHeight = Number(sys.statusBarHeight) || 20
+  const winW = Number(sys.windowWidth) || 375
+  let navBarHeight = 44
+  let navPadRight = 96
+  try {
+    if (typeof wx !== 'undefined' && typeof wx.getMenuButtonBoundingClientRect === 'function') {
+      const mb = wx.getMenuButtonBoundingClientRect()
+      if (mb && mb.height) {
+        navBarHeight = Math.max(40, (mb.top - statusBarHeight) * 2 + mb.height)
+        navPadRight = Math.max(88, winW - mb.left + 8)
+      }
+    }
+  } catch (e) { /* ignore */ }
+  return { statusBarHeight, navBarHeight, navPadRight }
+}
+
+function buildServiceItems(product, isDigital) {
+  if (!isDigital) {
+    return [
+      { icon: '📦', title: '快递发货', desc: '支付成功后尽快安排物流发出，可在订单详情查看物流进度。' },
+      { icon: '🛡️', title: '售后保障', desc: '收货后如有质量或错发漏发问题，可随时联系在线客服协助处理。' },
+    ]
+  }
+  const mode = String((product && (product.deliveryMode || product.delivery_mode)) || '').trim().toLowerCase()
+  const deliveryItem = mode === 'manual'
+    ? { icon: '💬', title: '人工开通交付', desc: '支付成功后生成开通凭证，由在线客服协助发送交付包或开通权限。' }
+    : mode === 'redeem_code'
+      ? { icon: '🔑', title: '卡密即时发放', desc: '支付成功后自动发放兑换码与使用指引，可在订单详情随时查看。' }
+      : { icon: '⚡', title: '自动发货 · 即买即用', desc: '支付成功后系统立即自动发放资料链接或解锁内容权限，无需等待。' }
+  return [
+    deliveryItem,
+    { icon: '♾️', title: '长期可查可用', desc: '购买记录绑定当前微信账号，随时可在「我的 - 我的已购 / 订单」重查。' },
+    { icon: '🛡️', title: '售后与答疑保障', desc: virtualRefundNotice(product).replace(/^⚠️\s*虚拟商品说明：/, '') + ' 使用中遇到问题可随时联系客服。' },
+  ]
+}
+
+function hasMeaningfulMultiSpec(skus, specs, isDigitalLike) {
+  const skuArr = Array.isArray(skus) ? skus : []
+  const specArr = Array.isArray(specs) ? specs : []
+  if (skuArr.length > 1) return true
+  if (specArr.some((s) => Array.isArray(s && s.values) && s.values.length > 1)) return true
+  if (isDigitalLike) return false
+  if (skuArr.length === 1) {
+    const nm = String(skuArr[0].skuName || skuArr[0].name || '').trim()
+    return Boolean(nm && nm !== '默认规格' && nm !== '默认')
+  }
+  return specArr.length > 0
 }
 
 function virtualRefundNotice(product) {
@@ -199,9 +251,11 @@ Page({
 
     // 图片轮播
     swiperCurrent: 0,
+    swiperTotal: 0,
 
     // SKU 弹窗
     showSkuPanel: false,
+    hasMultiSpec: false,
     skuMode: '', // 'cart' | 'buy' | 'select'
     selectedSku: null,
     selectedSkuValues: {}, // { 规格名: 规格值 }
@@ -210,11 +264,14 @@ Page({
     stock: 0,
 
     // 优惠券
+    showCouponEntry: false,
+    claimableOnly: false,
+    defaultCouponHint: '',
     showCouponSheet: false,
     couponList: [],
     selectedCouponId: '',
     selectedCoupon: null,
-    couponEntryText: '满减可用',
+    couponEntryText: '',
     // 展示价（选券后为券后单价）
     displayPrice: '',
     priceReady: false,
@@ -292,11 +349,13 @@ Page({
     tryReadTotal: 0,
     tryReadPercent: 0,
     statusBarHeight: getStatusBarHeight(),
+    navBarHeight: 44,
+    navPadRight: 96,
     launchCountdown: '',
   },
 
   onLoad(options) {
-    this.setData({ statusBarHeight: getStatusBarHeight() })
+    this.setData(getNavMetrics())
     const id = options && options.id
     const demo = options && options.demo
     // demo=pay1|1：¥1 支付验通路；demo=column|ebook|goods：专栏/电子书演示
@@ -627,7 +686,6 @@ Page({
         ]
         const autoTpl = isColumn ? 'column_classic'
           : isEbook ? 'ebook_classic'
-          : isWarmDigital ? 'digital_classic'
           : 'physical_classic'
         const detailTemplate = VALID_TPL.indexOf(rawTpl) >= 0 ? rawTpl : autoTpl
         const memberFreeRaw = product.memberFree != null ? product.memberFree : product.member_free
@@ -730,6 +788,7 @@ Page({
                 ebookMetaLine: product.subtitle || product.sub
                   || (isMembershipType ? '会员权益 · 支付后立即开通' : '虚拟商品 · 支付后立即开通'),
                 ebookCtaText: purchased ? '立即使用' : (priceReady ? `¥${priceLabel} 立即购买` : '立即购买'),
+                buyCtaText: purchased ? '立即使用' : (priceReady ? `¥${priceLabel} 立即购买` : '立即购买'),
                 memberPerk: '',
                 reviewCountLabel: '',
                 displayPrice: priceLabel,
@@ -779,17 +838,27 @@ Page({
           ebookPatch.priceReady = priceReady
         }
         const pickedVideo = this._pickVideoUrl(product)
+        const isDigitalProduct = (hasDigital && !hasPhysical) || isColumn || isEbook || isWarmDigital
+        const swiperTotal = (pickedVideo ? 1 : 0) + (Array.isArray(product.images) ? product.images.length : 0)
+        const hasMultiSpec = hasMeaningfulMultiSpec(skus, specs, isDigitalProduct)
         this.setData({
           product,
           loading: false,
           selectedSku,
           selectedSkuValues,
+          hasMultiSpec,
+          showCouponEntry: false,
+          claimableOnly: false,
+          defaultCouponHint: '',
           stock: selectedSku ? selectedSku.stock : (product.stock || 0),
           richContent,
           videoUrl: pickedVideo,
           hasVideo: !!pickedVideo,
-          isDigital: (hasDigital && !hasPhysical) || isColumn || isEbook || isWarmDigital,
-          deliveryLabel: resolveDeliveryLabel(product, (hasDigital && !hasPhysical) || isColumn || isEbook || isWarmDigital),
+          swiperCurrent: 0,
+          swiperTotal,
+          isDigital: isDigitalProduct,
+          deliveryLabel: resolveDeliveryLabel(product, isDigitalProduct),
+          serviceItems: buildServiceItems(product, isDigitalProduct),
           isService: hasService,
           isColumn,
           isEbook,
@@ -833,7 +902,10 @@ Page({
           reviewScore: warmCol ? '4.9' : '',
           reviewCountLabel: (warmCol && warmCol.reviewCountLabel) || '',
           ...ebookPatch,
-        }, () => this._syncCouponAndPrice())
+        }, () => {
+          this._syncCouponAndPrice()
+          this._probeAvailableCoupons(product)
+        })
         if (!useWarmColumnShell) this._loadReviews(id)
       })
       .catch(() => {
@@ -881,6 +953,7 @@ Page({
     const offset = this.data.hasVideo ? 1 : 0
     this.setData({
       'product.images': next,
+      swiperTotal: next.length + offset,
       // 轮播总数 = 图片数 + 视频项
       swiperCurrent: Math.min(this.data.swiperCurrent, Math.max(0, next.length - 1 + offset)),
     })
@@ -1027,6 +1100,10 @@ Page({
 
   onCouponEntry() {
     if (!AuthUtil.requireLoginForAction('查看优惠券')) return
+    if (this.data.claimableOnly && !this.data.selectedCoupon) {
+      wx.navigateTo({ url: '/pkg-user/coupon-list/coupon-list' })
+      return
+    }
     this._openCouponSheet()
   },
 
@@ -1119,7 +1196,7 @@ Page({
       buyCtaText = ebookCtaText
     }
 
-    let couponEntryText = '满减可用'
+    let couponEntryText = this.data.defaultCouponHint || ''
     let skuCouponHint = ''
     if (coupon) {
       const name = coupon.name || '优惠券'
@@ -1133,6 +1210,7 @@ Page({
       selectedCoupon: coupon,
       selectedCouponId: couponId,
       couponEntryText,
+      showCouponEntry: !!(coupon || this.data.defaultCouponHint),
       displayPrice,
       priceReady,
       displayOriginalPrice: hasDiscount ? unitStr : '',
@@ -1142,6 +1220,68 @@ Page({
       buyCtaText,
       ebookCtaText,
     })
+  },
+
+  /** 静默探测是否存在本商品可用/可领优惠券，无券则隐藏优惠券入口行 */
+  _probeAvailableCoupons(product) {
+    if (!product) return
+    const amount = this._currentOrderAmount()
+    const checkScopeOnly = (item) => {
+      const { scope, scopeIds } = couponRawFields(item)
+      const ids = Array.isArray(scopeIds)
+        ? scopeIds.map((x) => Number(x))
+        : String(scopeIds || '').split(',').map((x) => Number(String(x).trim())).filter(Boolean)
+      const productId = Number(product.id || product.productId)
+      const categoryId = Number(product.categoryId || product.category_id)
+      if (scope === 'product' && ids.length) return ids.indexOf(productId) !== -1
+      if (scope === 'category' && ids.length) return ids.indexOf(categoryId) !== -1
+      return true
+    }
+
+    const probePublic = () => {
+      request.get('/api/v1/mp/coupons', { current: 1, size: 20 }, { auth: false, showError: false })
+        .then((res) => {
+          const raw = (res && (res.records || res.list || res.items)) || (Array.isArray(res) ? res : [])
+          const applicable = (raw || []).filter(checkScopeOnly)
+          if (!applicable.length) return
+          const first = applicable[0]
+          const label = formatCouponLabel(first)
+          const actionText = label.indexOf('折') !== -1 ? `享${label}` : `减${label.replace(/^¥/, '')}`
+          const hint = `${formatCouponDesc(first)}${actionText} · 去领券`
+          this.setData({
+            defaultCouponHint: hint,
+            claimableOnly: true,
+            showCouponEntry: true,
+            couponEntryText: this.data.selectedCoupon ? this.data.couponEntryText : hint,
+          })
+        })
+        .catch(() => {})
+    }
+
+    if (AuthUtil.isLoggedIn && AuthUtil.isLoggedIn()) {
+      request.get('/api/v1/mp/coupons/my', { status: 'unused' }, { auth: true, showError: false })
+        .then((res) => {
+          const raw = (res && (res.records || res.list || res.items)) || (Array.isArray(res) ? res : [])
+          const applicable = (raw || []).filter(checkScopeOnly)
+          if (applicable.length) {
+            const usableNow = applicable.filter((item) => isCouponUsableForProduct(item, product, amount).usable)
+            const hint = usableNow.length
+              ? `${usableNow.length} 张可用`
+              : `${formatCouponDesc(applicable[0])}可用`
+            this.setData({
+              defaultCouponHint: hint,
+              claimableOnly: false,
+              showCouponEntry: true,
+              couponEntryText: this.data.selectedCoupon ? this.data.couponEntryText : hint,
+            })
+            return
+          }
+          probePublic()
+        })
+        .catch(() => probePublic())
+      return
+    }
+    probePublic()
   },
 
   _openCouponSheet() {
@@ -1370,8 +1510,12 @@ Page({
         quantity,
         product_type: productType,
         productType,
+        product_types: product.productTypes || product.product_types || [],
+        productTypes: product.productTypes || product.product_types || [],
         delivery_mode: product.deliveryMode || product.delivery_mode || '',
         deliveryMode: product.deliveryMode || product.delivery_mode || '',
+        auto_fulfill: product.autoFulfill != null ? product.autoFulfill : product.auto_fulfill,
+        autoFulfill: product.autoFulfill != null ? product.autoFulfill : product.auto_fulfill,
         demoKey: product.demoKey || (/暖阁体验包|体验包.*1元/.test(String(product.name || '')) ? 'pay1' : ''),
       }
       const items = encodeURIComponent(JSON.stringify([item]))

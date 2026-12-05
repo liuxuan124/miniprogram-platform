@@ -1092,10 +1092,14 @@ const factsRef = ref<BuildFacts>(emptyFacts())
 const loadingRef = ref(false)
 const loadedRef = ref(false)
 const errorRef = ref('')
+let pendingForceRefresh = false
 
 export function useBuildWorkbench() {
   async function refresh(force = false) {
-    if (loadingRef.value) return
+    if (loadingRef.value) {
+      if (force) pendingForceRefresh = true
+      return
+    }
     // 已加载过且非强制刷新时不重复打接口（切页回来能秒开）
     if (loadedRef.value && !force) return
     loadingRef.value = true
@@ -1107,6 +1111,10 @@ export function useBuildWorkbench() {
       errorRef.value = e instanceof Error ? e.message : '搭建状态读取失败'
     } finally {
       loadingRef.value = false
+      if (pendingForceRefresh) {
+        pendingForceRefresh = false
+        void refresh(true)
+      }
     }
   }
 

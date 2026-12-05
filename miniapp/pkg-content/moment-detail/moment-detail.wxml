@@ -43,9 +43,9 @@
       <view class="md-answer__p" wx:for="{{answer.paras}}" wx:key="*this">{{item}}</view>
     </view>
     <view class="md-answer__ft">
-      <text>❤️ {{answer.likes}}</text>
-      <text>💬 {{answer.asks}} 条追问</text>
-      <text>⭐️ 收藏</text>
+      <text>♡ {{answer.likes}}</text>
+      <text>✎ {{answer.asks}} 条追问</text>
+      <text>☆ 收藏</text>
     </view>
   </view>
 
@@ -85,15 +85,15 @@
           class="md-file__btn md-file__btn--open"
           data-index="{{index}}"
           catchtap="onOpenAttachment"
-        >开通</view>
+        >{{planetLocked ? (planetAccessMode === 'planet_paid' ? '加入星球' : '开通会员') : '开通'}}</view>
       </view>
       <text style="color:var(--brand);font-size:24rpx" wx:else>{{item.actionText}} ›</text>
     </view>
   </view>
 
-  <view class="warm-sep"></view>
+  <view class="warm-sep" wx:if="{{commentVisible}}"></view>
 
-  <view class="md-cmts">
+  <view class="md-cmts" wx:if="{{commentVisible}}">
     <view class="md-bar2">
       <text class="md-bar2__on">讨论 {{commentCount}}</text>
       <text class="md-bar2__mute {{hostOnly ? 'on' : ''}}" bindtap="onToggleHostOnly">只看星主</text>
@@ -122,8 +122,8 @@
 <view wx:elif="{{loadFailed}}" class="md-empty" bindtap="onRetryLoad">{{loadErrorText || '加载失败'}}，点此重试</view>
 <view wx:else class="md-empty">内容不存在或已下架</view>
 
-<view class="warm-actionbar md-composer" wx:if="{{!loading && moment}}">
-  <block wx:if="{{showInput}}">
+<view class="warm-actionbar md-composer {{!commentEnabled ? 'md-composer--no-input' : ''}}" wx:if="{{!loading && moment}}">
+  <block wx:if="{{commentEnabled && showInput}}">
     <input
       class="warm-ipt md-input"
       focus="{{showInput}}"
@@ -137,15 +137,16 @@
     <view class="md-send" bindtap="onSendComment">发送</view>
   </block>
   <block wx:else>
-    <view class="warm-ipt" bindtap="onCommentTap">参与讨论…</view>
+    <view wx:if="{{commentEnabled}}" class="warm-ipt" bindtap="onCommentTap">参与讨论…</view>
     <view class="md-ac {{liked ? 'md-ac--on' : ''}}" bindtap="onLikeTap">
-      <text class="md-ac__ic">{{liked ? '❤️' : '♡'}}</text>{{likeCount}}
+      <text class="md-ac__ic">{{liked ? '♥' : '♡'}}</text><text class="md-ac__tx">{{likeCount > 0 ? likeCount : '点赞'}}</text>
     </view>
     <view class="md-ac {{favorited ? 'md-ac--on' : ''}}" bindtap="onFavoriteTap">
-      <text class="md-ac__ic">{{favorited ? '⭐️' : '☆'}}</text>{{favorited ? '已收藏' : '收藏'}}
+      <text class="md-ac__ic">{{favorited ? '★' : '☆'}}</text><text class="md-ac__tx">{{favorited ? '已收藏' : '收藏'}}</text>
     </view>
     <view class="md-ac" bindtap="onShareTap">
-      <text class="md-ac__ic">↗️</text>分享
+      <text class="md-ac__ic">↗</text><text class="md-ac__tx">分享</text>
     </view>
   </block>
 </view>
+<login-sheet id="global-login-sheet" />

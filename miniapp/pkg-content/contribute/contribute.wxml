@@ -5,7 +5,7 @@
       <view class="ct-topbar__row" style="height: {{navBarHeight}}px; padding-right: {{navPadRight}}px;">
         <view class="ct-topbar__bk" bindtap="onNavBack">‹</view>
         <view class="ct-topbar__tt">成为创作者</view>
-        <view class="ct-stage-tag">阶段一</view>
+        <view class="ct-stage-tag" wx:if="{{editorUnlocked}}">已开通</view>
       </view>
     </view>
     <view style="height: {{statusBarHeight + navBarHeight}}px;"></view>
@@ -66,15 +66,15 @@
         <view class="ct-label">一句话自我介绍<em>*</em></view>
         <textarea
           class="ct-textarea"
-          placeholder="简单介绍你的选题方向、过往作品或案例"
+          placeholder="简单介绍你的跨境从业背景、擅长站点或过往实战案例"
           value="{{intro}}"
           maxlength="300"
           bindinput="onIntroInput"
         />
       </view>
       <view class="ct-field">
-        <view class="ct-label">代表作（链接或截图，1-3 份）</view>
-        <input class="ct-input" placeholder="粘贴公众号 / 小红书 / 博客链接" value="{{portfolio}}" bindinput="onPortfolioInput" />
+        <view class="ct-label">代表作（链接或截图，选填 1-3 份）</view>
+        <input class="ct-input" placeholder="粘贴公众号 / 知乎 / 小红书主页或文章链接" value="{{portfolio}}" bindinput="onPortfolioInput" />
         <view class="ct-up">
           <view class="ct-up__sl" wx:for="{{portfolioImages}}" wx:key="*this">
             <image src="{{item}}" mode="aspectFill" />
@@ -184,18 +184,18 @@
 
       <view class="ct-opts">
         <view class="ct-opts__li" bindtap="onPickTopic">
-          <text class="ct-opts__ic">#️⃣</text>
+          <text class="ct-opts__ic">#</text>
           <text>添加话题</text>
           <text class="ct-opts__vv">{{draftTopics || '选填'}}</text>
           <text class="ct-opts__ar">›</text>
         </view>
         <view class="ct-opts__li" bindtap="onToggleSyncPlanet">
-          <text class="ct-opts__ic">🪐</text>
+          <text class="ct-opts__ic">✦</text>
           <text>同步到星球</text>
           <view class="ct-sw {{syncPlanet ? 'on' : ''}}"><view class="ct-sw__dot"></view></view>
         </view>
         <view class="ct-opts__li" bindtap="onToggleMemberOnly">
-          <text class="ct-opts__ic">👀</text>
+          <text class="ct-opts__ic">◎</text>
           <text>仅会员可见</text>
           <view class="ct-sw {{memberOnly ? 'on' : ''}}"><view class="ct-sw__dot"></view></view>
         </view>
@@ -207,9 +207,9 @@
 
       <view class="ct-lockmask" wx:if="{{!editorUnlocked}}">
         <view class="ct-lockmask__card">
-          <text class="ct-lockmask__ic">🔒</text>
+          <text class="ct-lockmask__ic">◈</text>
           <view class="ct-lockmask__h">发布器尚未开放</view>
-          <view class="ct-lockmask__p">通过阶段一申请并审核通过后，即可在此发布图文笔记、长文与视频</view>
+          <view class="ct-lockmask__p">提交特约作者申请并审核通过后，即可在此发布图文笔记、长文与视频</view>
           <view class="ct-lockmask__btn" bindtap="onBackToApply">去提交申请</view>
         </view>
       </view>
@@ -230,3 +230,4 @@
     {{submitting ? '发布中…' : '发布'}}
   </view>
 </view>
+<login-sheet id="global-login-sheet" />

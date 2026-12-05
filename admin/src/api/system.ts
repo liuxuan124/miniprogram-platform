@@ -3,6 +3,7 @@
  * 严格遵循接口契约
  */
 import { get, put, post } from './request'
+import { compressImageIfNeeded } from '@/utils/imageCompress'
 import type {
   ConfigGroupData,
   ConfigGroup,
@@ -91,10 +92,11 @@ export function normalizeUploadUrl(url: string): string {
   return url
 }
 
-/** 上传文件 */
+/** 上传文件（大于 300KB 的图片自动压缩为高画质 JPG/WebP，防止大图拖慢小程序首屏） */
 export async function uploadFile(file: File) {
+  const optimized = await compressImageIfNeeded(file)
   const formData = new FormData()
-  formData.append('file', file)
+  formData.append('file', optimized)
   // 注意：FormData 上传时不要手动设置 Content-Type，交给浏览器自动携带 boundary
   const res = await post<UploadResult>(`${BASE_URL}/upload`, formData)
   if (res.data?.url) res.data.url = normalizeUploadUrl(res.data.url)

@@ -68,13 +68,22 @@ App({
   },
 
   /**
-   * 预热首页装修 DSL：冷启动时首屏骨架期尽量短，避免「先出现一个空白页再变首页」。
+   * 预热首页装修 DSL：优先按本地缓存的首页 Tab 绑定路径预热（如 pages/custom/motai-home），
    * 与首页 onLoad 的请求同源去重（PageService 内部 in-flight 复用），不会多打接口。
    */
   _warmUpHomeDsl() {
     try {
       const { PageService } = require('./services/page')
-      PageService.getPageDSL('pages/index/index').catch(() => {})
+      const { resolveActiveTabItems } = require('./utils/tabbar-config')
+      let targetPath = 'pages/index/index'
+      const cached = SystemService.getCachedConfigNormalized()
+      if (cached) {
+        const rows = resolveActiveTabItems(cached.plugins, cached.tabbarItems || [])
+        const hit = rows.find((row) => row.slotRoute === '/pages/index/index')
+        const raw = hit && hit.item && (hit.item.path || hit.item.pagePath)
+        if (raw) targetPath = String(raw).replace(/^\/+/, '')
+      }
+      PageService.getPageDSL(targetPath).catch(() => {})
     } catch (e) { /* ignore */ }
   },
 

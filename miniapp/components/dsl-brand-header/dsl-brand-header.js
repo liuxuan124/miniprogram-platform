@@ -123,7 +123,8 @@ Component({
       const showsLogoText = logoMode === 'text' || logoMode === 'both'
       const logoUrl = String(cfg.logo || '').trim()
       const logoText = String(cfg.logo_text || '').trim()
-      const titleText = String(cfg.title || '品牌名称 · 一句话定位').trim()
+      const rawTitle = String(cfg.title || '').trim()
+      const titleText = (!rawTitle || rawTitle === '品牌名称 · 一句话定位') ? '跨境墨太白' : rawTitle
       // Logo 与标题都空 → 空态占位，防止顶栏塌成 0 高
       const hasLogo = (showsLogoImage && !!logoUrl) || (showsLogoText && !!logoText)
       const isBlank = !hasLogo && !titleText

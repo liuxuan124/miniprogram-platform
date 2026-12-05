@@ -22,8 +22,7 @@
         class="brand-mark brand-mark--img"
         src="{{brandLogoUrl}}"
         mode="aspectFill"
-        binderror="onBrandLogoError"
-      />
+        binderror="onBrandLogoError" lazy-load />
       <view wx:else class="brand-mark">{{brandMark}}</view>
       <view class="brand-copy">
         <text class="brand-name">{{brandName}}</text>
@@ -47,8 +46,7 @@
             class="profile-panel__avatar"
             src="{{avatarUrl}}"
             mode="aspectFill"
-            binderror="onAvatarImageError"
-          />
+            binderror="onAvatarImageError" lazy-load />
           <view wx:else class="profile-panel__avatar profile-panel__avatar--empty">+</view>
         </button>
       </view>

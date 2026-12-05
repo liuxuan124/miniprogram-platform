@@ -482,7 +482,10 @@ function demoProductItems(limit = 2) {
 }
 
 function resolveProductIds(component: ComponentInstance): string[] {
-  const raw = component.props?.product_ids
+  const raw =
+    (Array.isArray(component.props?.manual_ids) && component.props.manual_ids.length
+      ? component.props.manual_ids
+      : component.props?.product_ids)
   if (Array.isArray(raw) && raw.length) return raw.map((id: any) => String(id))
   const ds = component.data_source || component.props?.data_source || {}
   const fromDs = ds.params?.ids ?? ds.query?.ids
@@ -529,7 +532,8 @@ function resolveManualProductItems(
   const saved = Array.isArray(component.props?.items) ? component.props.items : []
   if (ids.length) {
     const fromApi = pickProductsByIds(apiList, ids, ids.length)
-    const ordered = orderProductsByIds(ids, fromApi, saved)
+    // 🔴 必须先 saved 再 fromApi：后者覆盖前者，防止历史占位「商品 50 / price:""」覆盖接口真数据
+    const ordered = orderProductsByIds(ids, saved, fromApi)
     if (ordered.length) return mapProductItems(ordered as any[], limit)
   }
   return manualProductItems(component, limit)

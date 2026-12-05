@@ -110,20 +110,21 @@
             卡片显示哪些信息
             <FieldHint text="按需勾选。价格与卡片圆角等视觉项在「样式」页签。" />
           </label>
-          <el-checkbox-group
-            class="plp-elem-group"
-            :model-value="elements"
-            @update:model-value="(v: any) => onElementsChange(v as DisplayElement[])"
-          >
-            <el-checkbox-tag
+          <div class="plp-elem-group" role="group" aria-label="卡片显示哪些信息">
+            <button
               v-for="opt in DISPLAY_ELEMENTS"
               :key="opt.value"
-              :value="opt.value"
+              type="button"
+              role="checkbox"
               class="plp-tag"
+              :class="{ 'is-checked': elements.includes(opt.value) }"
+              :aria-checked="elements.includes(opt.value)"
+              :title="opt.hint"
+              @click="toggleElement(opt.value)"
             >
               {{ opt.label }}
-            </el-checkbox-tag>
-          </el-checkbox-group>
+            </button>
+          </div>
           <div class="plp-hint">{{ elementHint }}</div>
         </div>
 
@@ -173,9 +174,11 @@
             卡片行动点（CTA）
             <FieldHint text="在每张商品卡上放一个转化按钮。咨询类商品配「立即咨询」比「去购买」更贴合。" />
           </label>
-          <BuilderSegmented
+          <!-- 5 个长中文选项：BuilderSegmented 在窄栏必然叠字 → 用 GridSegmented 2 列 -->
+          <GridSegmented
             :model-value="cfg.cta"
-            block
+            :cols="2"
+            aria-label="卡片行动点"
             :options="CTA_OPTIONS"
             @update:model-value="(v) => patch({ cta: v as ProductCta })"
           />
@@ -354,7 +357,7 @@
                 <span class="plp-picked__main">
                   <span class="plp-picked__name">{{ row.name }}</span>
                   <span class="plp-picked__price" :class="{ 'is-free': row.isFree }">
-                    {{ row.isFree ? '免费领取' : `¥${row.price}` }}
+                    {{ row.isFree ? '免费领取' : row.price !== '' ? `¥${row.price}` : '加载中…' }}
                   </span>
                 </span>
                 <button
@@ -476,6 +479,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Bottom, Delete, Top } from '@element-plus/icons-vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
+import GridSegmented from '../GridSegmented.vue'
 import FieldHint from '../FieldHint.vue'
 // ⚠️ NumSliderRow 在 props/ 目录；写 ./NumSliderRow.vue 只在 vite build 报
 //    Could not resolve，vue-tsc 查不出来。
@@ -501,9 +505,9 @@ import {
   type ProductPageStrategy,
 } from '../productList/productListSchema'
 import { PRICE_FILTER_OPTIONS as PRICE_OPTS, type PriceFilterMode } from '@/utils/product-price-filter'
-import { getCategoryList } from '@/api/product'
+import { getCategoryList, getProductList } from '@/api/product'
 import { useEditorLiveItems } from '../composables/useEditorLiveItems'
-import { pickProductCoverUrl } from '@/utils/product-cover'
+import { mergeProductRecord, pickProductCoverUrl } from '@/utils/product-cover'
 import { ComponentType, type ComponentInstance } from '@/types/page'
 
 const props = defineProps<{ props: Record<string, any> }>()
@@ -569,6 +573,13 @@ const ELEMENT_FIELD_MAP: Record<DisplayElement, { key: string; value: any }> = {
   badge: { key: 'badge_mode', value: 'autoDiscount' },
 }
 
+function toggleElement(val: DisplayElement) {
+  const next = elements.value.includes(val)
+    ? elements.value.filter((item) => item !== val)
+    : [...elements.value, val]
+  onElementsChange(next)
+}
+
 function onElementsChange(next: DisplayElement[]) {
   const nextProps: Record<string, any> = { display_elements: next }
   for (const [key, el] of Object.entries(ELEMENT_FIELD_MAP) as Array<[DisplayElement, any]>) {
@@ -576,7 +587,9 @@ function onElementsChange(next: DisplayElement[]) {
     if (key === 'freeBadge') {
       nextProps.zero_price_display = on ? 'free' : 'amount'
     } else if (key === 'badge') {
-      if (on && !props.props.badge_mode) nextProps.badge_mode = 'autoDiscount'
+      if (on && (!props.props.badge_mode || props.props.badge_mode === 'none')) {
+        nextProps.badge_mode = 'autoDiscount'
+      }
       if (!on) nextProps.badge_mode = 'none'
     } else {
       nextProps[el.key] = on ? el.value : false
@@ -695,26 +708,46 @@ interface PickedRow {
   isFree: boolean
 }
 
-/** 本地行缓冲：id 顺序是唯一真相，name/price 只为展示（可能随商品改价而变真） */
+/** 本地行缓冲：id 顺序是唯一真相，name/price 优先从真实商品库与 liveItems 解析 */
 const rows = ref<PickedRow[]>([])
+const catalogProducts = ref<Record<string, any>[]>([])
 
-function nameOf(id: string): string {
+async function ensureCatalogLoaded() {
+  if (catalogProducts.value.length) return
+  try {
+    const res = await getProductList({ current: 1, size: 200 } as any)
+    const payload = (res as any)?.data
+    const list = Array.isArray(payload) ? payload : payload?.records || payload?.list || []
+    catalogProducts.value = Array.isArray(list) ? list : []
+  } catch {
+    catalogProducts.value = []
+  }
+}
+
+function resolveProductById(id: string): Record<string, any> | null {
   const fromSaved = (Array.isArray(props.props.items) ? props.props.items : [])
     .find((it: any) => String(it?.id) === id)
-  if (fromSaved) return String(fromSaved.name || fromSaved.title || `商品 ${id}`)
+  const fromLive = liveItems.value.find((it: any) => String(it?.id) === id)
+  const fromCatalog = catalogProducts.value.find((it: any) => String(it?.id) === id)
+  let merged = mergeProductRecord(fromSaved, fromLive)
+  merged = mergeProductRecord(merged, fromCatalog)
+  return merged
+}
+
+function nameOf(id: string): string {
+  const rec = resolveProductById(id)
+  if (rec) return String(rec.name || rec.title || `商品 ${id}`)
   return `商品 ${id}`
 }
 
 function priceOf(id: string): string {
-  const fromSaved = (Array.isArray(props.props.items) ? props.props.items : [])
-    .find((it: any) => String(it?.id) === id)
-  return fromSaved ? String(fromSaved.price ?? '') : ''
+  const rec = resolveProductById(id)
+  return rec && rec.price != null && rec.price !== '' ? String(rec.price) : ''
 }
 
 function imageOf(id: string): string {
-  const fromSaved = (Array.isArray(props.props.items) ? props.props.items : [])
-    .find((it: any) => String(it?.id) === id)
-  return fromSaved ? pickProductCoverUrl(fromSaved) : ''
+  const rec = resolveProductById(id)
+  return rec ? pickProductCoverUrl(rec) : ''
 }
 
 function buildRows(ids: string[]): PickedRow[] {
@@ -725,14 +758,14 @@ function buildRows(ids: string[]): PickedRow[] {
       name: nameOf(id),
       price,
       image: imageOf(id),
-      isFree: Number(price) === 0,
+      isFree: price !== '' && Number(price) === 0,
     }
   })
 }
 
 watch(
-  () => JSON.stringify(cfg.value.manual_ids),
-  (incoming) => {
+  [() => JSON.stringify(cfg.value.manual_ids), liveItems, catalogProducts, () => props.props.items],
+  ([incoming]) => {
     const list = JSON.parse(incoming) as string[]
     rows.value = buildRows(list)
   },
@@ -741,22 +774,30 @@ watch(
 
 function onIdsPicked(ids: string[]) {
   patch({ manual_ids: ids, product_ids: ids, pick_mode: 'manual', source_mode: 'manual' })
-  // 新勾的商品在 items 里没有快照 → 触发一次按 id 重建（复用渲染器的 orderProductsByIds 兜底）
+  // 新勾的商品用真实商品库记录补齐快照，避免写入「商品 50 / price:""」占位
   void refreshManualItems(ids)
 }
 
 async function refreshManualItems(ids: string[]) {
-  if (!ids.length) return
+  if (!ids.length) {
+    emit('update', { items: [] })
+    return
+  }
+  await ensureCatalogLoaded()
   const items = ids.map((id) => {
-    const row = rows.value.find((r) => r.id === id)
+    const rec = resolveProductById(id)
+    const name = String(rec?.name || rec?.title || `商品 ${id}`)
+    const price = rec && rec.price != null && rec.price !== '' ? rec.price : ''
+    const image = rec ? pickProductCoverUrl(rec) : ''
     return {
       id,
-      name: row?.name || nameOf(id),
-      title: row?.name || nameOf(id),
-      price: row?.price ?? priceOf(id),
-      sales: 0,
-      image: row?.image ?? imageOf(id),
-      mainImage: row?.image ?? imageOf(id),
+      name,
+      title: name,
+      price,
+      originalPrice: rec?.originalPrice ?? rec?.original_price,
+      sales: Number(rec?.sales ?? 0),
+      image,
+      mainImage: image,
     }
   })
   emit('update', { items })
@@ -810,6 +851,7 @@ function flattenCategories(nodes: any[], prefix = ''): { id: number | string; na
 }
 
 onMounted(async () => {
+  void ensureCatalogLoaded()
   try {
     const res = await getCategoryList()
     const payload = (res as any)?.data
@@ -945,7 +987,7 @@ onMounted(async () => {
   color: #8a7d6f;
 }
 
-/* ---------- 展示要素 Tag ---------- */
+/* ---------- 展示要素 Tag（原生 button 胶囊；EP 2.6 无 el-checkbox-tag 组件） ---------- */
 .plp-elem-group {
   display: flex;
   flex-wrap: wrap;
@@ -953,16 +995,18 @@ onMounted(async () => {
 }
 
 .plp-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  font-family: inherit;
   font-size: 12px;
+  line-height: 1;
+  color: #6b5b4e;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #e8e2d9;
   border-radius: 7px;
-}
-
-/* 🔴 Checkable Tag 选中态（2026-10-06 修复）
-   原来只给了字号圆角，选中态完全依赖 Element Plus 默认样式 ——
-   而 EP 的 `el-checkbox-tag.is-checked` 背景是它的品牌蓝，
-   与本项目的香云纱主色不搭，截图里看起来就是「选了但不知道选了」。
-   这里显式覆盖为主色实底 + 白字，并补 hover 过渡。 */
-.plp-tag {
   transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 

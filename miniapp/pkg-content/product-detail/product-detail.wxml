@@ -93,8 +93,8 @@
   </view>
 
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>咨询</view>
-    <view class="pd-ic2" bindtap="onFavoriteTap"><text>⭐️</text>收藏</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>咨询</view>
+    <view class="pd-ic2" bindtap="onFavoriteTap"><text>☆</text>收藏</view>
     <view class="warm-btn warm-btn--ghost" bindtap="onTryListenTap" wx:if="{{!purchased}}">试听</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{buyCtaText || '立即加入'}}</view>
   </view>
@@ -198,8 +198,8 @@
   </view>
 
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
-    <view class="pd-ic2" bindtap="onShareTap"><text>↗️</text>分享</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
+    <view class="pd-ic2" bindtap="onShareTap"><text>↗</text>分享</view>
     <view class="warm-btn warm-btn--ghost" bindtap="onTrialTap" wx:if="{{!purchased}}">试读</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{ebookCtaText}}</view>
   </view>
@@ -280,32 +280,41 @@
     </view>
   </view>
 
-  <view class="col-hd" wx:if="{{ebookAbout.length}}">
-    <text class="col-hd__t warm-serif">关于本包</text>
+  <view class="col-hd" wx:if="{{richContent || ebookAbout.length}}">
+    <text class="col-hd__t warm-serif">{{richContent ? '商品详情' : '关于本包'}}</text>
   </view>
-  <view class="col-intro" wx:if="{{ebookAbout.length}}">
+  <view class="ph-detail" wx:if="{{richContent}}">
+    <rich-text nodes="{{richContent}}" class="rich-content" bindtap="onRichContentTap"></rich-text>
+  </view>
+  <view class="col-intro" wx:elif="{{ebookAbout.length}}">
     <view class="col-intro__p" wx:for="{{ebookAbout}}" wx:key="*this">{{item}}</view>
   </view>
 
   <view class="eb-notice">{{digiNotice || '⚠️ 虚拟商品说明：数字内容支付成功后立即开通权限，不支持退款。'}}</view>
 
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
-    <view class="pd-ic2" bindtap="onShareTap"><text>↗️</text>分享</view>
-    <view class="pd-ic2" bindtap="onFavoriteTap"><text>⭐️</text>收藏</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
+    <view class="pd-ic2" bindtap="onShareTap"><text>↗</text>分享</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{ebookCtaText}}</view>
   </view>
 </view>
 
-<!-- ========== 实物商品 · 经典电商 ========== -->
+<!-- ========== 通用商品 / 虚拟资料包 · 经典详情 ========== -->
 <view class="pd-warm pd-physical" wx:elif="{{!loading && detailTemplate === 'physical_classic'}}">
-  <!-- 有视频时整块切 3:4 竖版（默认 560rpx 是 4:3，3:4 视频会两侧留黑边） -->
+  <!-- 顶部安全导航条：与状态栏/右上胶囊齐平，避免压住 1:1 海报主图顶部文字 -->
+  <view
+    class="pd-topbar"
+    style="padding-top: {{statusBarHeight}}px; height: {{navBarHeight}}px; padding-right: {{navPadRight}}px;"
+  >
+    <view class="pd-topbar__back" bindtap="onBack">‹</view>
+    <view class="pd-topbar__title">{{product.name || '商品详情'}}</view>
+  </view>
+
   <view class="ph-cover {{hasVideo ? 'ph-cover--video' : ''}}">
     <block wx:if="{{hasVideo || coverUrl || (product.images && product.images.length)}}">
       <swiper
         class="ph-cover__swiper"
-        indicator-dots="{{hasVideo || product.images.length > 1}}"
-        indicator-active-color="#fff"
+        indicator-dots="{{false}}"
         autoplay="{{!hasVideo && product.images.length > 1}}"
         circular="{{hasVideo || product.images.length > 1}}"
         current="{{swiperCurrent}}"
@@ -353,26 +362,15 @@
           />
         </swiper-item>
       </swiper>
-      <view class="ph-cover__sc"></view>
-      <view wx:if="{{hasVideo}}" class="ph-cover__hint">左右滑动看图片 ‹›</view>
+      <view wx:if="{{swiperTotal > 1}}" class="ph-cover__pager">{{swiperCurrent + 1}} / {{swiperTotal}}</view>
     </block>
     <view wx:else class="ph-cover__empty">
-      <view class="ph-cover__empty-mark">暖</view>
+      <view class="ph-cover__empty-mark">墨</view>
       <text class="ph-cover__empty-t">封面待完善</text>
     </view>
-    <view class="pd-back" style="top: {{statusBarHeight + 8}}px;" bindtap="onBack">‹</view>
   </view>
 
-  <view class="eb-tt">
-    <view class="eb-tt__h warm-serif">{{product.name || '商品详情'}}</view>
-    <view class="eb-tt__sb" wx:if="{{product.sales || product.stock !== undefined}}">
-      <text wx:if="{{product.sales}}">已售 {{product.sales}}</text>
-      <text wx:if="{{product.sales && product.stock !== undefined}}"> · </text>
-      <text wx:if="{{product.stock !== undefined}}">库存 {{stock}}</text>
-    </view>
-  </view>
-
-  <view class="eb-price">
+  <view class="eb-price ph-price-top">
     <view class="eb-price__rw">
       <block wx:if="{{priceReady}}">
         <text class="eb-price__now"><text class="yen">¥</text>{{displayPrice || product.price}}</text>
@@ -384,15 +382,21 @@
       </block>
       <text class="eb-price__now eb-price__pending" wx:else>价格待定</text>
     </view>
+    <view class="ph-title">{{product.name || '商品详情'}}</view>
+    <view class="ph-meta" wx:if="{{product.sales || (!isDigital && product.stock !== undefined)}}">
+      <text wx:if="{{product.sales}}">已售 {{product.sales}}</text>
+      <text wx:if="{{product.sales && !isDigital && product.stock !== undefined}}"> · </text>
+      <text wx:if="{{!isDigital && product.stock !== undefined}}">库存 {{stock}}</text>
+    </view>
   </view>
 
-  <view class="eb-spec">
-    <view class="pick ph-pick" bindtap="onSelectSpecTap">
+  <view class="eb-spec ph-spec-card">
+    <view class="pick ph-pick" wx:if="{{hasMultiSpec}}" bindtap="onSelectSpecTap">
       <text class="k">规格</text>
       <text class="v">{{selectedSku ? (selectedSku.skuName || selectedSku.name || '已选') : '请选择规格'}}</text>
       <text class="ar">›</text>
     </view>
-    <view class="pick ph-pick" bindtap="onCouponEntry">
+    <view class="pick ph-pick" wx:if="{{showCouponEntry}}" bindtap="onCouponEntry">
       <text class="k">优惠券</text>
       <text class="v {{hasCouponDiscount ? 'v--coupon' : ''}}">{{couponEntryText}}</text>
       <text class="ar">›</text>
@@ -423,7 +427,9 @@
     </view>
   </view>
 
-  <view class="review-entry ph-review" bindtap="onReviewsTap">
+  <view class="eb-notice" wx:if="{{digiNotice}}">{{digiNotice}}</view>
+
+  <view class="review-entry ph-review" wx:if="{{!isDigital || reviewCount > 0}}" bindtap="onReviewsTap">
     <view class="review-entry__l">
       <text class="review-entry__t">用户评价</text>
       <text class="review-entry__s" wx:if="{{reviewScore}}">{{reviewScore}} 分 · {{reviewCount || 0}} 条</text>
@@ -432,9 +438,15 @@
     <text class="review-entry__ar">全部 ›</text>
   </view>
 
-  <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
-    <view class="pd-ic2" bindtap="onGoCartTap"><text>🛒</text>购物车</view>
+  <!-- 虚拟商品精简一步转化底栏（客服 + 分享 + 立即购买）；实物保留加购闭环 -->
+  <view class="warm-actionbar" wx:if="{{isDigital}}">
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
+    <view class="pd-ic2" bindtap="onShareTap"><text>↗</text>分享</view>
+    <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{buyCtaText || '立即购买'}}</view>
+  </view>
+  <view class="warm-actionbar" wx:else>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
+    <view class="pd-ic2" bindtap="onGoCartTap"><text>⊞</text>购物车</view>
     <view class="warm-btn warm-btn--ghost" bindtap="onAddCartTap">加入购物车</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{buyCtaText || '立即购买'}}</view>
   </view>
@@ -442,7 +454,13 @@
 
 <!-- ========== 专栏 · 紧凑列表（章节多的专栏） ========== -->
 <view class="pd-warm pd-column pd-column--compact" wx:elif="{{!loading && detailTemplate === 'column_compact'}}">
-  <view class="pd-back" style="top: {{statusBarHeight + 8}}px;" bindtap="onBack">‹</view>
+  <view
+    class="pd-topbar"
+    style="padding-top: {{statusBarHeight}}px; height: {{navBarHeight}}px; padding-right: {{navPadRight}}px;"
+  >
+    <view class="pd-topbar__back" bindtap="onBack">‹</view>
+    <view class="pd-topbar__title">{{product.name || '课程详情'}}</view>
+  </view>
   <view class="col-compact-head">
     <image wx:if="{{coverUrl || product.mainImage}}" class="col-compact-cover" src="{{coverUrl || product.mainImage}}" mode="aspectFill" />
     <view wx:else class="col-compact-cover col-compact-cover--empty"><text>暖</text></view>
@@ -475,7 +493,7 @@
     </block>
   </view>
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>咨询</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>咨询</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{buyCtaText || '立即加入'}}</view>
   </view>
 </view>
@@ -521,7 +539,13 @@
 
 <!-- ========== 电子书 · 阅读器风（极简） ========== -->
 <view class="pd-warm pd-ebook pd-ebook--reader" wx:elif="{{!loading && detailTemplate === 'ebook_reader'}}">
-  <view class="pd-back" style="top: {{statusBarHeight + 8}}px;" bindtap="onBack">‹</view>
+  <view
+    class="pd-topbar"
+    style="padding-top: {{statusBarHeight}}px; height: {{navBarHeight}}px; padding-right: {{navPadRight}}px;"
+  >
+    <view class="pd-topbar__back" bindtap="onBack">‹</view>
+    <view class="pd-topbar__title">{{ebookTitle || product.name || '电子书'}}</view>
+  </view>
   <view class="eb-reader-cover">
     <image wx:if="{{coverUrl || product.mainImage}}" class="eb-reader-book" src="{{coverUrl || product.mainImage}}" mode="aspectFill" />
     <view wx:else class="eb-reader-book eb-reader-book--empty"><text class="digi-pack__mark">暖</text></view>
@@ -586,17 +610,23 @@
     </view>
   </view>
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onShareTap"><text>↗️</text>分享</view>
+    <view class="pd-ic2" bindtap="onShareTap"><text>↗</text>分享</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{ebookCtaText || '立即获取'}}</view>
   </view>
 </view>
 
 <!-- ========== 虚拟资料包 · 清单风（强获得感） ========== -->
 <view class="pd-warm pd-digital pd-digital--checklist" wx:elif="{{!loading && detailTemplate === 'digital_checklist'}}">
-  <view class="pd-back" style="top: {{statusBarHeight + 8}}px;" bindtap="onBack">‹</view>
+  <view
+    class="pd-topbar"
+    style="padding-top: {{statusBarHeight}}px; height: {{navBarHeight}}px; padding-right: {{navPadRight}}px;"
+  >
+    <view class="pd-topbar__back" bindtap="onBack">‹</view>
+    <view class="pd-topbar__title">{{ebookTitle || product.name || '资料包详情'}}</view>
+  </view>
   <view class="digi-check-head">
     <image wx:if="{{coverUrl || product.mainImage}}" class="digi-check-cover" src="{{coverUrl || product.mainImage}}" mode="aspectFill" />
-    <view wx:else class="digi-check-cover digi-check-cover--empty"><text class="digi-pack__mark">暖</text></view>
+    <view wx:else class="digi-check-cover digi-check-cover--empty"><text class="digi-pack__mark">墨</text></view>
     <view class="digi-check-info">
       <view class="digi-check-title warm-serif">{{ebookTitle || product.name}}</view>
       <view class="digi-check-price">
@@ -621,9 +651,21 @@
       <text class="digi-check-spec-v">{{item.v}}</text>
     </view>
   </view>
+  <block wx:if="{{richContent || ebookAbout.length}}">
+    <view class="col-hd">
+      <text class="col-hd__t warm-serif">商品详情</text>
+    </view>
+    <view class="ph-detail" wx:if="{{richContent}}">
+      <rich-text nodes="{{richContent}}" class="rich-content" bindtap="onRichContentTap"></rich-text>
+    </view>
+    <view class="col-intro" wx:else>
+      <view class="col-intro__p" wx:for="{{ebookAbout}}" wx:key="*this">{{item}}</view>
+    </view>
+  </block>
   <view class="eb-notice">{{digiNotice || '⚠️ 虚拟商品：数字内容支付后立即开通，不支持退款。'}}</view>
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
+    <view class="pd-ic2" bindtap="onShareTap"><text>↗</text>分享</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{ebookCtaText || '立即获取'}}</view>
   </view>
 </view>
@@ -662,7 +704,7 @@
     <view class="digi-video-gain" wx:for="{{gains}}" wx:key="*this" wx:if="{{index > 0}}">· {{item}}</view>
   </view>
   <view class="warm-actionbar digi-video-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{ebookCtaText || '立即购买'}} · <text wx:if="{{priceReady}}">¥{{displayPrice || product.price}}</text></view>
   </view>
 </view>
@@ -691,7 +733,7 @@
   </view>
   <view class="ph-min-desc" wx:if="{{product.description}}">{{product.description}}</view>
   <view class="warm-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
     <view class="warm-btn warm-btn--ghost" bindtap="onAddCartTap">加购</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">{{buyCtaText || '立即购买'}}</view>
   </view>
@@ -719,7 +761,7 @@
     <view class="ph-story-gain" wx:for="{{gains}}" wx:key="*this">· {{item}}</view>
   </view>
   <view class="warm-actionbar ph-story-actionbar">
-    <view class="pd-ic2" bindtap="onServiceTap"><text>💬</text>客服</view>
+    <view class="pd-ic2" bindtap="onServiceTap"><text>☏</text>客服</view>
     <view class="warm-btn" style="flex:1" bindtap="onBuyNowTap">
       <text wx:if="{{priceReady}}">¥{{displayPrice || product.price}} </text>{{buyCtaText || '立即购买'}}
     </view>

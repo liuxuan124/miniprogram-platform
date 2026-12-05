@@ -19,7 +19,7 @@ const EMPTY_STATS = [
   { value: '—', label: '收藏' },
   { value: '—', label: '笔记' },
   { value: '—', label: '关注' },
-  { value: '—', label: '暖豆' },
+  { value: '—', label: '积分' },
 ]
 
 /**
@@ -202,9 +202,9 @@ function guestState() {
     continuousDays: 0,
     joinDays: 0,
     noticeUnread: 0,
-    vipDesc: '登录后查看会员与学习记录',
-    /* 2026-10-29：会员卡 CTA 缺省「去开通」（原「去登录」会与顶部登录按钮重复，主次不分） */
-    vipCta: '去开通',
+    vipDesc: '解锁全站资料、专栏与专属折扣',
+    /* 2026-10-29：会员卡 CTA 缺省「了解权益」，与顶部主登录按钮拉开层级 */
+    vipCta: '了解权益',
     memberActive: false,
     planetMemberActive: false,
     stats: EMPTY_STATS,
@@ -232,12 +232,12 @@ Page({
     styleKey: 'warm',
     displayAvatarUrl: DEFAULT_AVATAR,
     avatarBroken: false,
-    vipTitle: '暖阁年度会员',
-    planetTitle: '暖阁星球',
+    vipTitle: '墨太白年度会员',
+    planetTitle: '墨太白 · 跨境实战圈',
     // 后台可改文案（minePageConfig）；此处仅作首屏兜底，拉到配置后覆盖
     mineText: {
-      loginTitle: '登录后同步阅读记录',
-      loginSubtitle: '',
+      loginTitle: '点击登录 / 注册',
+      loginSubtitle: '同步订单、优惠券与阅读记录',
     },
     /** 未登录态的登录按钮文案（= minePageConfig.loginButtonText） */
     loginCtaText: '登录',
@@ -332,8 +332,8 @@ Page({
       : { ...DEFAULT_MODULES }
     const patch = {
       mineText: {
-        loginTitle: cfg.loginTitle || '登录后同步阅读记录',
-        loginSubtitle: cfg.loginSubtitle || '',
+        loginTitle: cfg.loginTitle || '点击登录 / 注册',
+        loginSubtitle: cfg.loginSubtitle || '同步订单、优惠券与阅读记录',
       },
       // 未登录态「独立登录按钮」的文案（改前这个字段只用在会员卡的 CTA 上）
       loginCtaText: cfg.loginButtonText || '登录',
@@ -373,7 +373,7 @@ Page({
     }
     // 2026-10-29：vipCta 只读会员卡自己的按钮文案，⛔ 不再回退 loginButtonText（那是顶部主 CTA）
     if (!AuthUtil.isLoggedIn()) {
-      patch.vipCta = (cfg.memberCardButtonText || '').trim() || '去开通'
+      patch.vipCta = (cfg.memberCardButtonText || '').trim() || '了解权益'
     }
     const menuGroups = this._menuGroupsFromConfig(cfg)
     if (menuGroups.length) patch.menuGroups = menuGroups
@@ -617,7 +617,7 @@ Page({
             { value: fmtCount(data.favoriteCount), label: '收藏' },
             { value: fmtCount(data.noteCount), label: '笔记' },
             { value: fmtCount(data.followCount), label: '关注' },
-            { value: fmtCount(data.points), label: '暖豆' },
+            { value: fmtCount(data.points), label: '积分' },
           ],
           learnItem: data.learn || null,
           planetItem,

@@ -179,6 +179,9 @@
 .wh-hd__a { font-size: 24rpx; color: #c2410c; font-weight: 650; }
 
 .wh-authors { white-space: nowrap; padding: 8rpx 32rpx 12rpx; }
+.wh-authors::-webkit-scrollbar,
+.wh-planets::-webkit-scrollbar,
+.wh-rail::-webkit-scrollbar { display: none; width: 0; height: 0; color: transparent; }
 .wh-author {
   display: inline-block; width: 108rpx; text-align: center; margin-right: 28rpx; vertical-align: top;
 }
@@ -198,8 +201,8 @@
   display: flex; align-items: center; justify-content: center;
   color: #a8763f; font-size: 34rpx; font-weight: 700; background: #f6e7d2;
 }
-.wh-author__n { display: block; font-size: 22rpx; font-weight: 680; }
-.wh-author__r { display: block; font-size: 18rpx; color: #b45309; margin-top: 4rpx; }
+.wh-author__n { display: block; font-size: 22rpx; font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-author__r { display: block; font-size: 18rpx; color: #b45309; margin-top: 4rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .wh-feature {
   margin: 36rpx 32rpx 0; border-radius: 48rpx; overflow: hidden; position: relative;

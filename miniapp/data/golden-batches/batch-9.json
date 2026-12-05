@@ -13,70 +13,10 @@
   },
   "components": [
     {
-      "id": "golden-warm-columns",
-      "type": "warm_columns",
+      "id": "golden-wechat-channel",
+      "type": "wechat_channel",
       "props": {
-        "title": "Golden warm_columns"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-warm-discover",
-      "type": "warm_discover",
-      "props": {
-        "title": "Golden warm_discover"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-warm-feature",
-      "type": "warm_feature",
-      "props": {
-        "title": "Golden warm_feature"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-warm-feed",
-      "type": "warm_feed",
-      "props": {
-        "title": "Golden warm_feed"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-warm-greet",
-      "type": "warm_greet",
-      "props": {
-        "title": "Golden warm_greet"
-      },
-      "style": {
-        "margin_left": 12,
-        "margin_right": 12,
-        "margin_bottom": 8
-      }
-    },
-    {
-      "id": "golden-warm-home",
-      "type": "warm_home",
-      "props": {
-        "title": "Golden warm_home"
+        "title": "Golden wechat_channel"
       },
       "style": {
         "margin_left": 12,

@@ -7,7 +7,7 @@ const path = require('path')
 
 const ROOT = path.join(__dirname, '..')
 const caps = JSON.parse(fs.readFileSync(path.join(ROOT, 'miniapp/capabilities.json'), 'utf8'))
-const types = (caps.supported_component_types || []).map((t) => (t === 'a_i_entry' ? 'ai_entry' : t))
+const types = caps.supported_component_types || []
 
 const LOCAL_IMG = '/images/tab/home.png'
 

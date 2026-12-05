@@ -1,4 +1,9 @@
 {
-  "navigationBarTitleText": "会员中心",
-  "usingComponents": {}
+  "navigationBarTitleText": "墨太白会员",
+  "navigationBarBackgroundColor": "#FCF5EA",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#FCF5EA",
+  "usingComponents": {
+    "login-sheet": "/components/login-sheet/login-sheet"
+  }
 }

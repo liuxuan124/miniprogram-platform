@@ -52,7 +52,7 @@
       <text class="od-total__v cut">-¥{{order.coupon_amount || order.discount_amount}}</text>
     </view>
     <view class="od-total__li" wx:if="{{order.beans_amount || order.bean_amount}}">
-      <text>暖豆抵扣</text>
+      <text>积分抵扣</text>
       <text class="od-total__v cut">-¥{{order.beans_amount || order.bean_amount}}</text>
     </view>
     <view class="od-total__sum">
@@ -132,7 +132,7 @@
     ⚠️ <text class="od-refund__b">退款说明</text>：数字内容在权限开通后一般不支持退款。若出现重复支付、权限未开通等异常，请联系客服核实；核实通过后按原路退回，到账时效以支付渠道为准。
   </view>
 
-  <view class="warm-end">— 暖阁 · 订单详情 —</view>
+  <view class="warm-end">— 跨境墨太白 · 订单详情 —</view>
 </view>
 
 <!-- 底栏：待付款 / 实物待发货·待收货 -->

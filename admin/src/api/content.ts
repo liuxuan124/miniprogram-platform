@@ -14,6 +14,8 @@ import type {
   ContentTag,
   CreateTagParams,
   UpdateTagParams,
+  CommentControlConfig,
+  ContentCommentControlParams,
 } from '@/types/content'
 import type { PageResult } from '@/types/global'
 
@@ -158,6 +160,21 @@ export function listContentComments(params?: {
   size?: number
 }) {
   return get<PageResult<ContentCommentItem>>(`${BASE_URL}/contents/comments`, params as Record<string, unknown>)
+}
+
+/** 获取全局评论控制配置 */
+export function getCommentControlConfig() {
+  return get<CommentControlConfig>(`${BASE_URL}/contents/comment-control`)
+}
+
+/** 更新全局评论控制配置 */
+export function updateCommentControlConfig(data: Partial<CommentControlConfig>) {
+  return put<CommentControlConfig>(`${BASE_URL}/contents/comment-control`, data as unknown as Record<string, unknown>)
+}
+
+/** 更新单篇文章评论控制开关 */
+export function updateContentCommentControl(id: number, data: ContentCommentControlParams) {
+  return put<ContentArticle>(`${BASE_URL}/contents/${id}/comment-control`, data as unknown as Record<string, unknown>)
 }
 
 /** 审核评论 status=1 公开 / 0 隐藏 */

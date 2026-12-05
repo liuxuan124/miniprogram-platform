@@ -37,6 +37,13 @@ Page({
     }
   },
 
+  onGoBack() {
+    wx.navigateBack({
+      delta: 1,
+      fail: () => wx.switchTab({ url: '/pages/index/index' }),
+    })
+  },
+
   onPageScroll(e) {
     // 保留页面级滚动生命周期声明，使原生滚动事件可被悬浮按钮等子组件监听
   },

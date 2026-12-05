@@ -66,7 +66,7 @@
         <text class="dc-card__title dc-card__title--serif">{{item.title}}</text>
         <text class="dc-card__sum" wx:if="{{item.summary}}">{{item.summary}}</text>
         <view class="dc-card__ft">
-          <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" />
+          <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" lazy-load />
           <view class="dc-card__av dc-card__av--fb" wx:else>{{item.authorInitial}}</view>
           <text class="dc-card__nm">{{item.author}}<text class="dc-card__role" wx:if="{{item.role}}">{{item.role}}</text></text>
           <text class="dc-card__lk">{{item.statText}}</text>
@@ -77,7 +77,7 @@
       <text class="dc-card__kicker" wx:if="{{item.pill}}">{{item.pill}}</text>
       <text class="dc-card__quote">{{item.quote || item.summary || item.title}}</text>
       <view class="dc-card__ft">
-        <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" />
+        <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" lazy-load />
         <view class="dc-card__av dc-card__av--fb" wx:else>{{item.authorInitial}}</view>
         <text class="dc-card__nm">{{item.author}}<text class="dc-card__role" wx:if="{{item.role}}">{{item.role}}</text></text>
         <text class="dc-card__lk">{{item.statText}}</text>
@@ -92,7 +92,7 @@
         <text class="dc-card__title dc-card__title--serif">{{item.title}}</text>
         <text class="dc-card__sum" wx:if="{{item.summary && item.variant !== 'hero'}}">{{item.summary}}</text>
         <view class="dc-card__ft">
-          <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" />
+          <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" lazy-load />
           <view class="dc-card__av dc-card__av--fb" wx:else>{{item.authorInitial}}</view>
           <text class="dc-card__nm">{{item.author}}<text class="dc-card__role" wx:if="{{item.role}}">{{item.role}}</text></text>
           <text class="dc-card__lk">{{item.statText}}</text>
@@ -120,7 +120,7 @@
       <text class="dc-card__quote" wx:if="{{item.isText}}">{{item.quote}}</text>
       <text class="dc-card__title" wx:else>{{item.title}}</text>
       <view class="dc-card__ft">
-        <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" />
+        <image class="dc-card__av warm-ph" src="{{item.avatar}}" mode="aspectFill" wx:if="{{item.avatar}}" lazy-load />
         <view class="dc-card__av dc-card__av--fb" wx:else>{{item.authorInitial}}</view>
         <text class="dc-card__nm">{{item.author}}<text class="dc-card__role" wx:if="{{item.role}}">{{item.role}}</text></text>
         <text class="dc-card__lk">{{item.statText || ('❤ ' + item.likeText)}}</text>

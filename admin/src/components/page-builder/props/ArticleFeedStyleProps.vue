@@ -331,9 +331,10 @@
     <StyleFoldGroup v-model:open="coverOpen" title="封面与卡片" :summary="coverSummary">
       <el-form label-width="72px" size="small" class="afsp__form">
         <el-form-item label="封面比例">
-          <BuilderSegmented
+          <GridSegmented
             :model-value="cfg.cover_aspect"
-            block
+            :cols="2"
+            aria-label="封面比例"
             :options="FEED_COVER_ASPECT_OPTIONS"
             @update:model-value="(v) => patch({ cover_aspect: v })"
           />
@@ -397,6 +398,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import BuilderSegmented from '../BuilderSegmented.vue'
+import GridSegmented from '../GridSegmented.vue'
 import CompactSliderRow from '../CompactSliderRow.vue'
 import ColorPickerField from '../ColorPickerField.vue'
 import FieldHint from '../FieldHint.vue'

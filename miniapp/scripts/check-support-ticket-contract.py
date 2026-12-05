@@ -49,14 +49,14 @@ check("端上调用建单接口", "/api/v1/mp/support/tickets" in support)
 check("service-chat 调用 createTicket", ".createTicket(" in chat)
 check("_createTicket 有实现", "_createTicket(content)" in chat)
 
-# ---------- 端上：建单判据不能用文案匹配 ----------
-# 起因：曾用 /无法连接|未找到|无法回答/ 匹配答案判断「AI 答不上来」，
-# 但 AI 正常回答里也可能出现「未找到」，会把正常问答误判成需转人工。
-check("禁止用答案文案匹配判 AI 兜不住", not re.search(r"answer\)\s*\.test|test\(String\(answer\)\)", chat))
-check("使用后端 isTransferHuman 判据", "isTransferHuman" in chat)
+# ---------- 端上：不再提供 AI 生成问答（2026-11-25 审核整改路径 2） ----------
+# 负向断言锁住「AI 生成接口 / AI 问答文案不得回流」，避免后续改动悄悄恢复。
+check("客服页不得调用 AI 生成接口", "/api/v1/mp/ai/chat" not in chat)
+check("客服页不得残留 AI 问答文案", not re.search(r"AI 问答|AI智能助手|智能客服", chat))
+check("未命中预设问题时落人工工单", "this._createTicket(question)" in chat)
 
 # ---------- 端上：未登录不建单 ----------
-check("_maybeCreateTicket 有登录守卫", "AuthUtil.isLoggedIn()" in chat)
+check("客服会话保留登录守卫", "AuthUtil.isLoggedIn()" in chat)
 
 # ---------- 后端：必须有创建接口 + 复用 open 单 ----------
 check("后端 MpSupportController 存在", bool(controller))

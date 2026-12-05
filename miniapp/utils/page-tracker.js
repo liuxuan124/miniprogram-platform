@@ -36,7 +36,7 @@ function report(page) {
   ensureSession()
   // 静默上报：不带 token 也能走（后端公开接口），失败不影响任何业务
   post(
-    '/mp/statistics/page-access',
+    '/api/v1/mp/statistics/page-access',
     {
       pagePath: path,
       sessionId,
@@ -56,7 +56,7 @@ let blankTimer = null
 function sendEvent(payload) {
   ensureSession()
   post(
-    '/mp/statistics/runtime-event',
+    '/api/v1/mp/statistics/runtime-event',
     { sessionId, ...payload },
     { showError: false, auth: false },
   ).catch(() => {})

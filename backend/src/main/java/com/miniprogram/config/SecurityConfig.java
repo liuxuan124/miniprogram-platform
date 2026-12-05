@@ -75,6 +75,8 @@ public class SecurityConfig {
                                 "/api/v1/mp/config/public",
                                 "/api/v1/mp/questions",
                                 "/api/v1/mp/questions/{id:\\d+}",
+                                "/api/v1/mp/paid-qa",
+                                "/api/v1/mp/paid-qa/{id:\\d+}",
                                 "/api/v1/mp/files",
                                 "/api/v1/mp/files/{id:\\d+}",
                                 "/api/v1/mp/files/{id:\\d+}/download",
@@ -112,8 +114,10 @@ public class SecurityConfig {
                                 // 微信支付回调（公开）
                                 "/api/v1/mp/payments/wx-notify",
                                 "/api/v1/mp/payments/wx-refund-notify",
-                                // 小程序页面访问上报（公开）
+                                "/api/v1/mp/payments/wx-virtual-notify",
+                                // 小程序页面访问与运行事件上报（公开）
                                 "/api/v1/mp/statistics/page-access",
+                                "/api/v1/mp/statistics/runtime-event",
                                 "/api/v1/mp/events",
                                 "/api/v1/mp/events/batch",
                                 "/api/v1/mp/search/log",

@@ -46,8 +46,21 @@ import static org.mockito.Mockito.when;
 class MembershipAccessServiceImplTest {
 
     @Test
-    void platformActive_planetInactive() {
+    void platformActive_grantsPlatformMemberPlanetByDefault() {
+        // 初期默认 accessMode=platform_member：平台会员即拥有加入各类星球的权益
         Fixture f = fixture(List.of(active("platform", null)));
+
+        assertTrue(f.service.hasPlatformMembership(1L));
+        assertTrue(f.service.hasPlanetMembership(1L, "warm-main"));
+        assertTrue(f.service.hasPlanetMembership(1L, "warm-read"));
+    }
+
+    @Test
+    void platformActive_planetPaidRequiresSeparateSubscription() {
+        // 后续星球切为 planet_paid（单独计费）：平台会员不再自动放行，必须单独订阅该星球
+        Fixture f = fixture(List.of(active("platform", null)));
+        when(f.systemConfigService.getConfigValue(any(), any()))
+                .thenReturn("{\"communities\":[{\"id\":\"warm-main\",\"accessMode\":\"planet_paid\"}]}");
 
         assertTrue(f.service.hasPlatformMembership(1L));
         assertFalse(f.service.hasPlanetMembership(1L, "warm-main"));
@@ -372,7 +385,7 @@ class MembershipAccessServiceImplTest {
                 new ObjectMapper()
         );
         return new Fixture(service, userMapper, memberLevelMapper, memberSubscriptionMapper, membershipPlanMapper,
-                productMapper, orderMapper, orderItemMapper);
+                productMapper, orderMapper, orderItemMapper, systemConfigService);
     }
 
     private record Fixture(
@@ -383,7 +396,8 @@ class MembershipAccessServiceImplTest {
             MembershipPlanMapper membershipPlanMapper,
             ProductMapper productMapper,
             OrderMapper orderMapper,
-            OrderItemMapper orderItemMapper
+            OrderItemMapper orderItemMapper,
+            SystemConfigService systemConfigService
     ) {
     }
 }

@@ -8,8 +8,7 @@
         src="{{imageSrc}}"
         mode="aspectFill"
         bindload="onImageLoad"
-        binderror="onImageError"
-      />
+        binderror="onImageError" lazy-load />
     </view>
   </block>
   <view wx:else class="dsl-image__placeholder">

@@ -276,22 +276,6 @@ Component({
           : ''
       }
 
-      if (type === 'ai_entry') {
-        const themeRaw = String(props.theme || 'gold')
-        props._theme = ['blue', 'green', 'purple', 'dark', 'gold'].includes(themeRaw) ? themeRaw : 'gold'
-        props._titleStyle = buildTextStyle(props.title_font_size || 15)
-        props._descStyle = buildTextStyle(props.desc_font_size || 12)
-
-        const rawStyle = component.style || {}
-        const shellStyle = { ...rawStyle }
-        delete shellStyle.border_radius
-        const radius = rawStyle.border_radius
-        props._shellStyle = parseStyle(shellStyle, { type })
-        props._cardStyle = parseStyle({
-          border_radius: radius === undefined || radius === null ? 10 : Number(radius),
-        })
-      }
-
       if (type === 'form_entry') {
         const formId = String(props.formId || props.formTemplateId || '').trim()
         props._formLink = formId ? `/pkg-extra/form/form?id=${formId}` : ''
@@ -316,8 +300,41 @@ Component({
           : ''
       }
 
+      // warm_discover 模板页：在小程序真机直接映射到 dsl-note-feed（全部/笔记/长文/好物 + 分类胶囊 + 双列内容流）
+      if (type === 'warm_discover') {
+        const rawTabs = Array.isArray(props.tabs) && props.tabs.length
+          ? props.tabs
+          : [
+              { key: 'all', label: '全部', source: 'all', visible: true },
+              { key: 'note', label: '笔记', source: 'note', visible: true },
+              { key: 'article', label: '长文', source: 'article', visible: true },
+              { key: 'goods', label: '好物', source: 'goods', visible: true },
+            ]
+        const sourceToTypes = {
+          all: ['note', 'article', 'product'],
+          note: ['note'],
+          article: ['article'],
+          goods: ['product'],
+        }
+        const typeTabs = rawTabs
+          .filter((t) => t && t.visible !== false)
+          .map((t) => {
+            const src = String(t.source || t.key || 'all').toLowerCase()
+            return {
+              label: String(t.label || t.title || '全部').trim() || '全部',
+              filter_type: 'all',
+              content_types: sourceToTypes[src] || sourceToTypes.all,
+              sort: 'new',
+            }
+          })
+        props.type_tabs = typeTabs.length ? typeTabs : [{ label: '全部', filter_type: 'all', content_types: sourceToTypes.all, sort: 'new' }]
+        if (props.show_category_tabs === undefined) props.show_category_tabs = true
+        if (props.text_card === undefined) props.text_card = true
+        if (!props.layout) props.layout = 'masonry'
+      }
+
       // 列表类：外层不要白底大框/圆角，条目各自成卡
-      if (type === 'product_list' || type === 'article_list' || type === 'article_feed' || type === 'note_feed' || type === 'hot_news' || type === 'flash_sale') {
+      if (type === 'product_list' || type === 'article_list' || type === 'article_feed' || type === 'note_feed' || type === 'warm_discover' || type === 'hot_news' || type === 'flash_sale') {
         const rawStyle = component.style || {}
         const shellStyle = { ...rawStyle }
         delete shellStyle.border_radius
@@ -1052,13 +1069,6 @@ Component({
       navigatePage(`/pages/search/search?q=${encodeURIComponent(kw)}`)
     },
 
-    onAiEntryTap() {
-      wx.navigateTo({
-        url: '/pkg-user/service-chat/service-chat',
-        fail: () => {},
-      })
-    },
-
     onHotspotTap(e) {
       const link = (e.currentTarget.dataset.url || '').trim()
       this._goLink(link, 'hotspot')
@@ -1080,6 +1090,84 @@ Component({
       } catch (err) {}
       if (!link) return
       navigatePage(link)
+    },
+
+    /** dsl-warm-block 在自定义装修页（dsl-renderer）中渲染时的统一事件接管 */
+    onWarmBlockPlanet(e) {
+      const url = (e && e.detail && e.detail.url) || '/pages/planet/planet'
+      navigatePage(url)
+    },
+
+    onWarmBlockPlanetIntro(e) {
+      const id = (e && e.detail && e.detail.planetId) || ''
+      const url = id
+        ? `/pkg-content/planet-intro/planet-intro?planetId=${encodeURIComponent(id)}`
+        : '/pkg-content/planet-list/planet-list'
+      navigatePage(url)
+    },
+
+    onWarmBlockNav(e) {
+      const d = (e && e.detail) || {}
+      const url = String(d.url || '').trim()
+      if (!url) return
+      navigatePage(url)
+    },
+
+    onWarmBlockSearch() {
+      navigatePage('/pages/search/search')
+    },
+
+    onWarmBlockNotice() {
+      navigatePage('/pkg-user/notices/notices')
+    },
+
+    onWarmBlockAuthor(e) {
+      const d = (e && e.detail) || {}
+      const id = d.id || d.authorId
+      const name = String(d.name || '').trim()
+      if (id || name) {
+        const qs = []
+        if (id) qs.push(`id=${encodeURIComponent(id)}`)
+        if (name) qs.push(`author=${encodeURIComponent(name)}`)
+        navigatePage(`/pkg-content/author-feed/author-feed?${qs.join('&')}`)
+        return
+      }
+      navigatePage('/pkg-content/author-list/author-list')
+    },
+
+    onWarmBlockColumn(e) {
+      const d = (e && e.detail) || {}
+      if (d.url) {
+        navigatePage(d.url)
+        return
+      }
+      const pid = d.productId || d.id
+      if (pid) {
+        navigatePage(`/pkg-content/product-detail/product-detail?id=${encodeURIComponent(pid)}`)
+      }
+    },
+
+    onWarmBlockFeature(e) {
+      const d = (e && e.detail) || {}
+      if (d.url) {
+        navigatePage(d.url)
+        return
+      }
+      const id = d.id || d.contentId
+      if (id) {
+        navigatePage(`/pkg-content/content-detail/content-detail?id=${encodeURIComponent(id)}`)
+      }
+    },
+
+    onWarmBlockGreetTap() {
+      navigatePage('/pages/mine/mine')
+    },
+
+    onWarmBlockSeg(e) {
+      const seg = (e && e.detail && e.detail.seg) || ''
+      if (!seg) return
+      const rd = (this.data.comp && this.data.comp.runtimeData) || {}
+      this.setData({ 'comp.runtimeData': Object.assign({}, rd, { seg }) })
     },
 
     /** RENDER-PARITY：组件内 SelectorQuery，穿透自定义组件边界 */

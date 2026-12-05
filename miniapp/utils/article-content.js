@@ -31,6 +31,7 @@ function stripOriginalLinkFooter(html) {
   return String(html || '')
     .replace(/<p[^>]*>\s*原文链接\s*[：:][\s\S]*?<\/p>/gi, '')
     .replace(/<p[^>]*>\s*查看微信原文[\s\S]*?<\/p>/gi, '')
+    .replace(/<p[^>]*>[^<]*可在后台[「『]?内容管理[」』]?补充完整正文[^<]*<\/p>/gi, '')
 }
 
 function basenameKey(url) {

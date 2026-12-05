@@ -58,12 +58,13 @@
       </view>
     </view>
     <view class="virtual-tip" wx:if="{{isVirtual}}">
-      📦 数字内容，<text class="virtual-tip__b">支付成功后立即开通阅读权限</text>，无需填写收货地址，不产生物流
+      <block wx:if="{{isMembership}}">会员权益，<text class="virtual-tip__b">支付成功后立即生效</text>，无需填写收货地址，不产生物流</block>
+      <block wx:else>{{virtualDeliveryPrefix}}<text class="virtual-tip__b">{{virtualDeliveryHighlight}}</text>{{virtualDeliverySuffix}}</block>
     </view>
   </view>
 
-  <view class="viprow" wx:if="{{isVirtual}}" catchtap="onGoMember">
-    <text class="viprow__ic">🎫</text>
+  <view class="viprow" wx:if="{{isVirtual && !isMembership}}" catchtap="onGoMember">
+    <text class="viprow__ic" style="font-size:20rpx;font-weight:800;letter-spacing:0.04em;color:#f8d9a0;padding:4rpx 12rpx;border-radius:8rpx;background:rgba(248,217,160,0.16)">VIP</text>
     <view class="viprow__body">
       <view class="viprow__b">{{memberSaveText || '开通会员再买更划算'}}</view>
       <view class="viprow__p">{{memberSubText || '会员价更低 · 另解锁资料库'}}</view>
@@ -79,7 +80,7 @@
       <text class="opt-row__ar">›</text>
     </view>
     <view class="opt-row" wx:if="{{showWarmVirtual}}" catchtap="onToggleBeans">
-      <text class="opt-row__k">暖豆抵扣</text>
+      <text class="opt-row__k">积分抵扣</text>
       <text class="opt-row__v opt-row__v--mute">{{beansLabel || ('可抵 ¥' + beansAmount)}}</text>
       <view class="sw {{beansOn ? 'on' : ''}}"><view class="sw__i"></view></view>
     </view>
@@ -136,7 +137,7 @@
       <text class="summary-row__value summary-row__value--cut">-¥{{couponAmount || discountAmount}}</text>
     </view>
     <view class="summary-row" wx:if="{{!isPay1 && showWarmVirtual && beansOn}}">
-      <text class="summary-row__label">暖豆抵扣</text>
+      <text class="summary-row__label">积分抵扣</text>
       <text class="summary-row__value summary-row__value--cut">-¥{{beansAmount}}</text>
     </view>
     <view class="summary-row summary-row--total">

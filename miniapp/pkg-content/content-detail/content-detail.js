@@ -406,6 +406,7 @@ Page({
     metaLine: '',
     likeDisplay: '0',
     favoriteDisplay: '0',
+    commentVisible: true,
     commentEnabled: true,
     commentCount: 0,
     commentCountDisplay: '0',
@@ -521,7 +522,8 @@ Page({
       return
     }
     this._contentId = String(id).trim()
-    this.setData({ commentEnabled: getCommentEnabledSync() })
+    const moduleOn = getCommentEnabledSync()
+    this.setData({ commentVisible: moduleOn, commentEnabled: moduleOn })
     this._loadMemberWallConfig()
     this._loadDetailTemplateConfig()
     this._loadArticleDetail(this._contentId)
@@ -1024,7 +1026,18 @@ Page({
         if (warmNoteMatch && (!comments.length) && noteDemo.comments) {
           comments = mapWarmNoteComments(noteDemo.comments)
         }
-        const commentEnabled = warmNoteMatch ? true : getCommentEnabledSync()
+        const moduleCommentOn = getCommentEnabledSync()
+        const resolveFlag = (val, fallback) => {
+          if (val === 0 || val === false || val === '0') return false
+          if (val === 1 || val === true || val === '1') return true
+          return fallback
+        }
+        const commentVisible = warmNoteMatch
+          ? resolveFlag(article.commentVisible, true)
+          : (moduleCommentOn && resolveFlag(article.commentVisible, true))
+        const commentEnabled = warmNoteMatch
+          ? resolveFlag(article.commentEnabled, true)
+          : (moduleCommentOn && resolveFlag(article.commentEnabled, true))
         const hasCommented = comments.some((c) => !!c.mine)
 
         const authorName = String(
@@ -1174,7 +1187,8 @@ Page({
               ? (favorited ? '已收藏' : (noteDemo.favoriteDisplay || '1.1k'))
               : (favorited ? '已收藏' : '收藏'))
             : (warmMatch ? formatCount(Math.max(860, favoriteBase)) : formatCount(favoriteBase)),
-          comments: commentEnabled ? comments : [],
+          comments: commentVisible ? comments : [],
+          commentVisible,
           commentEnabled,
           noteGoods: warmNoteMatch && noteDemo.goods
             ? {
@@ -1182,12 +1196,12 @@ Page({
                 cover: resolveDisplayProductUrl(noteDemo.goods.cover),
               }
             : null,
-          commentCount: commentEnabled
+          commentCount: commentVisible
             ? (warmNoteMatch
               ? Math.max(noteDemo.commentCount || 286, Number(article.commentCount) || comments.length)
               : (Number(article.commentCount) || comments.length))
             : 0,
-          commentCountDisplay: commentEnabled
+          commentCountDisplay: commentVisible
             ? (warmNoteMatch
               ? (noteDemo.commentDisplay || '286')
               : formatCount(Number(article.commentCount) || comments.length))
@@ -1229,8 +1243,8 @@ Page({
           setTimeout(() => this._measureArticleHeight(), 120)
         }
 
-        // 拉取评论列表（公开）；暖阁书桌笔记保留 DEMO 评论，避免空接口冲掉
-        if (!commentEnabled) return
+        // 拉取评论列表（公开）；关闭展示时不请求；暖阁书桌笔记保留 DEMO 评论，避免空接口冲掉
+        if (!commentVisible) return
         if (warmNoteMatch) return
         request.get(`/api/v1/mp/contents/${contentId}/comments`, {}, { auth: false })
           .then((list) => {
@@ -1466,7 +1480,7 @@ Page({
       ? `/pkg-content/content-detail/content-detail?id=${id}`
       : '/pkg-content/content-detail/content-detail'
     openWarmShareSheet({
-      title: article.seoTitle || article.seo_title || article.title || '暖阁分享',
+      title: article.seoTitle || article.seo_title || article.title || '墨太白分享',
       path,
       cover: article.cover_url || this.data.articleCover || '',
       quote: (this.data.articleLede || article.summary || '').slice(0, 80),
@@ -1588,7 +1602,7 @@ Page({
   },
 
   onCommentTap() {
-    if (!this.data.commentEnabled) {
+    if (!this.data.commentVisible && !this.data.commentEnabled) {
       wx.showToast({ title: '评论暂未开放', icon: 'none' })
       return
     }
@@ -1600,6 +1614,7 @@ Page({
   },
 
   onReplyTap(e) {
+    if (!this.data.commentEnabled) return
     const idx = Number(e.currentTarget.dataset.index)
     const item = this.data.comments[idx]
     if (!item) return
@@ -1607,6 +1622,7 @@ Page({
   },
 
   onReplySubTap(e) {
+    if (!this.data.commentEnabled) return
     const pidx = Number(e.currentTarget.dataset.pindex)
     const ridx = Number(e.currentTarget.dataset.rindex)
     const parent = this.data.comments[pidx]
@@ -1627,7 +1643,10 @@ Page({
   },
 
   onSubmitComment() {
-    if (!this.data.commentEnabled) return
+    if (!this.data.commentEnabled) {
+      wx.showToast({ title: '当前内容已关闭评论', icon: 'none' })
+      return
+    }
     if (this.data.commentSubmitting) return
     const text = (this.data.commentDraft || '').trim()
     if (!text) {
@@ -1654,14 +1673,54 @@ Page({
       replyToNickname: replyToNickname || undefined,
     })
       .then((row) => {
-        // 评论默认待审隐藏，不立即插入公开列表；底栏仍标「已评论」
-        this.setData({
+        const autoVisible = !!(row && Number(row.status) === 1) && !!this.data.commentVisible
+        const patch = {
           commentDraft: '',
           commentSubmitting: false,
           hasCommented: true,
           replyTarget: null,
-        })
-        wx.showToast({ title: '已提交，审核后可见', icon: 'none' })
+          replyToName: '',
+        }
+        if (autoVisible) {
+          const item = {
+            id: row.id || Date.now(),
+            nickName: row.nickname || user.nickName || '微信用户',
+            avatar: resolveDisplayAvatarUrl(row.avatar || user.avatarUrl),
+            avatarText: String(row.nickname || user.nickName || '用').slice(0, 1),
+            content: row.content || text,
+            timeText: String(row.createTime || '').replace('T', ' ').slice(0, 16) || '刚刚',
+            likes: 0,
+            mine: true,
+            replyCount: 0,
+            replies: [],
+          }
+          const currentList = Array.isArray(this.data.comments) ? this.data.comments.slice() : []
+          if (parentId) {
+            const idx = currentList.findIndex((c) => Number(c.id) === parentId)
+            if (idx >= 0) {
+              const parentItem = { ...currentList[idx] }
+              const nextReplies = Array.isArray(parentItem.replies) ? parentItem.replies.slice() : []
+              nextReplies.push({
+                id: item.id,
+                nickName: item.nickName,
+                replyToNickname: row.replyToNickname || replyToNickname || '',
+                content: item.content,
+                timeText: item.timeText,
+              })
+              parentItem.replies = nextReplies
+              parentItem.replyCount = nextReplies.length
+              currentList[idx] = parentItem
+            }
+          } else {
+            currentList.unshift(item)
+          }
+          const nextCount = (Number(this.data.commentCount) || 0) + 1
+          patch.comments = currentList
+          patch.commentCount = nextCount
+          patch.commentCountDisplay = formatCount(nextCount)
+        }
+        this.setData(patch)
+        wx.showToast({ title: autoVisible ? '评论已发布' : '已提交，审核后可见', icon: 'none' })
       })
       .catch(() => {
         this.setData({ commentSubmitting: false })

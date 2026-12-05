@@ -19,7 +19,7 @@
       :class="{ 'is-on': opt.value === modelValue, 'is-off': isOff(opt.value) }"
       :disabled="disabled || opt.disabled"
       :aria-checked="opt.value === modelValue"
-      :title="opt.title"
+      :title="opt.title || opt.label"
       @click="pick(opt.value)"
     >
       {{ opt.label }}
@@ -130,10 +130,12 @@ function pick(value: string | number) {
   flex: 1 1 auto;
   min-width: 0;
   padding: 0 10px;
+  overflow: hidden;
   color: var(--wb-mute, #6b5b4e);
   font-family: inherit;
   font-size: 12px;
   line-height: 24px;
+  text-overflow: ellipsis;
   white-space: nowrap;
   text-align: center;
   background: transparent;
@@ -141,6 +143,12 @@ function pick(value: string | number) {
   border-radius: 7px;
   cursor: pointer;
   transition: color 0.16s ease;
+}
+
+/* block 模式滑块按 100%/n 等分定位，按钮必须 flex-basis:0 等宽，否则滑块偏移且长字叠压 */
+.wb-seg--block .wb-seg__item {
+  flex: 1 1 0;
+  padding: 0 6px;
 }
 
 .wb-seg--sm .wb-seg__item {

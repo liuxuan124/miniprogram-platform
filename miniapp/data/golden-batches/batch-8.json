@@ -13,11 +13,10 @@
   },
   "components": [
     {
-      "id": "golden-search",
-      "type": "search",
+      "id": "golden-warm-columns",
+      "type": "warm_columns",
       "props": {
-        "placeholder": "Golden search",
-        "scope": "all"
+        "title": "Golden warm_columns"
       },
       "style": {
         "margin_left": 12,
@@ -26,10 +25,10 @@
       }
     },
     {
-      "id": "golden-section-bg",
-      "type": "section_bg",
+      "id": "golden-warm-discover",
+      "type": "warm_discover",
       "props": {
-        "title": "Golden section_bg"
+        "title": "Golden warm_discover"
       },
       "style": {
         "margin_left": 12,
@@ -38,11 +37,10 @@
       }
     },
     {
-      "id": "golden-section-title",
-      "type": "section_title",
+      "id": "golden-warm-feature",
+      "type": "warm_feature",
       "props": {
-        "title": "Golden section",
-        "subtitle": "subtitle"
+        "title": "Golden warm_feature"
       },
       "style": {
         "margin_left": 12,
@@ -51,10 +49,10 @@
       }
     },
     {
-      "id": "golden-spacer",
-      "type": "spacer",
+      "id": "golden-warm-feed",
+      "type": "warm_feed",
       "props": {
-        "height": 12
+        "title": "Golden warm_feed"
       },
       "style": {
         "margin_left": 12,
@@ -63,12 +61,10 @@
       }
     },
     {
-      "id": "golden-video",
-      "type": "video",
+      "id": "golden-warm-greet",
+      "type": "warm_greet",
       "props": {
-        "title": "Golden video",
-        "poster": "/images/tab/home.png",
-        "src": ""
+        "title": "Golden warm_greet"
       },
       "style": {
         "margin_left": 12,
@@ -77,10 +73,58 @@
       }
     },
     {
-      "id": "golden-warm-authors",
-      "type": "warm_authors",
+      "id": "golden-warm-home",
+      "type": "warm_home",
       "props": {
-        "title": "Golden warm_authors"
+        "title": "Golden warm_home"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-warm-mine",
+      "type": "warm_mine",
+      "props": {
+        "title": "Golden warm_mine"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-warm-planet",
+      "type": "warm_planet",
+      "props": {
+        "title": "Golden warm_planet"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-warm-planet-rec",
+      "type": "warm_planet_rec",
+      "props": {
+        "title": "Golden warm_planet_rec"
+      },
+      "style": {
+        "margin_left": 12,
+        "margin_right": 12,
+        "margin_bottom": 8
+      }
+    },
+    {
+      "id": "golden-warm-shop",
+      "type": "warm_shop",
+      "props": {
+        "title": "Golden warm_shop"
       },
       "style": {
         "margin_left": 12,

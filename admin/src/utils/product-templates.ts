@@ -5,8 +5,9 @@
  *   style ∈ column | ebook | digital | physical
  *   variant ∈ classic | (compact|reader|checklist|video|minimal|showcase|story)
  *
- * 空值（detail_template = '' 或 null）= 按 productType 自动分流到对应 *_classic：
- *   column/ebook → ebook_classic；resource_pack/digital → digital_classic；其余 → physical_classic
+ * 空值（detail_template = '' 或 null）= 按 productType 自动分流：
+ *   column → column_classic；ebook → ebook_classic；其余（含 digital / resource_pack / membership / physical）→ physical_classic
+ *   （2026-12-01 与小程序端 product-detail.js 对齐；如需旧虚拟资料包布局仍可显式选择 digital_classic）
  *
  * 新增模板只需在此数组追加一项，admin 选择器与预览自动出现；小程序端需补对应 WXML 分支。
  */
@@ -64,13 +65,13 @@ export function findTemplate(id: string | null | undefined): ProductDetailTempla
 
 /**
  * 按 productType 推断默认模板（detail_template 为空时用）。
- * 与小程序端 product-detail.js 的自动分流保持同源。
+ * 与小程序端 product-detail.js（autoTpl）保持同源：
+ * 仅专栏/电子书走专用壳，其余（含 digital / 资料包 / 会员 / 实物）默认走 physical_classic。
  */
 export function autoTemplateByProductType(productType: string | null | undefined): string {
   const pt = String(productType || 'physical').toLowerCase()
   if (/column|专栏/.test(pt)) return 'column_classic'
   if (/ebook|电子书/.test(pt)) return 'ebook_classic'
-  if (/digital|resource_pack|虚拟|资料/.test(pt)) return 'digital_classic'
   return 'physical_classic'
 }
 

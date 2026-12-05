@@ -137,10 +137,16 @@ function onTabPageShow(pageCtx, tabRoute, extraReload) {
     if (isRenderParityLocked(pageCtx)) return
     const releaseNo = result.releaseNo || getLocalReleaseNo()
     const prev = pageCtx.data && pageCtx.data.__contentReleaseNo
-    const bump = result.changed || prev !== releaseNo
-    if (!bump) return
-
-    pageCtx.setData({ __contentReleaseNo: releaseNo })
+    const isFirstShow = prev === undefined || prev === null || prev === ''
+    if (isFirstShow) {
+      pageCtx.setData({ __contentReleaseNo: releaseNo })
+      // 首次 onShow 与 onLoad 紧邻触发：除非本次确实检测到远端发布号变更，否则不重复 forceRefresh
+      if (!result.changed) return
+    } else {
+      const bump = result.changed || prev !== releaseNo
+      if (!bump) return
+      pageCtx.setData({ __contentReleaseNo: releaseNo })
+    }
 
     const reloadDsl = () => {
       if (isRenderParityLocked(pageCtx)) return Promise.resolve()

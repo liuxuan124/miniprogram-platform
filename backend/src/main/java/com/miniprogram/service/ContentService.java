@@ -1,6 +1,7 @@
 package com.miniprogram.service;
 
 import com.miniprogram.common.PageResult;
+import com.miniprogram.dto.ContentCommentControlDTO;
 import com.miniprogram.dto.ContentDTO;
 import com.miniprogram.dto.ContentDetailDTO;
 import com.miniprogram.dto.ContentQueryDTO;
@@ -36,6 +37,11 @@ public interface ContentService extends BaseService<Content> {
      * 更新内容
      */
     ContentDetailDTO updateContent(Long id, ContentDTO dto);
+
+    /**
+     * 更新单篇文章评论控制开关（展示/发表）
+     */
+    ContentDetailDTO updateCommentControl(Long id, ContentCommentControlDTO dto);
 
     /**
      * 软删进回收站（status=deleted + deleted_at）

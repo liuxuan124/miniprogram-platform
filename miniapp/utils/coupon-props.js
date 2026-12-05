@@ -18,10 +18,10 @@ var LIMIT = { min: 1, max: 10, step: 1, fallback: 3 }
 /** 字号区间 */
 var TITLE_SIZE = { min: 12, max: 24, step: 1, fallback: 15 }
 var AMOUNT_SIZE = { min: 16, max: 36, step: 1, fallback: 24 }
-var DESC_SIZE = { min: 9, max: 16, step: 1, fallback: 11 }
+var DESC_SIZE = { min: 9, max: 16, step: 1, fallback: 12 }
 /** 间距区间 */
-var GAP = { min: 4, max: 20, step: 1, fallback: 8 }
-var PADDING = { min: 0, max: 24, step: 2, fallback: 8 }
+var GAP = { min: 4, max: 20, step: 1, fallback: 10 }
+var PADDING = { min: 0, max: 24, step: 2, fallback: 10 }
 /** 手动选券上限 */
 var MANUAL_MAX = 20
 
@@ -40,15 +40,15 @@ var DEFAULT_PROPS = {
   sold_out_text: '已抢光',
   auto_hide_when_empty: true,
   layout: 'scroll',
-  theme: 'tear',
+  theme: 'split',
   title_size: 15,
   amount_size: 24,
-  desc_size: 11,
-  bg_color: '#FFF5F5',
-  amount_color: '#F56C6C',
-  btn_color: '#F56C6C',
-  card_gap: 8,
-  block_padding: 8,
+  desc_size: 12,
+  bg_color: '#FFFFFF',
+  amount_color: '#E04832',
+  btn_color: '#E04832',
+  card_gap: 10,
+  block_padding: 10,
 }
 
 function toStr(v, fallback) {
@@ -151,7 +151,7 @@ function normalizeCouponProps(raw) {
     autoHideWhenEmpty: p.auto_hide_when_empty === undefined ? true : !!p.auto_hide_when_empty,
 
     layout: normalizeLayout(p.layout, p.style_type),
-    theme: pick(p.theme, ['tear', 'punch', 'rounded'], 'tear'),
+    theme: pick(p.theme, ['tear', 'punch', 'rounded', 'luxe', 'stamp', 'split'], 'tear'),
 
     // 🔴 字号双名兼容：面板写新名（title_size/amount_size/desc_size），
     //    历史 DSL 存旧名（title_font_size/amount_font_size/desc_font_size）。

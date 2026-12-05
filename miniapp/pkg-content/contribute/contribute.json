@@ -2,7 +2,9 @@
   "navigationStyle": "custom",
   "navigationBarTitleText": "成为创作者",
   "backgroundColor": "#FDF6EC",
-  "usingComponents": {},
+  "usingComponents": {
+    "login-sheet": "/components/login-sheet/login-sheet"
+  },
   "navigationBarBackgroundColor": "#FDF6EC",
   "navigationBarTextStyle": "black"
 }

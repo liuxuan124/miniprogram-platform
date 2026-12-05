@@ -39,20 +39,20 @@
               筛选条件
               <FieldHint text="可多选：选多项 = 满足任一项就展示（并集，不是交集）；一项不勾 = 全部。新人券按可领人群判定，满减/折扣按券类型判定，两类条件可以混选。" />
             </label>
-            <el-checkbox-group
-              class="cp-filter-group"
-              :model-value="cfg.filter_types"
-              @update:model-value="(v: any) => patch({ filter_types: v as CouponFilterType[] })"
-            >
-              <el-checkbox-tag
+            <div class="cp-filter-group" role="group" aria-label="筛选条件">
+              <button
                 v-for="opt in FILTER_OPTIONS"
                 :key="opt.value"
-                :value="opt.value"
+                type="button"
+                role="checkbox"
                 class="cp-tag"
+                :class="{ 'is-checked': cfg.filter_types.includes(opt.value) }"
+                :aria-checked="cfg.filter_types.includes(opt.value)"
+                @click="toggleFilterType(opt.value)"
               >
                 {{ opt.label }}
-              </el-checkbox-tag>
-            </el-checkbox-group>
+              </button>
+            </div>
             <div class="cp-hint">
               「通用券」= 全场通用券；「满减券/折扣券」按券类型区分。
             </div>
@@ -359,6 +359,12 @@ const linkPickerRef = ref<InstanceType<typeof CategoryLinkPicker> | null>(null)
 
 const sortDesc = computed(() => SORT_OPTIONS.find((o) => o.value === cfg.value.sort)?.desc || '')
 
+function toggleFilterType(val: CouponFilterType) {
+  const cur = cfg.value.filter_types
+  const next = cur.includes(val) ? cur.filter((v) => v !== val) : [...cur, val]
+  patch({ filter_types: next })
+}
+
 const LINK_TAG_TEXT: Record<string, string> = {
   page: '页面',
   product: '商品',
@@ -603,8 +609,30 @@ function moveRow(index: number, delta: number) {
 }
 
 .cp-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  font-family: inherit;
   font-size: 12px;
+  line-height: 1;
+  color: #6b5b4e;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #e8e2d9;
   border-radius: 7px;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+
+  &:hover {
+    color: var(--el-color-primary, #c08e6e);
+    border-color: color-mix(in srgb, var(--el-color-primary, #c08e6e) 45%, #e8e2d9);
+  }
+
+  &.is-checked {
+    color: #fff;
+    background-color: var(--el-color-primary, #c08e6e);
+    border-color: var(--el-color-primary, #c08e6e);
+  }
 }
 
 .cp-sorts {

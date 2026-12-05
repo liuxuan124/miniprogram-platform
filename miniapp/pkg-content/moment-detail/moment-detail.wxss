@@ -351,6 +351,27 @@
   font-size: 34rpx;
 }
 
+.md-composer--no-input {
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+}
+
+.md-composer--no-input .md-ac {
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10rpx;
+  height: 72rpx;
+  border-radius: 999rpx;
+  background: rgba(120, 72, 40, 0.06);
+  font-size: 24rpx;
+}
+
+.md-composer--no-input .md-ac--on {
+  background: rgba(194, 65, 12, 0.1);
+}
+
 .md-empty-cmt {
   padding: 40rpx 0;
   text-align: center;

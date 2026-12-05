@@ -272,9 +272,9 @@
               <FieldHint text="关闭后首篇与其余条目同版式" />
             </el-form-item>
             <el-form-item v-if="cfg.hero_first" label="焦点来源">
-              <BuilderSegmented
+              <GridSegmented
                 :model-value="cfg.hero_source"
-                block
+                :cols="2"
                 :options="HERO_SOURCE_OPTS"
                 aria-label="首篇焦点来源"
                 @update:model-value="(v) => patch({ hero_source: v })"
@@ -305,9 +305,10 @@
                 <FieldHint text="仅对单列列表 / 独立卡片 / 纯文字以外的横向图文版式生效" />
               </el-form-item>
               <el-form-item label="宽高比">
-                <BuilderSegmented
+                <GridSegmented
                   :model-value="cfg.cover_aspect"
-                  block
+                  :cols="2"
+                  aria-label="封面宽高比"
                   :options="FEED_COVER_ASPECT_OPTIONS"
                   @update:model-value="(v) => patch({ cover_aspect: v })"
                 />

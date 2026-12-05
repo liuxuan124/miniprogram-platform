@@ -175,7 +175,6 @@ def build_html(title: str, source: str, summary: str, metrics: dict | None = Non
         f"<p><strong>来源</strong>：{source}</p>"
         f"{metric_html}"
         f"<p>{summary}</p>"
-        "<p>本文已从原平台同步到小程序知识库。可在后台「内容管理」补充完整正文、封面与外链。</p>"
     )
 
 

@@ -3,6 +3,7 @@
   "onReachBottomDistance": 80,
   "usingComponents": {
     "dsl-renderer": "/components/dsl-renderer/dsl-renderer",
-    "dsl-float-button": "/components/dsl-float-button/dsl-float-button"
+    "dsl-float-button": "/components/dsl-float-button/dsl-float-button",
+    "login-sheet": "/components/login-sheet/login-sheet"
   }
 }

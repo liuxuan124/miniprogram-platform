@@ -20,6 +20,11 @@ public interface PaymentService extends IService<Payment> {
     void handleWxNotify(String body, String timestamp, String nonce, String signature, String serial);
 
     /**
+     * 微信官方虚拟支付发货推送回调处理（SHA1 验签 + 幂等履约）
+     */
+    void handleWxVirtualNotify(String body, String signature, String timestamp, String nonce);
+
+    /**
      * 查询支付状态
      */
     Payment queryPaymentStatus(Long orderId);

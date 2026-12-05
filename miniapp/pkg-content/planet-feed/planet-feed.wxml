@@ -33,8 +33,8 @@
     </view>
     <text class="pfd-item__ct">{{item.content}}</text>
     <view class="pfd-item__ft">
-      <text>❤ {{item.likes || 0}}</text>
-      <text>💬 {{item.comments || 0}}</text>
+      <text>♡ {{item.likes || 0}}</text>
+      <text>✎ {{item.comments || 0}}</text>
     </view>
   </view>
 
@@ -47,3 +47,4 @@
   bindchange="onSwitchChange"
   bindintro="onSwitchIntro"
 />
+<login-sheet id="global-login-sheet" />

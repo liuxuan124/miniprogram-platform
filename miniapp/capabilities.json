@@ -1,9 +1,8 @@
 {
-  "generated_at": "2026-11-18T11:20:08.945Z",
+  "generated_at": "2026-11-25T13:09:04.743Z",
   "supported_component_types": [
     "activity_entry",
     "activity_list",
-    "ai_entry",
     "appointment_service",
     "article_feed",
     "article_list",

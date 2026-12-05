@@ -36,6 +36,13 @@ public class PlanetCommunityVO {
     private String ctaText;
     /** 底部提示，如「加入后可提问 · 看精华 · 下资料」 */
     private String joinHint;
+    /**
+     * 准入方式：
+     * platform_member（默认，初期平台会员免费加入并拥有完整权益）|
+     * planet_paid（后续单个星球独立计费）|
+     * free（公开免费，登录即可）
+     */
+    private String accessMode;
 
     @Data
     public static class Highlight {

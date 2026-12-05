@@ -103,8 +103,9 @@ page {
   display: flex;
   align-items: center;
   gap: 20rpx;
-  background: rgba(255, 250, 243, 0.95);
+  background: #fffaf3;
   border-top: 1rpx solid var(--line);
+  box-shadow: 0 -6rpx 20rpx rgba(45, 32, 23, 0.05);
 }
 
 /* 配 fixed .warm-actionbar：20+88btn+44 + ~32 余量（≈原型 76px 底栏 + scroll pb 16px） */

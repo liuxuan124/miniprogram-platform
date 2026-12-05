@@ -13,10 +13,10 @@
   },
   "components": [
     {
-      "id": "golden-qa-list",
-      "type": "qa_list",
+      "id": "golden-material-list",
+      "type": "material_list",
       "props": {
-        "title": "Golden qa_list"
+        "title": "Golden material_list"
       },
       "style": {
         "margin_left": 12,
@@ -25,10 +25,10 @@
       }
     },
     {
-      "id": "golden-rich-text",
-      "type": "rich_text",
+      "id": "golden-member-card",
+      "type": "member_card",
       "props": {
-        "content": "<p>Golden rich text</p>"
+        "title": "Golden member_card"
       },
       "style": {
         "margin_left": 12,
@@ -37,11 +37,10 @@
       }
     },
     {
-      "id": "golden-search",
-      "type": "search",
+      "id": "golden-member-plan",
+      "type": "member_plan",
       "props": {
-        "placeholder": "Golden search",
-        "scope": "all"
+        "title": "Golden member_plan"
       },
       "style": {
         "margin_left": 12,
@@ -50,10 +49,17 @@
       }
     },
     {
-      "id": "golden-section-bg",
-      "type": "section_bg",
+      "id": "golden-moments-feed",
+      "type": "moments_feed",
       "props": {
-        "title": "Golden section_bg"
+        "title": "Golden moments_feed",
+        "limit": 2,
+        "items": [
+          {
+            "title": "Static row",
+            "summary": "No network"
+          }
+        ]
       },
       "style": {
         "margin_left": 12,
@@ -62,11 +68,24 @@
       }
     },
     {
-      "id": "golden-section-title",
-      "type": "section_title",
+      "id": "golden-nav",
+      "type": "nav",
       "props": {
-        "title": "Golden section",
-        "subtitle": "subtitle"
+        "columns": 4,
+        "items": [
+          {
+            "icon": "📚",
+            "title": "A",
+            "link_type": "none",
+            "link_url": ""
+          },
+          {
+            "icon": "📘",
+            "title": "B",
+            "link_type": "none",
+            "link_url": ""
+          }
+        ]
       },
       "style": {
         "margin_left": 12,
@@ -75,10 +94,17 @@
       }
     },
     {
-      "id": "golden-spacer",
-      "type": "spacer",
+      "id": "golden-note-feed",
+      "type": "note_feed",
       "props": {
-        "height": 12
+        "title": "Golden note_feed",
+        "limit": 2,
+        "items": [
+          {
+            "title": "Static row",
+            "summary": "No network"
+          }
+        ]
       },
       "style": {
         "margin_left": 12,
@@ -87,12 +113,10 @@
       }
     },
     {
-      "id": "golden-video",
-      "type": "video",
+      "id": "golden-notice-bar",
+      "type": "notice_bar",
       "props": {
-        "title": "Golden video",
-        "poster": "/images/tab/home.png",
-        "src": ""
+        "title": "Golden notice_bar"
       },
       "style": {
         "margin_left": 12,
@@ -101,10 +125,10 @@
       }
     },
     {
-      "id": "golden-warm-authors",
-      "type": "warm_authors",
+      "id": "golden-op-creator-banner",
+      "type": "op_creator_banner",
       "props": {
-        "title": "Golden warm_authors"
+        "title": "Golden op_creator_banner"
       },
       "style": {
         "margin_left": 12,
@@ -113,10 +137,10 @@
       }
     },
     {
-      "id": "golden-warm-columns",
-      "type": "warm_columns",
+      "id": "golden-op-gated-download-card",
+      "type": "op_gated_download_card",
       "props": {
-        "title": "Golden warm_columns"
+        "title": "Golden op_gated_download_card"
       },
       "style": {
         "margin_left": 12,
@@ -125,10 +149,10 @@
       }
     },
     {
-      "id": "golden-warm-discover",
-      "type": "warm_discover",
+      "id": "golden-op-quote-card",
+      "type": "op_quote_card",
       "props": {
-        "title": "Golden warm_discover"
+        "title": "Golden op_quote_card"
       },
       "style": {
         "margin_left": 12,

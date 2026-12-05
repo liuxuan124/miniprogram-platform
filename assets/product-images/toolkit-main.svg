@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#F6EFDC"/>
+  <g fill="#C9BBA0" opacity="0.22">
+    <circle cx="90" cy="120" r="3"/><circle cx="710" cy="150" r="2.5"/>
+    <circle cx="140" cy="690" r="2.5"/><circle cx="680" cy="660" r="3"/>
+    <circle cx="400" cy="60" r="2"/><circle cx="400" cy="745" r="2"/>
+    <circle cx="60" cy="400" r="2"/><circle cx="742" cy="400" r="2"/>
+  </g>
+  <rect x="26" y="26" width="748" height="748" fill="none" stroke="#A83232" stroke-width="3"/>
+  <rect x="38" y="38" width="724" height="724" fill="none" stroke="#A83232" stroke-width="1.2"/>
+  <g fill="#A83232">
+    <rect x="20" y="20" width="20" height="20"/><rect x="760" y="20" width="20" height="20"/>
+    <rect x="20" y="760" width="20" height="20"/><rect x="760" y="760" width="20" height="20"/>
+  </g>
+
+  <text x="400" y="118" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="25" fill="#8A7A63" letter-spacing="6">跨境墨太白 · 知识资料</text>
+  <line x1="320" y1="140" x2="480" y2="140" stroke="#C4A24A" stroke-width="1.5"/>
+
+  <text x="400" y="278" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="92" font-weight="bold" fill="#3E2A1E" letter-spacing="10">跨境电商</text>
+  <text x="400" y="390" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="92" font-weight="bold" fill="#3E2A1E" letter-spacing="6">入门工具包</text>
+
+  <g>
+    <rect x="292" y="424" width="216" height="52" fill="none" stroke="#A83232" stroke-width="2"/>
+    <rect x="298" y="430" width="204" height="40" fill="none" stroke="#A83232" stroke-width="0.8"/>
+    <text x="400" y="460" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="30" font-weight="bold" fill="#A83232" letter-spacing="4">8 章 · 9 表</text>
+  </g>
+
+  <text x="400" y="522" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="27" fill="#5C4A38" letter-spacing="3">文档加表格，不是视频课</text>
+
+  <line x1="180" y1="552" x2="620" y2="552" stroke="#C9BBA0" stroke-width="1"/>
+  <g font-family="Songti SC,STSong,serif" font-size="25" fill="#5C4A38">
+    <text x="250" y="603" text-anchor="middle">按入行顺序编排 8 章</text>
+    <text x="250" y="648" text-anchor="middle">每章配可填写的 Excel</text>
+    <text x="250" y="693" text-anchor="middle">41 份 Word + 9 张表</text>
+  </g>
+  <text x="580" y="603" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="25" fill="#8A7A63">边做边翻</text>
+  <text x="580" y="648" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="25" fill="#8A7A63">改数即用</text>
+  <text x="580" y="693" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="25" fill="#8A7A63">可编辑</text>
+
+  <rect x="490" y="576" width="1" height="128" fill="#C9BBA0"/>
+
+  <g>
+    <rect x="300" y="712" width="200" height="42" fill="#A83232"/>
+    <text x="400" y="742" text-anchor="middle" font-family="Songti SC,STSong,serif" font-size="32" font-weight="bold" fill="#F6EFDC" letter-spacing="2">¥ 9.9 买断</text>
+  </g>
+</svg>

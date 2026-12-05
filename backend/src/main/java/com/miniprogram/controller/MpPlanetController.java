@@ -3,12 +3,14 @@ package com.miniprogram.controller;
 import com.miniprogram.common.PageResult;
 import com.miniprogram.common.R;
 import com.miniprogram.dto.ContentDetailDTO;
+import com.miniprogram.dto.ContentInteractStateDTO;
 import com.miniprogram.dto.ContentQueryDTO;
 import com.miniprogram.dto.planet.MainPlanetRequest;
 import com.miniprogram.dto.planet.MainPlanetVO;
 import com.miniprogram.dto.planet.PlanetCommunityVO;
 import com.miniprogram.dto.planet.PlanetConfigVO;
 import com.miniprogram.security.SecurityUtils;
+import com.miniprogram.service.ContentInteractService;
 import com.miniprogram.service.ContentService;
 import com.miniprogram.service.MembershipAccessService;
 import com.miniprogram.support.FeatureModuleGuard;
@@ -36,6 +38,7 @@ public class MpPlanetController {
 
     private final MembershipAccessService membershipAccessService;
     private final ContentService contentService;
+    private final ContentInteractService contentInteractService;
     private final FeatureModuleGuard featureModuleGuard;
 
     @Operation(summary = "星球首页（配置+套餐+会员状态+本周热门话题）")
@@ -97,6 +100,13 @@ public class MpPlanetController {
     @GetMapping("/contents/{id}")
     public R<ContentDetailDTO> detail(@PathVariable Long id) {
         featureModuleGuard.requirePlanetModule();
-        return R.ok(contentService.getPublishedPlanetContentDetail(id, SecurityUtils.getCurrentUserId()));
+        Long userId = SecurityUtils.getCurrentUserId();
+        ContentDetailDTO dto = contentService.getPublishedPlanetContentDetail(id, userId);
+        // 统一接入全局/单篇评论控制开关（后台关闭评论后星球动态同步隐藏讨论区与输入框）
+        ContentInteractStateDTO state = contentInteractService.getState(id, (userId != null && userId > 0) ? userId : null);
+        dto.setCommentVisible(Boolean.TRUE.equals(state.getCommentVisible()) ? 1 : 0);
+        dto.setCommentEnabled(Boolean.TRUE.equals(state.getCommentEnabled()) ? 1 : 0);
+        dto.setCommentCount(Boolean.TRUE.equals(state.getCommentVisible()) ? state.getCommentCount() : 0);
+        return R.ok(dto);
     }
 }

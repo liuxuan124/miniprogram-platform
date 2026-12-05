@@ -686,8 +686,92 @@
 .eb-toc__st { font-size: 22rpx; color: var(--mute); }
 .eb-toc__st.free { color: var(--brand); font-weight: 700; }
 
-.pd-ic2 { width: 92rpx; text-align: center; font-size: 20rpx; color: var(--ink-2); }
-.pd-ic2 text { display: block; font-size: 36rpx; margin-bottom: 4rpx; }
+.pd-ic2 { width: 80rpx; text-align: center; font-size: 20rpx; color: var(--ink-2); flex: none; }
+.pd-ic2 text { display: block; font-size: 34rpx; margin-bottom: 4rpx; }
+
+.pd-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-sizing: content-box;
+  padding-left: 16rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  background: #fdf6ec;
+  border-bottom: 1rpx solid rgba(60, 30, 10, 0.06);
+}
+.pd-topbar__back {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44rpx;
+  color: var(--ink, #2D2017);
+  line-height: 1;
+  flex-shrink: 0;
+}
+.pd-topbar__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 29rpx;
+  font-weight: 650;
+  color: var(--ink, #2D2017);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-physical .ph-price-top {
+  margin: 16rpx 24rpx 0;
+  border-radius: 24rpx;
+  padding: 24rpx 28rpx;
+}
+.pd-physical .ph-spec-card {
+  margin: 16rpx 24rpx 0;
+  border-radius: 24rpx;
+}
+.pd-physical .col-hd {
+  padding: 28rpx 28rpx 12rpx;
+}
+.pd-physical .digi-gains {
+  margin-top: 0;
+}
+.pd-physical .digi-gains__card {
+  margin: 0 24rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 24rpx;
+}
+.pd-physical .eb-notice {
+  margin: 20rpx 24rpx 0;
+  border-radius: 20rpx;
+}
+.pd-physical .ph-title {
+  margin-top: 12rpx;
+  font-size: 33rpx;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--ink, #2D2017);
+  text-align: left;
+}
+.pd-physical .ph-meta {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: var(--mute);
+}
+.pd-physical .warm-actionbar {
+  padding: 16rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  gap: 16rpx;
+}
+.pd-physical .warm-actionbar .warm-btn {
+  height: 80rpx;
+  padding: 0 24rpx;
+  font-size: 26rpx;
+  white-space: nowrap;
+  flex: 1;
+}
 
 .pd-back {
   position: absolute; z-index: 8; left: 28rpx;
@@ -819,14 +903,14 @@
 /* ========== 暖阁实物壳（替代旧蓝灰电商模板） ========== */
 .ph-cover {
   position: relative;
-  height: 560rpx;
+  height: 750rpx;
   overflow: hidden;
   background: linear-gradient(180deg, #f3e6d4, #fdf6ec);
 }
 .ph-cover__swiper,
 .ph-cover__img {
   width: 100%;
-  height: 560rpx;
+  height: 750rpx;
   display: block;
 }
 /*
@@ -838,7 +922,7 @@
 .ph-cover--video,
 .ph-cover--video .ph-cover__swiper,
 .ph-cover--video .ph-cover__img,
-.ph-cover--video .ph-video { height: 1000rpx; }
+.ph-cover--video .ph-video { height: 750rpx; }
 
 .ph-cover__sc {
   position: absolute; left: 0; right: 0; bottom: 0; height: 120rpx;
@@ -923,26 +1007,31 @@
 
 .ph-video__badge {
   position: absolute;
-  top: 20rpx;
+  bottom: 24rpx;
   left: 20rpx;
-  padding: 4rpx 14rpx;
+  z-index: 5;
+  padding: 4rpx 16rpx;
   border-radius: 999rpx;
   background: rgba(0, 0, 0, .5);
   color: #fff;
   font-size: 20rpx;
   letter-spacing: .04em;
+  pointer-events: none;
 }
 
-.ph-cover__hint {
+.ph-cover__pager {
   position: absolute;
-  right: 20rpx;
-  bottom: 24rpx;
-  z-index: 5;
-  padding: 4rpx 16rpx;
+  right: 24rpx;
+  bottom: 20rpx;
+  z-index: 6;
+  padding: 6rpx 20rpx;
   border-radius: 999rpx;
-  background: rgba(0, 0, 0, .45);
+  background: rgba(18, 16, 14, 0.58);
+  backdrop-filter: blur(6px);
   color: #fff;
-  font-size: 20rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   pointer-events: none;
 }
 
@@ -989,13 +1078,20 @@
   align-self: center;
 }
 .ph-detail {
-  padding: 8rpx 40rpx 8rpx;
+  margin: 0 24rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  background: var(--sheet);
+  box-shadow: var(--shadow-s);
+}
+.ph-detail .text-content {
+  padding: 24rpx 28rpx;
 }
 .ph-review {
-  margin: 24rpx 32rpx 0 !important;
+  margin: 16rpx 24rpx 0 !important;
   background: var(--sheet) !important;
   border: 0 !important;
-  border-radius: 36rpx !important;
+  border-radius: 24rpx !important;
   box-shadow: var(--shadow-s) !important;
 }
 .ph-review .review-entry__ar { color: var(--brand) !important; }
