@@ -3,7 +3,7 @@ const path = require('path')
 
 const WS_ENDPOINT = process.env.MINIAPP_WS_ENDPOINT || 'ws://127.0.0.1:56647'
 const CLI_PATH = process.env.WECHAT_DEVTOOLS_CLI || 'D:\\Tools software\\微信web开发者工具\\cli.bat'
-const PROJECT_PATH = process.env.MINIAPP_PROJECT_PATH || path.resolve(__dirname, 'miniapp')
+const PROJECT_PATH = process.env.MINIAPP_PROJECT_PATH || path.resolve(__dirname, '..', 'miniapp')
 const API_BASE = process.env.MINIAPP_API_BASE || 'http://127.0.0.1:8080'
 const TIMEOUT_MS = Number(process.env.MINIAPP_VERIFY_TIMEOUT_MS || 20000)
 

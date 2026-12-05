@@ -6,7 +6,7 @@ async function main() {
     ? await automator.connect({ wsEndpoint: process.env.MINIAPP_WS_ENDPOINT })
     : await automator.launch({
       cliPath: process.env.WECHAT_DEVTOOLS_CLI || 'D:\\Tools software\\微信web开发者工具\\cli.bat',
-      projectPath: process.env.MINIAPP_PROJECT_PATH || path.resolve(__dirname, 'miniapp'),
+      projectPath: process.env.MINIAPP_PROJECT_PATH || path.resolve(__dirname, '..', 'miniapp'),
       trustProject: true,
     })
   await mp.reLaunch('/pages/index/index')

@@ -75,7 +75,7 @@ preview.png
 devtools-*.png
 screen-*.png
 screen-*.jpeg
-verify-miniapp-*.js
+/verify-miniapp-*.js
 verify-crossborder-*.js
 *-deploy*.py
 .tmp-*.js
