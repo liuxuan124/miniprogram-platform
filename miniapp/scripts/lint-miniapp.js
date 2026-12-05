@@ -106,7 +106,15 @@ for (const f of allCheckJsFiles) {
   }
 }
 
-const OPTIONAL_REQUIRES = new Set(['./dev-config'])
+const OPTIONAL_REQUIRE_TARGETS = new Set(['utils/dev-config', 'utils/dev-config.js'])
+
+function isOptionalRequire(fromFile, spec) {
+  const base = spec.startsWith('/')
+    ? path.join(ROOT, spec.slice(1))
+    : path.resolve(path.dirname(fromFile), spec)
+  const rel = path.relative(ROOT, base).replace(/\\/g, '/')
+  return OPTIONAL_REQUIRE_TARGETS.has(rel)
+}
 
 function resolveRequireTarget(fromFile, spec) {
   const base = spec.startsWith('/')
@@ -132,7 +140,7 @@ for (const f of activeJsFiles) {
   while ((m = reqRe.exec(stripped)) !== null) {
     const spec = m[2]
     if (!spec.startsWith('.') && !spec.startsWith('/')) continue
-    if (OPTIONAL_REQUIRES.has(spec)) continue
+    if (isOptionalRequire(f.full, spec)) continue
     if (!resolveRequireTarget(f.full, spec)) {
       fail(`[require] ${f.rel} 引用了不存在的模块: ${spec}`)
     }
