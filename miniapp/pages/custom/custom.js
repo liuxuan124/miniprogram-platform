@@ -107,7 +107,7 @@ Page({
         action: guard.reason || '查看页面',
         redirect: '/pages/custom/custom?path=' + encodeURIComponent(this._curPath || ''),
         onSuccess: () => {
-          if (this._curPath) this.loadPage(this._curPath)
+          if (this._curPath) this._load(this._curPath)
         },
       })
       return false

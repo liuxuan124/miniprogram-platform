@@ -122,9 +122,14 @@ Component({
       const showsLogoImage = logoMode === 'image' || logoMode === 'both'
       const showsLogoText = logoMode === 'text' || logoMode === 'both'
       const logoUrl = String(cfg.logo || '').trim()
-      const logoText = String(cfg.logo_text || '').trim()
+      const rawLogoText = String(cfg.logo_text || '').trim()
+      const logoText = (rawLogoText === '品牌' || rawLogoText === '品牌名称') ? '墨' : rawLogoText
       const rawTitle = String(cfg.title || '').trim()
-      const titleText = (!rawTitle || rawTitle === '品牌名称 · 一句话定位') ? '跨境墨太白' : rawTitle
+      const isPlaceholderTitle = !rawTitle
+        || rawTitle === '品牌名称'
+        || rawTitle === '品牌名称 · 一句话定位'
+        || /^品牌\s*[|｜]\s*品牌名称/.test(rawTitle)
+      const titleText = isPlaceholderTitle ? '跨境墨太白' : rawTitle
       // Logo 与标题都空 → 空态占位，防止顶栏塌成 0 高
       const hasLogo = (showsLogoImage && !!logoUrl) || (showsLogoText && !!logoText)
       const isBlank = !hasLogo && !titleText
@@ -141,6 +146,18 @@ Component({
       const ACTION_GLYPH = { search: '🔍', service: '💬', qrcode: '▦', share: '↗' }
       const showAction = cfg.show_action === true
       const actionIcon = ['search', 'service', 'qrcode', 'share'].indexOf(cfg.action_icon) >= 0 ? cfg.action_icon : 'search'
+
+      // 若当前宿主是带左上角悬浮返回胶囊的 pages/custom-nav/custom-nav，左侧预留避让距离
+      let needBackInset = false
+      try {
+        const pages = getCurrentPages() || []
+        const top = pages[pages.length - 1]
+        if (top && top.route === 'pages/custom-nav/custom-nav') {
+          needBackInset = true
+        }
+      } catch (e) {}
+      const leftPadPx = needBackInset ? Math.max(padL, 78) : padL
+      const rightPadPx = Math.max(capsuleRight, padR)
 
       this.setData({
         statusBarHeight,
@@ -164,8 +181,8 @@ Component({
         showAction,
         actionGlyph: ACTION_GLYPH[actionIcon],
         isBlank,
-        // 右内边距必须给胶囊留位，否则真机标题会被微信胶囊压住
-        barStyle: 'height:' + navBarHeight + 'px;padding-left:' + padL * 2 + 'rpx;padding-right:' + Math.max(capsuleRight, padR * 2) + 'rpx;gap:' + itemGap * 2 + 'rpx;',
+        // 右内边距必须按 px 给微信胶囊 / PC 窗口控件留位，左侧按需避让 custom-nav 返回胶囊
+        barStyle: 'height:' + navBarHeight + 'px;padding-left:' + leftPadPx + 'px;padding-right:' + rightPadPx + 'px;gap:' + itemGap * 2 + 'rpx;',
         titleStyle: 'font-size:' + titleSize * 2 + 'rpx;color:' + titleColor + ';font-weight:700;',
         subtitleStyle: 'font-size:' + subtitleSize * 2 + 'rpx;color:' + subtitleColor + ';',
         logoTextStyle: 'color:' + logoTextColor + ';font-size:30rpx;font-weight:' + (cfg.logo_text_bold === false ? '500' : '800') + ';',

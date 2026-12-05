@@ -891,22 +891,35 @@ function rewriteUnregisteredPage(path) {
     '/pages/content/list': '/pkg-content/content-list/content-list',
     '/pages/product/list': '/pkg-content/product-list/product-list',
     '/pages/qa-list/qa-list': '/pages/custom/custom?path=' + encodeURIComponent('pages/custom/motai-qa'),
-    '/pages/ask/ask': '/pages/custom/custom?path=' + encodeURIComponent('pages/custom/motai-qa'),
+    '/pages/ask/ask': '/pkg-content/question-ask/question-ask',
     // 后台 stores/page.ts 的 Nav 组件默认 seed 仍在生成这 2 条，一并兜底
     '/pages/member/index': '/pkg-user/member-center/member-center',
     '/pages/custom/motai-member': '/pkg-user/member-center/member-center',
+    // 统一将简版资料库自定义页收口到完整版原生资料库，消除两套资料库往返死循环
+    '/pages/custom/motai-resources': '/pkg-content/resources/resources',
+    '/pages/custom/motai-materials': '/pkg-content/resources/resources',
+    '/pages/custom/resources': '/pkg-content/resources/resources',
+    '/pages/custom/materials': '/pkg-content/resources/resources',
     '/pages/activity/list': '/pkg-extra/activity-list/activity-list',
   }
   if (PAGE_ALIASES[base]) {
     return PAGE_ALIASES[base] + query
   }
 
-  // 兼容已拼成 /pages/custom/custom?path=pages%2Fcustom%2Fmotai-member 的历史会员入口，统一收口到原生会员中心
+  // 兼容已拼成 /pages/custom/custom?path=... 的历史会员/资料库入口，统一收口到原生页
   if (base === '/pages/custom/custom' && query) {
     const q = parseQuery(url)
     const logicalPath = String(q.path || '').replace(/^\/+/, '')
     if (logicalPath === 'pages/custom/motai-member') {
       return '/pkg-user/member-center/member-center'
+    }
+    if (
+      logicalPath === 'pages/custom/motai-resources'
+      || logicalPath === 'pages/custom/motai-materials'
+      || logicalPath === 'pages/custom/resources'
+      || logicalPath === 'pages/custom/materials'
+    ) {
+      return '/pkg-content/resources/resources'
     }
   }
 
@@ -952,7 +965,19 @@ function navigatePage(path) {
       }
       url = '/pages/shop/shop' + (qs ? '?' + qs : '')
     } else if (base0 === '/pkg-content/content-list/content-list') {
-      url = '/pages/discover/discover' + (qs ? '?' + qs : '')
+      // 带快讯/分类/标签等定向筛选参数时，放行直达内容列表页，不再强行跳无关的发现 Tab
+      const hasScopedFilter = !!(
+        q.from === 'hot_news'
+        || q.categoryId
+        || q.category_id
+        || q.tag
+        || q.contentType
+        || q.content_type
+        || q.source
+      )
+      if (!hasScopedFilter) {
+        url = '/pages/discover/discover' + (qs ? '?' + qs : '')
+      }
     }
   }
 

@@ -732,10 +732,7 @@ Page({
   },
 
   onMemberCardTap() {
-    if (!this.data.isLoggedIn) {
-      this._openLoginSheet('开通会员')
-      return
-    }
+    // 遵循「先浏览权益 → 再登录 → 再开通」，直接进会员中心查看方案与价格
     this._nav('/pkg-user/member-center/member-center')
   },
 

@@ -239,10 +239,31 @@
    「继承品牌色」时后台不下行内样式，靠这堆默认值呈现，两端才长得一样。
    ⚠️ 选中态刻意不加 !important：运营自定义 active_bg 时，
    行内样式必须能盖掉下面的默认渐变（!important 会把行内样式压掉）。 */
+.pl-segs-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+.pl-segs-wrap--sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
 .pl-segs {
+  width: 100%;
+  box-sizing: border-box;
   white-space: nowrap;
   padding: 32rpx 0 16rpx;
   min-height: 96rpx;
+}
+.pl-segs__fade {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 56rpx;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(253, 246, 236, 0) 0%, rgba(253, 246, 236, 0.94) 85%);
 }
 /* 吸顶做成可选：默认不加，靠 .pl-segs--sticky 显式打开 */
 .pl-segs--sticky {
@@ -270,7 +291,7 @@
 .pl-segs__inner {
   display: inline-flex;
   gap: 14rpx;
-  padding: 0 32rpx;
+  padding: 0 64rpx 0 32rpx;
 }
 .pl-seg {
   flex: none;

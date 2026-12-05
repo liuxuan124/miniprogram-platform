@@ -1,6 +1,20 @@
 <page-meta page-style="{{themePageStyle}}" />
 <view wx:if="{{moduleEnabled}}" class="ask-page">
-  <textarea class="ask-input" placeholder="描述你的问题，博主会看到并回复" maxlength="1000" value="{{body}}" bindinput="onInput" />
-  <button class="ask-btn" loading="{{submitting}}" bindtap="onSubmit">{{submitLabel}}</button>
+  <view class="ask-rule-card">
+    <view class="ask-rule-card__head">
+      <text class="ask-rule-card__title">向墨太白提问</text>
+      <text class="ask-rule-card__badge">单次 ¥29 · 超时未答全额退</text>
+    </view>
+    <text class="ask-rule-card__desc">年度会员每月享 3 次免费提问额度；可先填写问题，提交时再确认登录与权益。</text>
+  </view>
+  <textarea
+    class="ask-input"
+    placeholder="描述你的跨境实操问题（如平台政策、选品、物流、财税等），墨太白会尽快回复"
+    maxlength="1000"
+    value="{{body}}"
+    bindinput="onInput"
+  />
+  <view class="ask-count">{{body.length}} / 1000</view>
+  <button class="ask-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onSubmit">{{submitLabel}}</button>
 </view>
 <login-sheet id="global-login-sheet" />

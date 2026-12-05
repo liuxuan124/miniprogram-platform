@@ -982,7 +982,14 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
 
     private LambdaQueryWrapper<Content> buildQueryWrapper(ContentQueryDTO queryDTO) {
         LambdaQueryWrapper<Content> wrapper = new LambdaQueryWrapper<>();
-        wrapper.like(StringUtils.hasText(queryDTO.getKeyword()), Content::getTitle, queryDTO.getKeyword());
+        if (StringUtils.hasText(queryDTO.getKeyword())) {
+            String kw = queryDTO.getKeyword().trim();
+            // 同时匹配标题、摘要、标签与正文，避免正文包含关键词（如 FBA）却搜不到
+            wrapper.and(w -> w.like(Content::getTitle, kw)
+                    .or().like(Content::getSummary, kw)
+                    .or().like(Content::getTags, kw)
+                    .or().like(Content::getContent, kw));
+        }
         wrapper.eq(queryDTO.getCategoryId() != null, Content::getCategoryId, queryDTO.getCategoryId());
         // 多分类筛选（DSL 页签「多类别」）：逗号分隔，只接受纯数字，非法值忽略
         if (StringUtils.hasText(queryDTO.getCategoryIds())) {

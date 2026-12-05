@@ -311,7 +311,11 @@ function normalizeSearchPageConfig(raw) {
     showHistory: bool(src.showHistory, src.show_history, true),
     showSuggest: bool(src.showSuggest, src.show_suggest, true),
     showClearHistory: bool(src.showClearHistory, src.show_clear_history, true),
-    placeholder: String(src.placeholder || '搜索内容、文创好物'),
+    placeholder: (function () {
+      const p = String(src.placeholder || '').trim()
+      if (!p || p.indexOf('文创好物') >= 0) return '搜亚马逊新规、TikTok 选品、关税…'
+      return p
+    })(),
     // 空状态文案（需求六点名「空状态模板」）
     emptyTitle: String(src.emptyTitle || src.empty_title || ''),
     emptyHint: String(src.emptyHint || src.empty_hint || ''),

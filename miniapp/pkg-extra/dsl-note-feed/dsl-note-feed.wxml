@@ -8,20 +8,34 @@
     空值时为空串 → 继续走 wxss 原样式 → 旧页面外观零变化。
   -->
   <view wx:if="{{showTypeTabs || showCategoryTabs}}" class="dsl-note-feed__nav-wrap" style="{{navWrapStyle}}">
-  <!-- 内容类型大 Tab：笔记 / 长文 / 好物 -->
+  <!-- 内容类型大 Tab：支持横向滚动 + 右侧渐隐提示，与搜索图标留出安全间距防误触 -->
   <view wx:if="{{showTypeTabs}}" class="dsl-note-feed__types" style="{{typeTabsBarStyle}}">
-    <view class="dsl-note-feed__types-tabs" style="{{typeTabItemStyle}}">
-      <view
-        wx:for="{{typeTabs}}"
-        wx:key="label"
-        class="dsl-note-feed__type {{activeType === index ? 'is-active' : ''}}"
-        style="{{tabFontStyle}}{{activeType === index ? activeTypeStyle : ''}}"
-        data-index="{{index}}"
-        catchtap="onTapType"
+    <view class="dsl-note-feed__types-scroll-wrap">
+      <scroll-view
+        class="dsl-note-feed__types-scroll"
+        scroll-x
+        enable-flex
+        enhanced
+        show-scrollbar="{{false}}"
+        scroll-with-animation
+        scroll-into-view="nf-type-{{activeType}}"
       >
-        <text>{{item.label}}</text>
-        <view class="dsl-note-feed__type-bar" wx:if="{{activeType === index && tabActiveEffect === 'bar'}}" style="{{activeBarStyle}}" />
-      </view>
+        <view class="dsl-note-feed__types-tabs" style="{{typeTabItemStyle}}">
+          <view
+            wx:for="{{typeTabs}}"
+            wx:key="label"
+            id="nf-type-{{index}}"
+            class="dsl-note-feed__type {{activeType === index ? 'is-active' : ''}}"
+            style="{{tabFontStyle}}{{activeType === index ? activeTypeStyle : ''}}"
+            data-index="{{index}}"
+            catchtap="onTapType"
+          >
+            <text>{{item.label}}</text>
+            <view class="dsl-note-feed__type-bar" wx:if="{{activeType === index && tabActiveEffect === 'bar'}}" style="{{activeBarStyle}}" />
+          </view>
+        </view>
+      </scroll-view>
+      <view class="dsl-note-feed__scroll-fade" />
     </view>
     <view wx:if="{{showSearch}}" class="dsl-note-feed__search" style="{{searchIconStyle}}" catchtap="onTapSearch">
       <view class="dsl-note-feed__search-lens" />
@@ -29,16 +43,25 @@
   </view>
 
   <view wx:if="{{showCategoryTabs}}" class="dsl-note-feed__tabs-bar" style="{{tabsBarStyle}}">
-    <scroll-view class="dsl-note-feed__tabs" scroll-x enhanced show-scrollbar="{{false}}">
+    <scroll-view
+      class="dsl-note-feed__tabs"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+      scroll-with-animation
+      scroll-into-view="nf-cat-{{activeTabId}}"
+    >
       <view
         wx:for="{{categoryTabs}}"
         wx:key="id"
+        id="nf-cat-{{item.id}}"
         class="dsl-note-feed__tab {{activeTabId === item.id ? 'is-active' : ''}}"
         style="{{tabsItemStyle}}{{activeTabId === item.id ? (tabsActiveStyle || activeTabStyle) : ''}}"
         data-id="{{item.id}}"
         catchtap="onTapTab"
       >{{item.name}}</view>
     </scroll-view>
+    <view class="dsl-note-feed__scroll-fade" />
   </view>
   </view>
 

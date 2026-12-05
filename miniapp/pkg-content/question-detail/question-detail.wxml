@@ -6,9 +6,9 @@
     <text class="qa-block__time">{{question.createTime}}</text>
   </view>
   <view class="qa-block qa-block--answer">
-    <view class="qa-block__label">博主回答 · {{question.adminName}}</view>
+    <view class="qa-block__label">墨太白回答 · {{question.adminName}}</view>
     <rich-text wx:if="{{answerHtml}}" nodes="{{answerHtml}}" bindtap="onRichContentTap" />
-    <text wx:else class="qa-block__body">{{answerPlain || '博主尚未回答'}}</text>
+    <text wx:else class="qa-block__body">{{answerPlain || '墨太白暂未回复'}}</text>
   </view>
   <button wx:if="{{moduleEnabled}}" class="qa-ask-btn" bindtap="onGoAsk">{{askLabel}}</button>
 </view>

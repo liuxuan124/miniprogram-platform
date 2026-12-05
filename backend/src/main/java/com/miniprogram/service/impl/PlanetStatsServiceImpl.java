@@ -66,7 +66,8 @@ public class PlanetStatsServiceImpl implements PlanetStatsService {
 
     @Override
     public long countTodayPlanetPosts() {
-        LocalDateTime start = LocalDate.now().atStartOfDay();
+        // 与首页 WarmHomeServiceImpl 统一使用东八区自然日口径，避免容器 UTC 时区导致今日统计漂移
+        LocalDateTime start = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).atStartOfDay();
         Long n = contentMapper.selectCount(planetPublished()
                 .and(w -> w.ge(Content::getPublishedAt, start)
                         .or(q -> q.isNull(Content::getPublishedAt).ge(Content::getCreateTime, start))));

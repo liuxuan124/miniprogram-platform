@@ -187,6 +187,7 @@ Component({
       }
       if (ids.length) {
         const runtimeMap = {}
+        const hasRuntimeList = Array.isArray(runtimeData) && runtimeData.length > 0
         ;(runtimeData || []).forEach((item) => {
           if (item && item.id != null) runtimeMap[String(item.id)] = item
         })
@@ -194,8 +195,16 @@ Component({
         savedItems.forEach((item) => {
           if (item && item.id != null) savedMap[String(item.id)] = item
         })
-        const ordered = ids.map((id) => mergeItem(savedMap[String(id)], runtimeMap[String(id)])).filter(Boolean)
+        // 当接口已返回在售实时列表时，过滤掉不在实时列表中的已下架旧快照，防止封面/标题错配或货架出现无效商品
+        const ordered = ids
+          .map((id) => {
+            const key = String(id)
+            if (hasRuntimeList && !runtimeMap[key]) return null
+            return mergeItem(savedMap[key], runtimeMap[key])
+          })
+          .filter(Boolean)
         if (ordered.length) source = ordered
+        else if (hasRuntimeList) source = runtimeData
         else if (savedItems.length) source = savedItems
       } else if (!source.length && savedItems.length) {
         source = savedItems
@@ -254,7 +263,14 @@ Component({
         const priceNum = Number(price)
         const isFree = priceNum === 0
         const originalPrice = resolveOriginalPrice(item)
-        const badge = resolveProductBadge(cfg.badgeMode, cfg.badgeText, priceNum, originalPrice)
+        // 划线价必须严格大于现价；且过滤夸张虚高（> 现价 5 倍）以保护价格信任
+        const validOriginalPrice = originalPrice > priceNum && (priceNum <= 0 || originalPrice <= priceNum * 5)
+          ? originalPrice
+          : 0
+        const badge = sales <= 0 && cfg.badgeMode === 'autoDiscount'
+          ? ''
+          : resolveProductBadge(cfg.badgeMode, cfg.badgeText, priceNum, validOriginalPrice)
+        const typeLabel = pickTypeLabel(item)
         return {
           ...item,
           _key: item._key || `product_${item.id || globalIndex}_${globalIndex}`,
@@ -263,11 +279,11 @@ Component({
           _price: price,
           _priceLabel: (priceLabel.withYuan ? '¥' : '') + priceLabel.text,
           _isFree: isFree,
-          _originalPrice: originalPrice > 0 ? originalPrice.toFixed(2) : '',
+          _originalPrice: validOriginalPrice > 0 ? validOriginalPrice.toFixed(2) : '',
           _badge: badge,
           _sales: sales,
           _salesLabel: salesLabel,
-          _meta: pickTypeLabel(item) + ' · ' + salesLabel,
+          _meta: salesLabel ? (typeLabel + ' · ' + salesLabel) : typeLabel,
           _ratingLine: safeScore
             ? ('⭐ ' + safeScore + (safeReviews ? (' · ' + safeReviews + ' 评价') : ''))
             : (safeReviews ? (safeReviews + ' 评价') : ''),
@@ -544,8 +560,24 @@ Component({
           wx.showToast({ title: '示例商品不支持加购', icon: 'none' })
           return
         }
-        if (!AuthUtil.requireLoginThen('加入购物车', () => this._addCartFromCard(id))) return
+        // 未登录支持先加入本地购物车，不强制立刻弹登录层；结算或开通时再登录
+        if (!AuthUtil.isLoggedIn()) {
+          const product = (this.data.displayData || []).find((p) => String(p.id) === String(id)) || {}
+          cartService.addLocalCartItem({
+            productId: id,
+            title: product.name || product.title || '',
+            price: product._price || product.price || '',
+            cover: product._cover || '',
+            quantity: 1,
+          })
+          wx.showToast({ title: '已加入购物车', icon: 'success' })
+          return
+        }
         this._addCartFromCard(id)
+        return
+      }
+      if (this.data.ctaType === 'buy') {
+        this.onTapProduct(e)
         return
       }
       this.triggerEvent('componentevent', {
@@ -553,7 +585,10 @@ Component({
         cta: this.data.ctaText,
         productId: id,
       })
-      wx.showToast({ title: '咨询功能待接入', icon: 'none' })
+      wx.navigateTo({
+        url: '/pkg-user/service-chat/service-chat',
+        fail: () => this.onTapProduct(e),
+      })
     },
 
     _addCartFromCard(id) {

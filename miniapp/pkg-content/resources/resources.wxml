@@ -25,7 +25,7 @@
     <text class="rs-gate__go">{{gateCta}}</text>
   </view>
 
-  <view class="rs-cfgnote">💡 试读范围由后台按资料单独配置。本页默认策略：前 2 页。</view>
+  <view class="rs-cfgnote">支持在线试读的资料可免费预览试读页，会员解锁全部下载。</view>
 
   <view wx:if="{{loading && isEmpty}}" class="rs-state">加载中...</view>
 

@@ -15,10 +15,11 @@ function formatProductPriceLabel(price, zeroPriceDisplay, freeText = '免费领�
   return { text: amount, withYuan: true }
 }
 
-/** 销量/已领文案：免费商品（售价 0）显示「已领」，其余显示「已售」，数据均来自 sales */
+/** 销量/已领文案：销量为 0 时隐藏，避免「已售0」影响信任感 */
 function formatProductSalesLabel(price, sales) {
   const count = Number(sales)
   const n = Number.isFinite(count) ? count : 0
+  if (n <= 0) return ''
   return (isZeroProductPrice(price) ? '已领' : '已售') + n
 }
 

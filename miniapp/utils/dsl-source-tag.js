@@ -90,7 +90,13 @@ function resolveSourceRow(cfg, key) {
  *   `text` 为空串表示「不该显示来源」——调用方用 `wx:if="{{item.sourceTagText}}"` 判断。
  */
 function resolveSourceTag(item, cfg) {
-  const fallback = String((item && item.source) || (item && (item.categoryName || item.category_name)) || '').trim()
+  const rawSource = String((item && item.source) || '').trim()
+  const rawCat = String((item && (item.categoryName || item.category_name)) || '').trim()
+  // 过滤无信息量的泛类型词（如「笔记」），避免首页深度解读卡片把内容形式当成来源展示
+  const GENERIC_LABELS = { 笔记: 1, 文章: 1, 长文: 1, 动态: 1 }
+  const fallback = (rawSource && !GENERIC_LABELS[rawSource])
+    ? rawSource
+    : ((rawCat && !GENERIC_LABELS[rawCat]) ? rawCat : '')
   // 🔴 显隐只看 show_source_tag：运营关了就不显示，
   // 哪怕文章本身带来源名也不显示（修复前 wxml 无条件渲染，关了也没用）。
   if (!cfg || cfg.show_source_tag !== true) {

@@ -330,7 +330,7 @@ Page({
           sourceAvatar: (data && data.sourceAvatar) || '',
           // 未开通且只能试读时，按钮不能叫「打开文件」——那会让人以为是全文
           primaryCta: locked
-            ? (hasTrial ? trialLabel : '解锁后查看')
+            ? (hasTrial ? trialLabel : '查看会员权益')
             : (fullyOpen ? '打开文件' : (hasTrial ? trialLabel : '返回')),
           statusText: locked
             ? (hasTrial ? `可试读 ${keepPages || ''} 页` : '未解锁')
@@ -373,7 +373,7 @@ Page({
   },
 
   _loadPreviewText(id) {
-    get(`/api/v1/mp/files/${id}/preview`, {}, { auth: true, showError: false })
+    get(`/api/v1/mp/files/${id}/preview`, {}, { auth: false, showError: false })
       .then((vo) => {
         const text = (vo && vo.previewText) || ''
         if (isStubPreview(text)) {
@@ -400,7 +400,7 @@ Page({
   _loadPreviewImages(id, fullyOpen) {
     if (!this.data.canPreview && !fullyOpen) return false
     this.setData({ imgLoading: true })
-    get(`/api/v1/mp/files/${id}/preview-images`, {}, { auth: true, showError: false })
+    get(`/api/v1/mp/files/${id}/preview-images`, {}, { auth: false, showError: false })
       .then((rows) => {
         const pages = (Array.isArray(rows) ? rows : []).map((r) => ({
           no: r.pageNo,
@@ -443,6 +443,16 @@ Page({
         if (this.data.canPreview) this._loadPreviewPages(id)
       })
     return true
+  },
+
+  onImgError() {
+    // 位图预览加载失败（如服务端无字体或图片不可达）时自动降级到结构化文字试读，避免空白框
+    if (this._imgFallbackTriggered) return
+    this._imgFallbackTriggered = true
+    this.setData({ imgPages: [], imgLoading: false })
+    if (this.data.id && (this.data.canPreview || this.data.hasTrial)) {
+      this._loadPreviewPages(this.data.id)
+    }
   },
 
   onImgSwiper(e) {
@@ -573,11 +583,8 @@ Page({
   },
 
   onUnlockCta() {
+    // 遵循「先浏览权益 → 再登录 → 再支付」，不先强弹登录
     const isSeparatePaid = (this._fromMoment || this._planetId) && this._accessMode === 'planet_paid'
-    if (!AuthUtil.isLoggedIn()) {
-      AuthUtil.requireLoginForAction(isSeparatePaid ? '加入星球' : '开通会员', { silent: true })
-      return
-    }
     if (isSeparatePaid) {
       const pq = this._planetId ? `?planetId=${encodeURIComponent(this._planetId)}` : ''
       wx.navigateTo({

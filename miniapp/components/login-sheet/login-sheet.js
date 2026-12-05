@@ -305,12 +305,19 @@ Component({
     onRefusePrivacy() {
       clearTimeout(this._avatarPickTimer)
       privacyHelper.refuse()
+      const actionLabel = String(this.data.interceptAction || '').trim()
+      const hint = this._privacyReason === 'avatar'
+        ? '需同意《用户协议》与《隐私政策》后才能选择头像和昵称'
+        : (actionLabel
+          ? `需同意《用户协议》与《隐私政策》后才能继续${actionLabel}`
+          : '需同意《用户协议》与《隐私政策》后才能继续登录')
+      this._privacyReason = ''
       this.setData({
         showPrivacyPopup: false,
         agreePrivacy: false,
         pickingAvatar: false,
         nicknameFocused: false,
-        formHint: '需同意隐私协议后才能选择头像和昵称',
+        formHint: hint,
         privacyError: true,
       }, () => this._refreshCanSubmit())
     },
@@ -355,13 +362,16 @@ Component({
       wx.showToast({ title: '请先勾选协议', icon: 'none' })
     },
 
-    /** 未勾选协议时点主登录按钮：不触发微信 getPhoneNumber（防白扣验证费），直接弹窗引导同意 */
+    /** 未勾选协议时点主登录按钮：不触发微信 getPhoneNumber，仅高亮提示请先勾选协议 */
     onOneTapNeedPrivacy() {
       if (this.data.loading) return
+      const actionLabel = String(this.data.interceptAction || '').trim()
+      const hint = actionLabel
+        ? `请先勾选同意《用户协议》与《隐私政策》，再继续${actionLabel}`
+        : '请先勾选同意《用户协议》与《隐私政策》'
       this.setData({
         privacyError: true,
-        formHint: '请先勾选同意用户协议与隐私政策',
-        showPrivacyPopup: true,
+        formHint: hint,
       })
       wx.showToast({ title: '请先勾选同意协议', icon: 'none' })
     },

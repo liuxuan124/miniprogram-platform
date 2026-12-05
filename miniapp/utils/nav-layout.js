@@ -34,7 +34,9 @@ function getNavLayout() {
     const statusBarHeight = Number(win.statusBarHeight) || 20
     const gap = Math.max((menu.top || statusBarHeight) - statusBarHeight, 0)
     const navBarHeight = Math.max((menu.height || 32) + gap * 2, 44)
-    const capsuleRight = Math.max((win.screenWidth || 375) - (menu.left || 280) + 8, 88)
+    const winWidth = Number(win.windowWidth || win.screenWidth) || 375
+    const menuLeft = Number(menu && menu.left) || (winWidth - 96)
+    const capsuleRight = Math.max(winWidth - menuLeft + 12, 96)
     return {
       statusBarHeight,
       navBarHeight,

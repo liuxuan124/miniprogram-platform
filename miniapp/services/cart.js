@@ -46,9 +46,47 @@ function deleteCartItem(id) {
   return request.delete(`/api/v1/mp/cart/${id}`)
 }
 
+const LOCAL_CART_KEY = 'guest_local_cart_v1'
+
+function getLocalCartItems() {
+  try {
+    const list = wx.getStorageSync(LOCAL_CART_KEY)
+    return Array.isArray(list) ? list : []
+  } catch (e) {
+    return []
+  }
+}
+
+function addLocalCartItem(item = {}) {
+  const pid = Number(item.productId != null ? item.productId : item.product_id)
+  if (!pid || Number.isNaN(pid)) return []
+  const qty = Math.max(1, parseInt(item.quantity, 10) || 1)
+  const list = getLocalCartItems()
+  const idx = list.findIndex((x) => Number(x.productId) === pid)
+  if (idx >= 0) {
+    list[idx].quantity = (Number(list[idx].quantity) || 1) + qty
+    list[idx].updatedAt = Date.now()
+  } else {
+    list.unshift({
+      productId: pid,
+      title: String(item.title || item.name || ''),
+      price: item.price != null ? String(item.price) : '',
+      cover: String(item.cover || ''),
+      quantity: qty,
+      updatedAt: Date.now(),
+    })
+  }
+  try {
+    wx.setStorageSync(LOCAL_CART_KEY, list.slice(0, 50))
+  } catch (e) {}
+  return list
+}
+
 module.exports = {
   getCartList,
   addToCart,
   updateCartItem,
-  deleteCartItem
+  deleteCartItem,
+  getLocalCartItems,
+  addLocalCartItem,
 }

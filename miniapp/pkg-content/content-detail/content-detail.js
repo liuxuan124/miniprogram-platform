@@ -34,6 +34,7 @@ const { ITEMS, TOPIC_NAME, artStyle } = require('../../data/prototype-home')
 const { USE_LOCAL_SOURCE } = require('../../data/warm-source')
 const { DEMO_ARTICLE } = require('../../data/warm-demo')
 const { getWindowInfo } = require('../../utils/system-info')
+const { getNavLayout } = require('../../utils/nav-layout')
 
 function currentUserId() {
   const info = AuthUtil.getUserInfo() || {}
@@ -441,6 +442,8 @@ Page({
     isWarmArticle: false,
     isWarmNote: false,
     statusBarHeight: getStatusBarHeight(),
+    capsuleRight: getNavLayout().capsuleRight,
+    swiperCurrent: 0,
     detailCfg: {
       template: 'classic',
       showAuthorCard: true,
@@ -498,7 +501,11 @@ Page({
   },
 
   onLoad(options) {
-    this.setData({ statusBarHeight: getStatusBarHeight() })
+    const navLayout = getNavLayout()
+    this.setData({
+      statusBarHeight: navLayout.statusBarHeight || getStatusBarHeight(),
+      capsuleRight: navLayout.capsuleRight || 96,
+    })
     const demo = options && options.demo
     if (demo === 'ebook-trial') {
       this._applyEbookTrialDemo()
@@ -1335,26 +1342,32 @@ Page({
   },
 
   onGalleryChange(e) {
-    const index = e.detail.current || 0
-    this.setData({ galleryIndex: index })
+    // 只同步指示器下标，不回写 swiperCurrent，避免微信基础库/PC端受控 current 冲突导致 1/3→3/3 跳页
+    const index = Number(e && e.detail && e.detail.current) || 0
+    if (this.data.galleryIndex !== index) {
+      this.setData({ galleryIndex: index })
+    }
   },
 
   onGalleryPrev() {
     const len = this.data.galleryCount
     if (len <= 1) return
-    this.setData({ galleryIndex: (this.data.galleryIndex - 1 + len) % len })
+    const next = (this.data.galleryIndex - 1 + len) % len
+    this.setData({ galleryIndex: next, swiperCurrent: next })
   },
 
   onGalleryNext() {
     const len = this.data.galleryCount
     if (len <= 1) return
-    this.setData({ galleryIndex: (this.data.galleryIndex + 1) % len })
+    const next = (this.data.galleryIndex + 1) % len
+    this.setData({ galleryIndex: next, swiperCurrent: next })
   },
 
   onGalleryThumbTap(e) {
     const index = Number(e.currentTarget.dataset.index)
-    if (!Number.isFinite(index)) return
-    this.setData({ galleryIndex: index })
+    if (Number.isFinite(index) && index >= 0 && index < this.data.galleryCount) {
+      this.setData({ galleryIndex: index, swiperCurrent: index })
+    }
   },
 
   onGalleryImageLoad(e) {

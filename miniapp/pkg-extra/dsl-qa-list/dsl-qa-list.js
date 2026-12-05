@@ -55,7 +55,7 @@ Component({
         showAsk: cfg.show_ask_entry === true,
         moreText: cfg.more_text || '查看更多问答 ›',
         moreLink: cfg.more_link || '/pages/qa-list/qa-list',
-        askLink: cfg.ask_link || '/pages/ask/ask',
+        askLink: cfg.ask_link || '/pkg-content/question-ask/question-ask',
       })
       let rows = Array.isArray(this.properties.runtimeData) && this.properties.runtimeData.length
         ? this.properties.runtimeData.map(mapRow)

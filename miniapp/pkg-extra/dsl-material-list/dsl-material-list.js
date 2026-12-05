@@ -132,9 +132,8 @@ Component({
     onItemTap(e) {
       const id = e.currentTarget.dataset.id
       if (!id) return
-      // 原先跳 /pages/resource-detail/resource-detail —— 该页面在整个小程序里并不存在，
-      // 点击后静默失败。改为进资料库列表（列表页自行定位资料）。
-      navigatePage(`/pkg-content/resources/resources?id=${id}`)
+      // 直接进入资料试读/预览页，避免 简版资料库 ⇄ 完整版资料库 导航死循环
+      navigatePage(`/pkg-content/file-preview/file-preview?id=${encodeURIComponent(String(id))}`)
     },
 
     onMoreTap(e) {

@@ -58,10 +58,10 @@ Page({
     searched: false,
     loading: false,
     loadError: false,
-    hotKeywords: HOT,
+    hotKeywords: [],
     history: [],
     suggestions: [
-      { icon: '📚', title: '长文', desc: '笔记 / 长文 / 数据', type: 'page', path: '/pkg-content/content-list/content-list' },
+      { icon: '📚', title: '跨境资讯与长文', desc: '干货解读 / 平台动态', type: 'page', path: '/pkg-content/content-list/content-list' },
       { icon: '🎧', title: '客服中心', desc: '咨询与售后服务', type: 'page', path: '/pkg-user/service-chat/service-chat' },
     ],
     results: [],
@@ -78,7 +78,7 @@ Page({
       showHistory: true,
       showSuggest: true,
       showClearHistory: true,
-      placeholder: '搜索内容、文创好物',
+      placeholder: '搜亚马逊新规、TikTok 选品、关税…',
       emptyTitle: '',
       emptyHint: '',
       historyTitle: '搜索历史',
@@ -207,10 +207,34 @@ Page({
         summary: this._plainText(item.summary || item.content || ''),
         cover: require('../../utils/article-cover').resolveArticleCover(item),
       }))
-      this.setData({ results: contents, loading: false, loadError: false })
+      // 功能服务直达：搜「客服 / 售后 / 咨询」等时置顶客服中心入口，避免误点进文章详情
+      const serviceHits = []
+      const kwLower = keyword.toLowerCase()
+      if (/客服|售后|咨询|人工|联系/.test(kwLower)) {
+        serviceHits.push({
+          id: 'svc-service-chat',
+          type: 'page',
+          typeLabel: '服务直达',
+          title: '客服中心',
+          summary: '在线咨询、订单交付与售后服务',
+          path: '/pkg-user/service-chat/service-chat',
+        })
+      }
+      if (/资料库|下载模板|sop模板/.test(kwLower)) {
+        serviceHits.push({
+          id: 'svc-resources',
+          type: 'page',
+          typeLabel: '功能直达',
+          title: '跨境资料库',
+          summary: '查看可试读与会员专享资料模板',
+          path: '/pkg-content/resources/resources',
+        })
+      }
+      const merged = serviceHits.concat(contents)
+      this.setData({ results: merged, loading: false, loadError: false })
       try {
         const { trackSearch } = require('../../utils/track')
-        trackSearch(keyword, contents.length)
+        trackSearch(keyword, merged.length)
       } catch (e) {}
     } catch (e) {
       console.error('[Search] failed:', e)
@@ -245,7 +269,11 @@ Page({
   },
 
   openResult(e) {
-    const { type, id } = e.currentTarget.dataset
+    const { type, id, path } = e.currentTarget.dataset
+    if (type === 'page' && path) {
+      wx.navigateTo({ url: path, fail: () => wx.showToast({ title: '暂时无法打开该页面', icon: 'none' }) })
+      return
+    }
     if (!id) return
     if (type === 'content') {
       if (USE_LOCAL_SOURCE) {

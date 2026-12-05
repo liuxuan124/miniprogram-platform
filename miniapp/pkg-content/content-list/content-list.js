@@ -143,13 +143,41 @@ Page({
     loadFailed: false,
   },
 
-  onLoad() {
+  onLoad(options) {
+    const opts = options || {}
+    const fromHotNews = opts.from === 'hot_news'
+    const scopedCat = opts.categoryId || opts.category_id || ''
+    const scopedTag = opts.tag ? decodeURIComponent(String(opts.tag)) : ''
+    const scopedType = opts.contentType || opts.content_type || ''
+    const customTitle = opts.title ? decodeURIComponent(String(opts.title)) : (fromHotNews ? '最新快讯' : '')
+    this._scopedFilter = {
+      fromHotNews,
+      tag: scopedTag,
+      contentType: scopedType,
+    }
+    if (scopedCat) {
+      this.setData({ activeCat: String(scopedCat) })
+    }
+    if (customTitle) {
+      wx.setNavigationBarTitle({ title: customTitle })
+    }
     if (LOCAL_DEMO) {
       try {
         const win = getWindowInfo()
         this.setData({ statusBarHeight: win.statusBarHeight || 20 })
       } catch (_) {}
       applyLocalList(this)
+      return
+    }
+    // 定向筛选场景（如首页快讯「全部」）直接加载筛选后的内容列表，不走 Tab 绑定 DSL 覆盖
+    if (fromHotNews || scopedCat || scopedTag || scopedType) {
+      try {
+        const win = getWindowInfo()
+        this.setData({ statusBarHeight: win.statusBarHeight || 20, dslPending: false, dslMode: false })
+      } catch (_) {
+        this.setData({ dslPending: false, dslMode: false })
+      }
+      this._loadArticles()
       return
     }
     loadTabBoundDslPage(this, '/pkg-content/content-list/content-list').then((ok) => {
@@ -227,8 +255,11 @@ Page({
 
     const sortKey = this.data.sortKey || 'new'
     const catId = this.data.activeCat && this.data.activeCat !== 'all' ? this.data.activeCat : ''
+    const scoped = this._scopedFilter || {}
     const listQuery = { current: 1, size: 30, sortBy: sortKey }
     if (catId) listQuery.categoryId = catId
+    if (scoped.tag) listQuery.tag = scoped.tag
+    if (scoped.contentType) listQuery.contentType = scoped.contentType
 
     const catReq = request.get('/api/v1/mp/content-categories', {}, { auth: false, showError: false })
       .catch(() => [])

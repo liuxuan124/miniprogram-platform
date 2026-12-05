@@ -86,9 +86,9 @@ Component({
         padX: Number.isFinite(padX) ? Math.min(24, Math.max(12, padX)) : 18,
         padBottom: Number.isFinite(padBottom) ? Math.min(24, Math.max(12, padBottom)) : 18,
 
-        // 加入按钮
+        // 加入按钮（区分「加入星球」与「加入微信群」，避免两处都叫加入/去加入）
         showJoinBtn: c.show_join_btn !== false,
-        joinText: c.join_text || '加入',
+        joinText: (c.join_text && c.join_text !== '加入') ? c.join_text : '加入星球',
         joinLink: c.join_link || '/pkg-user/member-center/member-center',
 
         // 切换按钮（此前写死，现由后台开关控制）
@@ -109,7 +109,7 @@ Component({
         // 社群引导条
         showGroupNotice: c.show_group_notice !== false,
         joinRowText: c.join_row_text || JOIN_ROW_DEFAULT,
-        joinRowGo: c.join_row_go || '去加入 ›',
+        joinRowGo: (c.join_row_go && c.join_row_go !== '去加入 ›' && c.join_row_go !== '去加入') ? c.join_row_go : '加入微信群 ›',
         groupActionType: c.group_action_type === 'qrcode' ? 'qrcode' : 'link',
         groupLink: c.group_link || '/pkg-content/join/join',
         groupQrImage: c.group_qr_image || '',
@@ -117,10 +117,9 @@ Component({
         groupModalDesc: c.group_modal_desc || '',
 
         kpiStyle: c.kpi_style === 'plain' ? 'plain' : 'glass',
-        kpis: Array.isArray(c.kpis) && c.kpis.length ? c.kpis : warmPlanet.KPIS,
-        // 只渲染有内容的项：空项在真机上是块空卡片，比不显示更糟。
-        // 与后台 PlanetHeroRenderer.visibleKpis 同规则。
-        visibleKpis: (Array.isArray(c.kpis) && c.kpis.length ? c.kpis : warmPlanet.KPIS)
+        // 非手动模式先不渲染写死假数字（如 27），等接口返回真实统计后再落盘
+        kpis: manual && Array.isArray(c.kpis) && c.kpis.length ? c.kpis : [],
+        visibleKpis: (manual && Array.isArray(c.kpis) && c.kpis.length ? c.kpis : [])
           .filter((k) => k && (String((k && k.value) || '').trim() || String((k && k.label) || '').trim())),
       }
       // 同步落 DEMO，避免 hero 空 KPI 塌陷后再跳
@@ -181,7 +180,16 @@ Component({
           // 游客态不该看到有效期条 —— 开关是后台配的，但内容为空时也别占位
           patch.showExpireNotice = false
         }
-        if (Array.isArray(home.kpis) && home.kpis.length) patch.kpis = home.kpis
+        if (Array.isArray(home.kpis) && home.kpis.length) {
+          const normalizedKpis = home.kpis.map((k) => {
+            if (!k) return k
+            const label = String(k.label || '').trim()
+            return label === '今日新增' ? { ...k, label: '今日星球新增' } : k
+          })
+          patch.kpis = normalizedKpis
+          patch.visibleKpis = normalizedKpis
+            .filter((k) => k && (String((k && k.value) || '').trim() || String((k && k.label) || '').trim()))
+        }
         this.setData(patch)
       }).catch(() => {})
     },

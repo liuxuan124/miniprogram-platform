@@ -21,7 +21,7 @@
 
       <view class="dsl-brand-header__text">
         <!-- 空态：Logo 与标题都空时的占位，避免顶栏塌成 0 高 -->
-        <view wx:if="{{isBlank}}" class="dsl-brand-header__blank">点击配置品牌信息</view>
+        <view wx:if="{{isBlank}}" class="dsl-brand-header__blank">跨境墨太白</view>
         <block wx:else>
           <text class="dsl-brand-header__title" style="{{titleStyle}}">{{titleText}}</text>
           <text wx:if="{{subtitleText}}" class="dsl-brand-header__subtitle" style="{{subtitleStyle}}">{{subtitleText}}</text>

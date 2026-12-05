@@ -46,10 +46,18 @@ function normalizeFile(item) {
   else if (item.minReadLevelName) metaParts.push(item.minReadLevelName)
   else if (!fullyOpen) metaParts.push(canPreview ? '可试读' : '会员专享')
 
-  const previewPct = Number(item.previewPercent || item.previewValue || 20)
-  const previewHint = item.previewMode === 'pages' || item.previewMode === 'page'
-    ? `可看前 ${item.previewValue || 2} 页`
-    : `可看前 2 页 / ${previewPct || 20}%`
+  const previewPages = Number(item.previewPages != null ? item.previewPages : item.previewValue)
+  const previewPct = Number(item.previewPercent || 0)
+  let previewHint = ''
+  if (canPreview) {
+    if (previewPages > 0) {
+      previewHint = `可试读前 ${previewPages} 页`
+    } else if (previewPct > 0) {
+      previewHint = `可试读前 ${previewPct}%`
+    } else {
+      previewHint = '支持在线试读'
+    }
+  }
 
   return {
     id,
@@ -113,6 +121,13 @@ Page({
 
   onLoad(options) {
     this._forceMember = !!(options && (options.member === '1' || options.member === 'true'))
+    // 兼容历史携带 id 进入资料库：直接进入对应资料试读页，避免多跳一层
+    if (options && options.id) {
+      wx.navigateTo({
+        url: '/pkg-content/file-preview/file-preview?id=' + encodeURIComponent(String(options.id)),
+        fail() {},
+      })
+    }
     if (USE_LOCAL_SOURCE || FORCE_LOCAL_DEMO) {
       applyDemoResources(this, this._forceMember)
       return
@@ -138,10 +153,7 @@ Page({
   },
 
   onGoMember() {
-    if (!AuthUtil.isLoggedIn()) {
-      AuthUtil.requireLoginForAction('开通会员', { silent: true })
-      return
-    }
+    // 遵循「先浏览，再登录，再开通」：直接进入会员中心查看权益与方案，实际支付时再登录
     wx.navigateTo({
       url: '/pkg-user/member-center/member-center',
       fail: () => {

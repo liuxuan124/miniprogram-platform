@@ -15,8 +15,8 @@
     <view class="wx-gallery-zone">
       <swiper
         class="wx-gallery"
-        current="{{galleryIndex}}"
-        circular
+        current="{{swiperCurrent}}"
+        circular="{{galleryCount > 2}}"
         bindchange="onGalleryChange"
       >
         <swiper-item wx:for="{{gallerySlides}}" wx:key="key">
@@ -83,7 +83,7 @@
 
   <!-- ========== 笔记：暖阁图文（prototypes-warm/note.html） ========== -->
   <view class="note-mode theme-xhs theme-xhs {{isWarmNote ? 'note-mode--warm' : ''}}" wx:elif="{{isNote}}">
-    <view class="n-topbar" style="padding-top: {{statusBarHeight + 8}}px;">
+    <view class="n-topbar" style="padding-top: {{statusBarHeight + 8}}px; padding-right: {{capsuleRight}}px;">
       <view class="n-topbar__bk" bindtap="onBack">‹</view>
       <image wx:if="{{authorAvatar}}" class="n-topbar__av warm-ph" src="{{authorAvatar}}" mode="aspectFill" />
       <view wx:else class="n-topbar__av n-topbar__av--txt">{{authorInitial}}</view>
@@ -101,8 +101,8 @@
       <swiper
         class="n-gallery"
         style="height: {{galleryHeight}}rpx;"
-        circular
-        current="{{galleryIndex}}"
+        circular="{{galleryCount > 2}}"
+        current="{{swiperCurrent}}"
         bindchange="onGalleryChange"
       >
         <swiper-item wx:for="{{gallerySlides}}" wx:key="key">

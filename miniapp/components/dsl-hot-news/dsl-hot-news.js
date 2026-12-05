@@ -33,21 +33,44 @@ function normalizeItem(item, index) {
   }
 }
 
-function resolveDateParts(config) {
+function getTodayKey() {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function resolveDateParts(config, displayList) {
   const mode = (config && config.date_mode) || 'today'
   if (mode === 'none') {
-    return { dateMonth: '', dateDay: '', dateWeek: '', showDateBadge: false }
+    return { dateMonth: '', dateDay: '', dateWeek: '', showDateBadge: false, isTodayContent: false }
   }
   let d = new Date()
+  let isTodayContent = true
   if (mode === 'fixed' && config && config.header_date) {
     const parsed = new Date(String(config.header_date).replace(/-/g, '/'))
     if (!Number.isNaN(parsed.getTime())) d = parsed
+  } else if (Array.isArray(displayList) && displayList.length) {
+    // 以列表最新一条内容的真实发布日期为准，避免把历史文章标为客户端“今日”
+    const todayKey = getTodayKey()
+    let latestKey = ''
+    displayList.forEach((it) => {
+      const k = dayKey(it && (it.publishedAt || it.meta))
+      if (k && (!latestKey || k > latestKey)) latestKey = k
+    })
+    if (latestKey) {
+      isTodayContent = latestKey === todayKey
+      const parsed = new Date(latestKey.replace(/-/g, '/'))
+      if (!Number.isNaN(parsed.getTime())) d = parsed
+    }
   }
   return {
     dateMonth: String(d.getMonth() + 1),
     dateDay: String(d.getDate()),
     dateWeek: WEEKDAYS[d.getDay()] || '',
     showDateBadge: true,
+    isTodayContent,
   }
 }
 
@@ -208,7 +231,8 @@ Component({
       const moreColor = cfg.more_color || '#5B6CFF'
       const gapRaw = Number(cfg.item_gap)
       const gap = Number.isFinite(gapRaw) ? Math.max(0, Math.min(gapRaw, 32)) : 10
-      const dateParts = resolveDateParts(cfg)
+      const displayData = prepareList(runtimeData, cfg)
+      const dateParts = resolveDateParts(cfg, displayData)
       const layout = resolveLayout(cfg)
       const headerPlain = !!cfg.header_plain
       const useUnifiedCard = headerPlain || layout === 'number'
@@ -220,11 +244,32 @@ Component({
       const rawPrefix = String(cfg.prefix_icon || 'star')
       const prefixMode = ['star', 'number', 'dot', 'fire', 'none'].indexOf(rawPrefix) >= 0 ? rawPrefix : 'star'
 
+      // 非当日内容不称「今日」，避免过期内容误导用户
+      let titleText = String(cfg.title || '最新快讯').trim() || '最新快讯'
+      if (displayData.length && dateParts.isTodayContent === false && titleText.indexOf('今日') >= 0) {
+        titleText = titleText.replace(/今日/g, '最新')
+      }
+
+      // 构建快讯列表直达链接：携带 from=hot_news 与快讯数据源筛选条件，避免落入无关内容 Tab
+      const ds = cfg.data_source || {}
+      const dsq = { ...(ds.query || {}), ...(ds.params || {}) }
+      const rawMoreLink = String(cfg.more_link || '').trim()
+      let resolvedMoreLink = rawMoreLink
+      if (!rawMoreLink || rawMoreLink === '/pkg-content/content-list/content-list' || rawMoreLink === '/pages/discover/discover') {
+        const params = [`from=hot_news`, `title=${encodeURIComponent(titleText)}`]
+        const catId = dsq.category_id || dsq.categoryId
+        if (catId) params.push(`categoryId=${encodeURIComponent(String(catId))}`)
+        if (dsq.tag) params.push(`tag=${encodeURIComponent(String(dsq.tag))}`)
+        const ctype = dsq.content_type || dsq.contentType
+        if (ctype) params.push(`contentType=${encodeURIComponent(String(ctype))}`)
+        resolvedMoreLink = `/pkg-content/content-list/content-list?${params.join('&')}`
+      }
+
       this.setData({
-        titleText: String(cfg.title || '今日精选').trim() || '今日精选',
+        titleText,
         showMore: cfg.show_more !== false,
         moreText: String(cfg.more_text || '查看更多 >').trim() || '查看更多 >',
-        moreLink: String(cfg.more_link || '/pkg-content/content-list/content-list').trim() || '/pkg-content/content-list/content-list',
+        moreLink: resolvedMoreLink,
         titleBoxStyle: `min-width:${titleWidth}%;max-width:100%;border-radius:${titleRadius * 2}rpx;`,
         titleBgStyle: `opacity:${opacityPct / 100};background:linear-gradient(180deg, ${from} 0%, ${to} 100%);border-radius:${titleRadius * 2}rpx;`,
         contentStyle,
@@ -233,7 +278,7 @@ Component({
         layout,
         useUnifiedCard,
         showCover: cfg.show_cover !== false,
-        displayData: prepareList(runtimeData, cfg),
+        displayData,
         // 前缀图标（2026-10-06）：number 由下标渲染（wxml 里 index+1），其余给字形
         prefixMode: prefixMode,
         prefixText: prefixMode === 'number' || prefixMode === 'none' ? '' : (PREFIX_GLYPHS[prefixMode] || '★'),

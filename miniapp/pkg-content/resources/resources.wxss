@@ -10,7 +10,8 @@
   position: sticky;
   top: 0;
   z-index: 12;
-  background: linear-gradient(180deg, #fbeeda, #fdf6ec 92%);
+  background: #fdf6ec;
+  border-bottom: 1rpx solid rgba(194, 65, 12, 0.08);
   padding-top: 8rpx;
 }
 
@@ -62,7 +63,7 @@
 }
 
 .rs-gate {
-  margin: 4rpx 32rpx 0;
+  margin: 20rpx 32rpx 0;
   border-radius: 36rpx;
   padding: 28rpx 30rpx;
   display: flex;

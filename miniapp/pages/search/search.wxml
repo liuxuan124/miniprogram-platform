@@ -2,7 +2,6 @@
 <page-meta page-style="{{themePageStyle}}" />
 <view class="search-page {{searchCfg.template === 'simple' ? 'is-simple' : ''}} {{searchCfg.template === 'rich' ? 'is-rich' : ''}}">
   <view class="search-bar">
-    <view class="back" bindtap="goBack">‹</view>
     <input
       class="input"
       focus="{{true}}"
@@ -35,7 +34,7 @@
         <view
           wx:for="{{hotKeywords}}"
           wx:key="*this"
-          class="hot-item {{index < 2 ? 'fire' : ''}}"
+          class="hot-item"
           data-kw="{{item}}"
           bindtap="tapKeyword"
         >{{item}}</view>
@@ -107,6 +106,7 @@
         class="result-item"
         data-type="{{item.type}}"
         data-id="{{item.id}}"
+        data-path="{{item.path}}"
         bindtap="openResult"
       >
         <image wx:if="{{item.cover}}" class="cover" src="{{item.cover}}" mode="aspectFill" lazy-load />

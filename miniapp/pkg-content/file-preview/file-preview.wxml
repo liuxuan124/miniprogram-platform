@@ -33,15 +33,18 @@
   </block>
 
   <block wx:else>
+    <!-- 加载中占位，避免位图或文字试读拉取期间闪现空白 -->
+    <view class="fp-empty" wx:if="{{imgLoading || loadingPapers}}">正在加载试读页…</view>
+
     <!-- 位图预览：PDF 原页 1:1 渲染成图片，左右滑动翻页。视觉 100% 保真（配色/图表/表格全保留），
          优先于下面的文字版；非 PDF 或渲染失败时自动回退文字版。 -->
-    <block wx:if="{{imgPages && imgPages.length}}">
+    <block wx:elif="{{imgPages && imgPages.length}}">
       <view class="fp-imgwrap {{locked ? 'fp-imgwrap--blur' : ''}}">
         <swiper class="fp-swiper" current="{{imgIndex}}" bindchange="onImgSwiper"
                 circular="{{false}}" duration="220">
           <swiper-item wx:for="{{imgPages}}" wx:key="no">
             <image class="fp-img" src="{{item.url}}" mode="widthFix"
-                   data-no="{{item.no}}" />
+                   data-no="{{item.no}}" binderror="onImgError" />
           </swiper-item>
         </swiper>
         <view class="fp-img__bar">
@@ -100,23 +103,23 @@
       <view class="fp-trial__p" wx:if="{{pageCount}}">全文共 {{pageCount}} 页，开通后可查看完整内容与下载</view>
       <view class="fp-trial__p" wx:else>开通后可查看完整内容与下载</view>
       <view class="fp-trial__bar"><view class="fp-trial__fill" style="width:{{trialRatio}}%"></view></view>
-      <view class="fp-trial__meta">试读内容由服务端裁切并加个人水印，仅供判断是否需要开通</view>
+      <view class="fp-trial__meta">试读页已加水印，仅供预览参考</view>
       <view class="fp-trial__acts">
         <view class="warm-btn fp-trial__btn" bindtap="onPrimaryCta">{{primaryCta}}</view>
-        <view class="fp-trial__link" wx:if="{{lockedReason}}" bindtap="onUnlockCta">开通会员看完整版 ›</view>
+        <view class="fp-trial__link" wx:if="{{lockedReason}}" bindtap="onUnlockCta">查看会员权益 ›</view>
       </view>
     </view>
 
-    <view class="fp-empty" wx:else>暂无可预览内容</view>
+    <view class="fp-empty" wx:else>{{locked && !hasTrial ? '当前文件格式暂不支持在线试读，开通会员后可获取完整文件' : '暂无可预览内容'}}</view>
 
     <!-- 锁定遮罩：纸张已渲染时，底部压一层模糊 + 开通卡（对齐原型未解锁态） -->
     <block wx:if="{{locked}}">
       <view class="fp-lockbox">
         <view class="fp-lockbox__ic">🔒</view>
-        <view class="fp-lockbox__h">该资料仅限星球会员查看</view>
-        <view class="fp-lockbox__p">{{lockedReason || '开通会员后可查看完整内容与下载'}}</view>
-        <view class="fp-lockbox__tip" wx:if="{{previewPages}}">当前仅展示前 {{previewPages}} 页，开通后可阅读全文并转发保存</view>
-        <view class="warm-btn fp-lockbox__btn" catchtap="onUnlockCta">开通会员看完整版</view>
+        <view class="fp-lockbox__h">{{hasTrial ? '查看完整版与下载' : '该资料为会员专享'}}</view>
+        <view class="fp-lockbox__p">{{lockedReason || (hasTrial ? '开通会员后可查看完整内容并转发保存' : '当前格式暂不支持在线试读，开通会员后可获取完整文件')}}</view>
+        <view class="fp-lockbox__tip" wx:if="{{previewPages && hasTrial}}">当前可免费试读前 {{previewPages}} 页，开通后可阅读全文</view>
+        <view class="warm-btn fp-lockbox__btn" catchtap="onUnlockCta">查看会员权益</view>
       </view>
     </block>
 
@@ -141,8 +144,8 @@
     <text class="fp-ac__ic">☆</text>
     <text class="fp-ac__lb">收藏</text>
   </view>
-  <view class="warm-btn fp-primary" bindtap="{{sourceContentId ? 'onGoSource' : 'onUnlockCta'}}">
-    {{sourceContentId ? '回到原帖讨论' : (locked ? '解锁后查看' : primaryCta)}}
+  <view class="warm-btn fp-primary" bindtap="{{sourceContentId ? 'onGoSource' : 'onPrimaryCta'}}">
+    {{sourceContentId ? '回到原帖讨论' : primaryCta}}
   </view>
 </view>
 <login-sheet id="global-login-sheet" />

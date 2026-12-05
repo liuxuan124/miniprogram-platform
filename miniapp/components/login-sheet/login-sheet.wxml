@@ -160,7 +160,7 @@
     <view class="privacy-layer__panel">
       <text class="privacy-layer__title">用户隐私保护提示</text>
       <view class="privacy-layer__desc">
-        <text>在使用头像、昵称前，请阅读并同意</text>
+        <text>{{privacyDescPrefix || '在继续登录前，请阅读并同意'}}</text>
         <text class="privacy-layer__link" catchtap="onViewPrivacy">《隐私政策》</text>
         <text>与</text>
         <text class="privacy-layer__link" catchtap="onViewTerms">《用户协议》</text>

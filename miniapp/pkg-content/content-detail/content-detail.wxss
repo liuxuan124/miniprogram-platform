@@ -539,9 +539,10 @@
 
 .n-idx {
   position: absolute;
-  top: 24rpx;
+  top: auto;
+  bottom: 24rpx;
   right: 24rpx;
-  background: rgba(40, 18, 6, 0.5);
+  background: rgba(40, 18, 6, 0.54);
   color: #fff;
   font-size: 22rpx;
   padding: 6rpx 18rpx;
@@ -1718,16 +1719,17 @@ page.is-article.theme-xhs,
   background: var(--xhs-page, #ffffff);
 }
 
-/* 图片左上/右上角标：小红书是「1/9」深色半透明圆角小胶囊 */
+/* 图片右下角页码胶囊：避开电脑端微信顶部窗口控件 */
 .theme-xhs.theme-xhs .n-idx {
-  top: 20rpx;
+  top: auto;
+  bottom: 20rpx;
   right: 20rpx;
   padding: 6rpx 16rpx;
   font-size: 22rpx;
   font-weight: 500;
   color: #fff;
-  background: rgba(0, 0, 0, 0.42);
-  border-radius: 8rpx;
+  background: rgba(0, 0, 0, 0.48);
+  border-radius: 999rpx;
   z-index: 4;
 }
 

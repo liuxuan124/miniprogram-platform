@@ -11,11 +11,17 @@
 }
 
 .dsl-note-feed__tabs-bar {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
   margin-bottom: 16rpx;
 }
 
 .dsl-note-feed__tabs {
+  width: 100%;
+  box-sizing: border-box;
   white-space: nowrap;
+  padding-right: 48rpx;
 }
 
 .dsl-note-feed__tab {
@@ -252,19 +258,44 @@
 .dsl-note-feed__types {
   display: flex;
   align-items: center;
+  gap: 16rpx;
   margin-bottom: 16rpx;
 }
 
-.dsl-note-feed__types-tabs {
-  display: flex;
-  align-items: flex-end;
-  gap: 36rpx;
+.dsl-note-feed__types-scroll-wrap {
+  position: relative;
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dsl-note-feed__types-scroll {
+  width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.dsl-note-feed__types-tabs {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 32rpx;
+  padding-right: 48rpx;
+}
+
+.dsl-note-feed__scroll-fade {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 56rpx;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(253, 246, 236, 0) 0%, rgba(253, 246, 236, 0.92) 85%);
 }
 
 .dsl-note-feed__type {
   position: relative;
-  display: flex;
+  flex: none;
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
   padding: 6rpx 2rpx 10rpx;
@@ -272,6 +303,7 @@
   font-size: 32rpx;
   font-weight: 500;
   line-height: 1.3;
+  white-space: nowrap;
 }
 
 .dsl-note-feed__type.is-active {

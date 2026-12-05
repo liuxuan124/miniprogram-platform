@@ -64,7 +64,7 @@ Page({
             body: data.body,
             userNickname: data.userNickname || '用户',
             createTime: String(data.createTime || '').slice(0, 16).replace('T', ' '),
-            adminName: answer.adminName || '博主',
+            adminName: answer.adminName || '墨太白',
           },
           answerHtml: answer.content || '',
           answerPlain: stripHtml(answer.content || ''),

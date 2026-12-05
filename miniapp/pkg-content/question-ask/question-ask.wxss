@@ -1,3 +1,69 @@
-.ask-page { padding: 24rpx; }
-.ask-input { width: 100%; min-height: 280rpx; background: #fff; border-radius: 16rpx; padding: 20rpx; box-sizing: border-box; font-size: 28rpx; }
-.ask-btn { margin-top: 24rpx; background: #2f5bff; color: #fff; border-radius: 999rpx; }
+.ask-page {
+  min-height: 100vh;
+  padding: 24rpx 28rpx 48rpx;
+  background: #fdf6ec;
+  box-sizing: border-box;
+}
+.ask-rule-card {
+  background: #fffaf3;
+  border: 1rpx solid rgba(194, 65, 12, 0.14);
+  border-radius: 20rpx;
+  padding: 24rpx;
+  margin-bottom: 24rpx;
+}
+.ask-rule-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 10rpx;
+}
+.ask-rule-card__title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #292524;
+}
+.ask-rule-card__badge {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #c2410c;
+  background: rgba(194, 65, 12, 0.1);
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+}
+.ask-rule-card__desc {
+  display: block;
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: #78716c;
+}
+.ask-input {
+  width: 100%;
+  min-height: 300rpx;
+  background: #fffdf9;
+  border: 1rpx solid rgba(120, 72, 40, 0.12);
+  border-radius: 20rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  line-height: 1.6;
+  color: #292524;
+}
+.ask-count {
+  text-align: right;
+  font-size: 22rpx;
+  color: #a8a29e;
+  margin-top: 10rpx;
+}
+.ask-btn {
+  margin-top: 28rpx;
+  background: linear-gradient(135deg, #d97706, #c2410c);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 600;
+  border-radius: 999rpx;
+  border: none;
+}
+.ask-btn::after {
+  border: none;
+}
