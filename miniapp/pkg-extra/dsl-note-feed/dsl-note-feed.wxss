@@ -276,7 +276,7 @@
  * ===================================================================== */
 .dsl-note-feed__nav-wrap {
   box-sizing: border-box;
-  padding: 16rpx 0 8rpx;
+  padding: 10rpx 0 6rpx;
   background: transparent;
 }
 
@@ -286,54 +286,70 @@
   justify-content: space-between;
   gap: 16rpx;
   margin-bottom: 18rpx;
+  background: transparent;
 }
 
-.dsl-note-feed__seg-track {
+/* 一级频道：刊头大字 + 古铜金底条（绝对主视觉，零厚重色块） */
+.dsl-note-feed__head-tabs {
   display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4rpx;
-  padding: 6rpx;
-  border-radius: 999rpx;
-  background: #f3e8d8;
-  border: 1rpx solid rgba(120, 72, 40, 0.10);
+  align-items: flex-end;
+  gap: 38rpx;
 }
 
-.dsl-note-feed__seg-item {
-  height: 54rpx;
-  padding: 0 28rpx;
-  border-radius: 999rpx;
-  display: flex;
+.dsl-note-feed__head-tab {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  font-size: 25rpx;
-  font-weight: 500;
-  color: #6b5443;
-  white-space: nowrap;
-  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  padding: 6rpx 2rpx 14rpx;
+  transition: transform 0.12s ease;
 }
 
-.dsl-note-feed__seg-item.is-pressed {
+.dsl-note-feed__head-tab.is-pressed {
   transform: scale(0.95);
 }
 
-.dsl-note-feed__seg-item.is-active {
-  background: #1f1813;
-  color: #f3d49b;
-  font-weight: 700;
-  box-shadow: 0 4rpx 12rpx rgba(31, 24, 19, 0.16);
+.dsl-note-feed__head-tx {
+  font-size: 30rpx;
+  font-weight: 500;
+  color: #8c7462;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: color 0.16s ease, font-size 0.16s ease;
+}
+
+.dsl-note-feed__head-tab.is-active .dsl-note-feed__head-tx {
+  font-size: 34rpx;
+  font-weight: 800;
+  color: #1f1813;
+}
+
+.dsl-note-feed__head-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 36rpx;
+  height: 6rpx;
+  border-radius: 999rpx;
+  background: #b8824b;
 }
 
 .dsl-note-feed__search-pill {
   flex-shrink: 0;
-  height: 62rpx;
+  height: 58rpx;
   padding: 0 22rpx;
   border-radius: 999rpx;
-  background: #fffaf3;
+  background: #fffbf5;
   border: 1rpx solid rgba(120, 72, 40, 0.14);
   display: inline-flex;
   align-items: center;
   gap: 10rpx;
+  transition: transform 0.12s ease;
+}
+
+.dsl-note-feed__search-pill.is-pressed {
+  transform: scale(0.96);
 }
 
 .dsl-note-feed__search-tx {
@@ -348,41 +364,86 @@
   margin-bottom: 18rpx;
 }
 
+/* 二级分类：收起态 4 列单行（前 3 项 + 更多 ▾）；展开态 3 列规整满行（9 项刚好 3×3 无孤项） */
 .dsl-note-feed__cat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12rpx;
 }
 
+.dsl-note-feed__cat-grid.is-expanded {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .dsl-note-feed__cat-tile {
-  height: 60rpx;
+  height: 56rpx;
   padding: 0 10rpx;
   box-sizing: border-box;
-  border-radius: 16rpx;
-  background: #fffaf3;
-  border: 1rpx solid rgba(120, 72, 40, 0.12);
-  color: #6b5443;
+  border-radius: 14rpx;
+  background: rgba(255, 251, 245, 0.85);
+  border: 1rpx solid rgba(120, 72, 40, 0.11);
+  color: #7a6352;
   font-size: 23rpx;
-  font-weight: 500;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
 
 .dsl-note-feed__cat-tile.is-pressed {
   transform: scale(0.96);
 }
 
+/* 二级选中态：温润浅暖金底 + 古铜金细描边 + 深棕粗字，绝不与一级抢戏 */
 .dsl-note-feed__cat-tile.is-active {
-  background: #1f1813;
-  border-color: #1f1813;
-  color: #f3d49b;
+  background: #efe0cb;
+  border-color: rgba(184, 130, 75, 0.55);
+  color: #7a4415;
   font-weight: 700;
-  box-shadow: 0 4rpx 10rpx rgba(31, 24, 19, 0.14);
+  box-shadow: none;
+}
+
+.dsl-note-feed__cat-more {
+  height: 56rpx;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+  border-radius: 14rpx;
+  background: transparent;
+  border: 1rpx dashed rgba(139, 98, 62, 0.32);
+  color: #8c5a2b;
+  font-size: 22rpx;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: transform 0.12s ease;
+}
+
+.dsl-note-feed__cat-more.is-pressed {
+  transform: scale(0.96);
+}
+
+.dsl-note-feed__cat-collapse {
+  margin-top: 12rpx;
+  height: 48rpx;
+  border-radius: 12rpx;
+  border: 1rpx dashed rgba(139, 98, 62, 0.28);
+  color: #8c5a2b;
+  font-size: 22rpx;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+
+.dsl-note-feed__cat-collapse.is-pressed {
+  transform: scale(0.98);
 }
 
 .dsl-note-feed__types-scroll-wrap {
@@ -565,11 +626,11 @@
   padding: 0;
 }
 
-/* ---------- 顶部大 Tab：笔记 / 长文 / 好物 ---------- */
+/* ---------- 顶部大 Tab：全部 / 笔记 / 长文（与暖米宣纸融合，彻底去掉灰白底条） ---------- */
 .dsl-note-feed.dsl-note-feed--xhs .dsl-note-feed__types {
-  background: #f7f7f7;
-  padding: 8rpx 0 4rpx;
-  margin-bottom: 8rpx;
+  background: transparent;
+  padding: 4rpx 0 0;
+  margin-bottom: 18rpx;
 }
 
 .dsl-note-feed.dsl-note-feed--xhs .dsl-note-feed__type {

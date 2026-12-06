@@ -449,6 +449,7 @@ Component({
     footerText: '',
     showCategoryTabs: false,
     categoryTabs: [],
+    catExpanded: false,
     activeTabId: '',
     activeTabStyle: '',
     layout: 'masonry',
@@ -918,6 +919,10 @@ Component({
 
     onTapSearch() {
       executeAction({ type: 'page', path: '/pages/search/search' })
+    },
+
+    onToggleCatExpand() {
+      this.setData({ catExpanded: !this.data.catExpanded })
     },
 
     onTapTab(e) {

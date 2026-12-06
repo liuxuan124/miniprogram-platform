@@ -8,38 +8,56 @@
     空值时为空串 → 继续走 wxss 原样式 → 旧页面外观零变化。
   -->
   <view wx:if="{{showTypeTabs || showCategoryTabs}}" class="dsl-note-feed__nav-wrap">
-    <!-- 第一行：暖黑金分段器（全部 / 笔记 / 长文） + 右侧轻量搜索胶囊 -->
+    <!-- 第一行（一级主视觉）：刊头大字 + 古铜金底条 + 右侧轻量搜索胶囊 -->
     <view wx:if="{{showTypeTabs}}" class="dsl-note-feed__types">
-      <view class="dsl-note-feed__seg-track">
+      <view class="dsl-note-feed__head-tabs">
         <view
           wx:for="{{typeTabs}}"
           wx:key="label"
-          class="dsl-note-feed__seg-item {{activeType === index ? 'is-active' : ''}}"
+          class="dsl-note-feed__head-tab {{activeType === index ? 'is-active' : ''}}"
           hover-class="is-pressed"
           hover-stay-time="80"
           data-index="{{index}}"
           catchtap="onTapType"
-        >{{item.label}}</view>
+        >
+          <text class="dsl-note-feed__head-tx">{{item.label}}</text>
+          <view wx:if="{{activeType === index}}" class="dsl-note-feed__head-bar" />
+        </view>
       </view>
-      <view wx:if="{{showSearch}}" class="dsl-note-feed__search-pill" catchtap="onTapSearch">
+      <view wx:if="{{showSearch}}" class="dsl-note-feed__search-pill" hover-class="is-pressed" hover-stay-time="80" catchtap="onTapSearch">
         <view class="dsl-note-feed__search-lens" />
         <text class="dsl-note-feed__search-tx">搜索</text>
       </view>
     </view>
 
-    <!-- 第二行：4 列规整轻网格分类（与星球页同源，彻底无横向滚动条与截断） -->
-    <view wx:if="{{showCategoryTabs}}" class="dsl-note-feed__tabs-bar">
-      <view class="dsl-note-feed__cat-grid">
+    <!-- 第二行（二级轻辅助）：默认 1 行（前 3 项 + 更多 ▾），展开后 3 列规整满行，浅暖金轻选中态绝不抢一级风头 -->
+    <view wx:if="{{showCategoryTabs && categoryTabs.length}}" class="dsl-note-feed__tabs-bar">
+      <view class="dsl-note-feed__cat-grid {{catExpanded ? 'is-expanded' : ''}}">
+        <block wx:for="{{categoryTabs}}" wx:key="id">
+          <view
+            wx:if="{{catExpanded || categoryTabs.length <= 4 || index < 3}}"
+            class="dsl-note-feed__cat-tile {{activeTabId === item.id ? 'is-active' : ''}}"
+            hover-class="is-pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            catchtap="onTapTab"
+          >{{item.name}}</view>
+        </block>
         <view
-          wx:for="{{categoryTabs}}"
-          wx:key="id"
-          class="dsl-note-feed__cat-tile {{activeTabId === item.id ? 'is-active' : ''}}"
+          wx:if="{{!catExpanded && categoryTabs.length > 4}}"
+          class="dsl-note-feed__cat-more"
           hover-class="is-pressed"
           hover-stay-time="80"
-          data-id="{{item.id}}"
-          catchtap="onTapTab"
-        >{{item.name}}</view>
+          catchtap="onToggleCatExpand"
+        >更多 ▾</view>
       </view>
+      <view
+        wx:if="{{catExpanded && categoryTabs.length > 4}}"
+        class="dsl-note-feed__cat-collapse"
+        hover-class="is-pressed"
+        hover-stay-time="80"
+        catchtap="onToggleCatExpand"
+      >收起分类 ▴</view>
     </view>
   </view>
 
