@@ -23,7 +23,7 @@
           data-joined="{{true}}"
           bindtap="onPick"
         >
-          <text class="pss-li__ic">{{item.emoji || '🪐'}}</text>
+          <text class="pss-li__ic">✦</text>
           <view class="pss-li__m">
             <text class="pss-li__t">{{item.title}}</text>
             <text class="pss-li__d">{{item.membersLabel || item.subtitle}}</text>
@@ -42,12 +42,12 @@
           data-joined="{{false}}"
           bindtap="onPick"
         >
-          <text class="pss-li__ic">{{item.emoji || '🪐'}}</text>
+          <text class="pss-li__ic">✦</text>
           <view class="pss-li__m">
             <text class="pss-li__t">{{item.title}}</text>
             <text class="pss-li__d">{{item.subtitle}}</text>
           </view>
-          <text class="pss-li__go pss-li__go--ghost">去加入</text>
+          <text class="pss-li__go pss-li__go--ghost">加入星球</text>
         </view>
       </block>
 

@@ -10,17 +10,18 @@
   padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
 }
 
-/* pick 态引导头：深色渐变，压住首屏 */
+/* pick 态引导头：与全站一致的暖黑金尊享渐变 */
 .pcl-lead {
   margin: -28rpx -32rpx 24rpx;
   padding: 40rpx 32rpx 36rpx;
-  color: #fff;
-  background: linear-gradient(150deg, #7c2d12 0%, #b45309 55%, #d97706 100%);
+  color: #f7e7cc;
+  background: linear-gradient(145deg, #2b221b 0%, #1f1813 52%, #14100d 100%);
 }
 .pcl-lead__t {
   display: block;
-  font-size: 44rpx;
-  font-weight: 800;
+  font-size: 42rpx;
+  font-weight: 700;
+  color: #fff5e4;
   letter-spacing: -0.02em;
 }
 .pcl-lead__s {
@@ -28,7 +29,7 @@
   margin-top: 10rpx;
   font-size: 24rpx;
   line-height: 1.7;
-  color: rgba(255, 255, 255, 0.88);
+  color: #cbb696;
 }
 
 .pcl-hd { margin-bottom: 28rpx; }
@@ -53,79 +54,86 @@
 }
 
 .pcl-card {
-  margin-bottom: 22rpx;
-  padding: 28rpx 26rpx;
-  border-radius: 28rpx;
-  background: #fffaf3;
-  border: 1rpx solid rgba(120, 72, 40, 0.12);
-  box-shadow: 0 10rpx 28rpx rgba(140, 80, 30, 0.06);
+  margin-bottom: 24rpx;
+  padding: 32rpx 30rpx 28rpx;
+  border-radius: 32rpx;
+  color: #f7e7cc;
+  background: linear-gradient(145deg, #2b221b 0%, #1f1813 52%, #14100d 100%);
+  border: 1rpx solid rgba(214, 176, 114, 0.25);
+  box-shadow: 0 16rpx 40rpx rgba(32, 18, 8, 0.18);
 }
 
 .pcl-card--primary {
-  background: linear-gradient(135deg, #ea580c, #c2410c);
-  border: none;
-  color: #fff;
-  box-shadow: 0 14rpx 32rpx rgba(194, 65, 12, 0.28);
+  background: linear-gradient(145deg, #33271e 0%, #231a14 52%, #16110d 100%);
+  border: 1rpx solid rgba(243, 212, 155, 0.45);
+  color: #fff5e4;
+  box-shadow: 0 18rpx 44rpx rgba(32, 18, 8, 0.24);
 }
 
 .pcl-card__rw {
   display: flex;
   align-items: flex-start;
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
-.pcl-card__ic { font-size: 40rpx; line-height: 1.2; }
+.pcl-card__ic { font-size: 28rpx; color: #f3d49b; line-height: 1.4; flex-shrink: 0; }
 .pcl-card__meta { flex: 1; min-width: 0; }
 .pcl-card__title {
   display: block;
-  font-size: 30rpx;
-  font-weight: 750;
-  line-height: 1.35;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #fff5e4;
+  line-height: 1.3;
 }
-.pcl-card--primary .pcl-card__title { color: #fff; }
+.pcl-card--primary .pcl-card__title { color: #fff5e4; }
 .pcl-card__sb {
   display: block;
   margin-top: 8rpx;
   font-size: 22rpx;
-  color: #6b5443;
+  color: #cbb696;
   line-height: 1.45;
 }
-.pcl-card--primary .pcl-card__sb { color: rgba(255, 255, 255, 0.86); }
+.pcl-card--primary .pcl-card__sb { color: #d6c2a5; }
 
 .pcl-card__badge {
   flex-shrink: 0;
   font-size: 20rpx;
-  padding: 6rpx 14rpx;
+  font-weight: 600;
+  padding: 6rpx 16rpx;
   border-radius: 999rpx;
-  background: #f5e8d8;
-  color: #c2410c;
+  background: rgba(243, 212, 155, 0.16);
+  border: 1rpx solid rgba(243, 212, 155, 0.28);
+  color: #f3d49b;
 }
 .pcl-card__badge--gray {
-  background: #f0eae2;
-  color: #8b7a6b;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e2d1b6;
 }
 .pcl-card--primary .pcl-card__badge {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: linear-gradient(135deg, #f3d49b, #d9aa63);
+  border-color: transparent;
+  color: #1f160f;
 }
 
 /* 星球人数 / 今日动态 */
 .pcl-card__n {
-  margin-top: 10rpx;
+  margin-top: 12rpx;
   display: flex;
   align-items: center;
   font-size: 22rpx;
-  color: #a1897a;
+  color: #b9a487;
 }
 .pcl-dot {
   margin: 0 10rpx;
-  color: #c9b6a5;
+  color: rgba(243, 212, 155, 0.45);
 }
-.pcl-card--primary .pcl-card__n { color: rgba(255, 255, 255, 0.82); }
+.pcl-card--primary .pcl-card__n { color: #cbb696; }
 
 /* pick 态：卖点三条，帮用户判断该选哪颗 */
 .pcl-card__hl {
-  padding: 2rpx 26rpx 20rpx;
+  padding: 16rpx 0 4rpx;
   display: flex;
   flex-direction: column;
   gap: 10rpx;
@@ -145,47 +153,51 @@
   min-width: 0;
   font-size: 22rpx;
   line-height: 1.5;
-  color: #6b5443;
+  color: #d6c2a5;
 }
-.pcl-card--primary .pcl-card__htx { color: rgba(255, 255, 255, 0.9); }
+.pcl-card--primary .pcl-card__htx { color: #e8dcc8; }
 
 .pcl-card__ft {
-  margin-top: 22rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.08);
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 16rpx;
 }
-.pcl-card__num { font-size: 22rpx; color: #6b5443; }
-.pcl-card--primary .pcl-card__num { color: rgba(255, 255, 255, 0.88); }
 .pcl-card__acts {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 18rpx;
   flex-shrink: 0;
 }
 .pcl-card__set {
   font-size: 22rpx;
-  font-weight: 650;
-  color: #c2410c;
-  padding: 8rpx 16rpx;
+  font-weight: 600;
+  color: #f3d49b;
+  padding: 10rpx 22rpx;
   border-radius: 999rpx;
-  background: #f5e8d8;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1rpx solid rgba(243, 212, 155, 0.28);
 }
 .pcl-card__set--ghost {
   background: transparent;
-  border: 1rpx solid #e3c9a8;
+  border: 1rpx solid rgba(243, 212, 155, 0.35);
 }
 .pcl-card--primary .pcl-card__set {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f3d49b;
 }
 .pcl-card__today {
-  font-size: 22rpx;
-  font-weight: 650;
-  color: #c2410c;
+  font-size: 23rpx;
+  font-weight: 700;
+  color: #1f160f;
+  padding: 10rpx 26rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #f3d49b, #d9aa63);
 }
-.pcl-card--primary .pcl-card__today { color: #fff; }
+.pcl-card--primary .pcl-card__today { color: #1f160f; }
 
 /* pick 态底部出口：吸底，不随内容滚走 */
 .pcl-foot {

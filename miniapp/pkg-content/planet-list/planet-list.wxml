@@ -24,7 +24,7 @@
       data-id="{{item.id}}"
       bindtap="onOpenIntro"
     >
-      <text class="pcl-card__ic">{{item.emoji || '🪐'}}</text>
+      <text class="pcl-card__ic">✦</text>
       <view class="pcl-card__meta">
         <text class="pcl-card__title">{{item.title}}</text>
         <text class="pcl-card__sb">{{item.subtitle}}</text>
@@ -47,7 +47,6 @@
     </view>
 
     <view class="pcl-card__ft">
-      <text class="pcl-card__num">{{item.membersLabel || '—'}}</text>
       <view class="pcl-card__acts">
         <!-- ⚠️ 三态互斥，全用 wx:if / wx:elif：
              wx:else 不能跨 </block>（CLI 编译期报 `wx:if not found`） -->

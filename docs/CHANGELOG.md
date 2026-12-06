@@ -1,6 +1,7 @@
 # 产品与工程变更（给 Agent 读）
 
 维护规则：有实质合并或本地已成型功能，**插到当季最上面**，一行够用。季度结束时把当季压成 3～8 条摘要，细节仍以 git / 迁移脚本为准。
+- 2026-12-05 · **同步「我的星球」列表页与星球切换半屏为暖黑金尊享风格（miniapp，上传 v3.13.12；无迁移）**：`pkg-content/planet-list.{wxml,wxss}` 与 `planet-switch-sheet.wxml` 全部切为暖黑金尊享卡 + 暖金星芒 `✦` + 香槟金「去看看 ›」主按钮，并去除列表卡底部重复的成员数展示。
 - 2026-12-05 · **同步首页「我的星球」卡片为暖黑金尊享风格（miniapp，上传 v3.13.11；无迁移）**：`dsl-warm-block.wxml` 与 `styles/warm-home-blocks.wxss` 将首页 `.wh-planet` / `.wh-pcard` 同步为与星球 Tab 一致的深胡桃黑金渐变 + 细金描边 + 香槟金按钮 + 暖金星芒 `✦`（移除旧橙棕渐变与 🪐 emoji）。
 - 2026-12-05 · **首页「平台作者」改为 5 列网格彻底消除 PC 端横向滚动条压字（miniapp，上传 v3.13.10；无迁移）**：`dsl-warm-block.wxml` 与 `styles/warm-home-blocks.wxss` 将 `warm_authors` 从 `<scroll-view scroll-x>` 改为 5 列等宽网格 `.wh-authors-grid`，彻底消除电脑端微信灰色滚动条遮挡作者身份文案的问题。
 - 2026-12-05 · **星球分类栏重构为 4×2 规整轻网格（彻底移除横滑与滚动条）（miniapp，上传 v3.13.9；无迁移）**：`dsl-planet-feed.wxml` 与 `styles/planet-blocks.wxss` 移除 `<scroll-view>` 横向滚动容器，改为 4 列等宽规整网格 `.pl-segs-grid`（选中态暖黑金 `#1f1813` 底 + 香槟金 `#f3d49b` 字，左右与暖黑金头卡严格对齐），所有分类一眼看全、零截断零滚动条。
