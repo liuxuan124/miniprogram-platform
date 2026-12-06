@@ -818,6 +818,8 @@ Component({
       if (!showTypeTabs && showCategoryTabs && !this.data.categoryTabs.length) {
         patch.categoryTabs = [{ id: '', name: '全部分类' }]
       }
+      this._tabCache = new Map()
+      this._reqSeq = (this._reqSeq || 0) + 1
       this.setData(patch)
 
       if (showTypeTabs) {
@@ -833,6 +835,41 @@ Component({
       return this.data.showTypeTabs ? (tabs[this.data.activeType] || tabs[0]) : null
     },
 
+    _cacheKey(typeIdx, tabId) {
+      const t = typeIdx != null ? typeIdx : (this.data.activeType || 0)
+      const c = tabId != null ? String(tabId) : String(this.data.activeTabId || '')
+      return `${t}::${c}`
+    },
+
+    _readCache(key) {
+      if (!this._tabCache) return null
+      const hit = this._tabCache.get(key)
+      if (!hit) return null
+      // 60 秒内直接秒切；过期后回源刷新
+      if (Date.now() - hit.ts > 60000) {
+        this._tabCache.delete(key)
+        return null
+      }
+      return hit
+    },
+
+    _writeCache(key, entry) {
+      if (!this._tabCache) this._tabCache = new Map()
+      this._tabCache.set(key, {
+        displayData: entry.displayData || [],
+        page: entry.page || 1,
+        hasMore: Boolean(entry.hasMore),
+        footerText: entry.footerText || '',
+        localPool: entry.localPool || [],
+        ts: Date.now(),
+      })
+      // 最多保留 24 组筛选缓存，避免内存膨胀
+      if (this._tabCache.size > 24) {
+        const firstKey = this._tabCache.keys().next().value
+        if (firstKey !== undefined) this._tabCache.delete(firstKey)
+      }
+    },
+
     onTapType(e) {
       const idx = Number(e.currentTarget.dataset.index || 0)
       if (idx === this.data.activeType) return
@@ -841,18 +878,42 @@ Component({
 
     _loadByType(idx) {
       const tab = (this.data.typeTabs || [])[idx]
+      const nextLayout = (tab && tab.layout) || this._globalLayout || 'masonry'
+      const cacheKey = this._cacheKey(idx, '')
+      const cached = this._readCache(cacheKey)
+      if (cached) {
+        // 命中缓存：单次 setData 0ms 秒切，并递增 seq 作废在途旧请求
+        this._reqSeq = (this._reqSeq || 0) + 1
+        this._localPool = cached.localPool
+        this.setData({
+          activeType: idx,
+          activeTabId: '',
+          layout: nextLayout,
+          displayData: cached.displayData,
+          page: cached.page,
+          hasMore: cached.hasMore,
+          footerText: cached.footerText,
+          loading: false,
+          loadingMore: false,
+          tabLoading: false,
+        })
+        return
+      }
+      // 未命中缓存：保留旧列表叠加轻柔过渡态，绝不清空 displayData 造成白屏塌陷
       this._localPool = []
+      const hasExisting = (this.data.displayData || []).length > 0
       this.setData({
         activeType: idx,
         activeTabId: '',
         page: 0,
         hasMore: true,
         footerText: '',
-        displayData: [],
-        // 每页展示样式：页签独立配置优先，否则跟随全局
-        layout: (tab && tab.layout) || this._globalLayout || 'masonry',
+        layout: nextLayout,
+        loading: !hasExisting,
+        loadingMore: false,
+        tabLoading: true,
       })
-      this._fetchPage(true, '')
+      this._fetchPage(true, '', { skipPendingSetData: true, cacheKey })
     },
 
     onTapSearch() {
@@ -862,26 +923,49 @@ Component({
     onTapTab(e) {
       const tabId = e.currentTarget.dataset.id == null ? '' : String(e.currentTarget.dataset.id)
       if (tabId === this.data.activeTabId) return
-      this.setData({ activeTabId: tabId })
       this._loadByTab(tabId)
     },
 
     _loadByTab(tabId) {
+      const cacheKey = this._cacheKey(this.data.activeType, tabId)
+      const cached = this._readCache(cacheKey)
+      if (cached) {
+        this._reqSeq = (this._reqSeq || 0) + 1
+        this._localPool = cached.localPool
+        this.setData({
+          activeTabId: tabId,
+          displayData: cached.displayData,
+          page: cached.page,
+          hasMore: cached.hasMore,
+          footerText: cached.footerText,
+          loading: false,
+          loadingMore: false,
+          tabLoading: false,
+        })
+        return
+      }
       this._localPool = []
+      const hasExisting = (this.data.displayData || []).length > 0
       this.setData({
+        activeTabId: tabId,
         page: 0,
         hasMore: true,
         footerText: '',
-        displayData: [],
+        loading: !hasExisting,
+        loadingMore: false,
+        tabLoading: true,
       })
-      this._fetchPage(true, tabId)
+      this._fetchPage(true, tabId, { skipPendingSetData: true, cacheKey })
     },
 
-    _fetchPage(reset, tabId) {
+    _fetchPage(reset, tabId, opts) {
+      const options = opts || {}
       const cfg = this.data.config || {}
       const pageSize = this._pageSize || calcPageSize(cfg)
       const nextPage = reset ? 1 : (this.data.page || 0) + 1
       const tid = tabId != null ? tabId : this.data.activeTabId
+      const cacheKey = options.cacheKey || this._cacheKey(this.data.activeType, tid)
+      const seq = (this._reqSeq = (this._reqSeq || 0) + 1)
       const tab = this._currentTab()
       const mode = tab ? (tab.filter_type || 'all') : 'all'
       // 内容形式：内容类走内容接口；勾了 product 则额外合并商品（单独成页签 / 混排都支持）
@@ -892,18 +976,20 @@ Component({
       // 混排：内容 + 商品同页展示（渲染层早已支持商品卡，仅数据层需合并）
       const isMixedTab = wantProduct && types.length > 0
 
-      if (reset) {
-        this.setData({ loading: true, footerText: '', tabLoading: cfg.show_category_tabs === true })
-      } else {
-        this.setData({ loadingMore: true, footerText: '加载中...' })
+      if (!options.skipPendingSetData) {
+        if (reset) {
+          this.setData({ loading: !(this.data.displayData || []).length, footerText: '', tabLoading: true })
+        } else {
+          this.setData({ loadingMore: true, footerText: '加载中...' })
+        }
       }
 
       if (isProductTab) {
-        this._fetchProductPage(reset, nextPage, pageSize)
+        this._fetchProductPage(reset, nextPage, pageSize, seq, cacheKey)
         return
       }
       if (isMixedTab) {
-        this._fetchMixedPage(reset, tab, mode, types, pageSize)
+        this._fetchMixedPage(reset, tab, mode, types, pageSize, seq, cacheKey)
         return
       }
 
@@ -925,21 +1011,21 @@ Component({
         const cids = ((tab && tab.category_ids) || []).filter((v) => /^\d+$/.test(String(v)))
         if (!cids.length) {
           // 类别未配置/非法：不给脏数据，直接置空
-          this._commitPage({ total: 0 }, reset, nextPage, pageSize, [])
+          this._commitPage({ total: 0 }, reset, nextPage, pageSize, [], cacheKey)
           return
         }
         if (cids.length === 1) params.categoryId = Number(cids[0])
         else params.categoryIds = cids.join(',')
       } else if (mode === 'tag') {
         if (!(tab && tab.tag)) {
-          this._commitPage({ total: 0 }, reset, nextPage, pageSize, [])
+          this._commitPage({ total: 0 }, reset, nextPage, pageSize, [], cacheKey)
           return
         }
         params.tag = tab.tag
       } else if (mode === 'ids') {
         const ids = ((tab && tab.content_ids) || []).slice(0, 50)
         if (!ids.length) {
-          this._commitPage({ total: 0 }, reset, nextPage, pageSize, [])
+          this._commitPage({ total: 0 }, reset, nextPage, pageSize, [], cacheKey)
           return
         }
         idsOrder = ids.map(String)
@@ -953,6 +1039,7 @@ Component({
 
       get('/api/v1/mp/contents', params, { auth: false, showError: false })
         .then((data) => {
+          if (seq !== this._reqSeq) return
           const records = extractRecords(data)
           let mapped = applyListEnhancements(
             records.map((item, index) => normalizeNoteItem(item, index)).filter((item) => item.navigable),
@@ -965,14 +1052,14 @@ Component({
               .filter((item) => pos.has(String(item.id)))
               .sort((a, b) => (pos.get(String(a.id)) || 0) - (pos.get(String(b.id)) || 0))
           }
-          this._commitPage(data, reset, nextPage, pageSize, mapped)
-          if (idsOrder && reset) this.setData({ hasMore: false })
+          this._commitPage(data, reset, nextPage, pageSize, mapped, cacheKey, Boolean(idsOrder && reset))
         })
         .catch(() => {
+          if (seq !== this._reqSeq) return
           if (reset || !this._localPool || !this._localPool.length) {
             this._localPool = this._buildLocalPool(this.data.runtimeData, tid)
           }
-          this._sliceLocal(reset, nextPage, pageSize)
+          this._sliceLocal(reset, nextPage, pageSize, cacheKey)
         })
     },
 
@@ -1013,7 +1100,7 @@ Component({
      * 两个接口各自独立分页，无法全局精确分页，故各取「合并后够用」的量后按时间戳重排，
      * 结果进本地池按 pageSize 切片。商品只有几十条，误差可接受。
      */
-    _fetchMixedPage(reset, tab, mode, contentTypes, pageSize) {
+    _fetchMixedPage(reset, tab, mode, contentTypes, pageSize, seq, cacheKey) {
       const cfg = this.data.config || {}
       const sortKey = (tab && tab.sort) || 'new'
       // 各取 3 倍量：合并重排后仍够铺满若干页
@@ -1034,21 +1121,21 @@ Component({
       const cids = mode === 'category' ? ((tab && tab.category_ids) || []).filter((v) => /^\d+$/.test(String(v))) : []
       if (mode === 'category') {
         if (!cids.length) {
-          this._commitPage({ total: 0 }, reset, 1, pageSize, [])
+          this._commitPage({ total: 0 }, reset, 1, pageSize, [], cacheKey)
           return
         }
         if (cids.length === 1) cParams.categoryId = Number(cids[0])
         else cParams.categoryIds = cids.join(',')
       } else if (mode === 'tag') {
         if (!(tab && tab.tag)) {
-          this._commitPage({ total: 0 }, reset, 1, pageSize, [])
+          this._commitPage({ total: 0 }, reset, 1, pageSize, [], cacheKey)
           return
         }
         cParams.tag = tab.tag
       } else if (mode === 'ids') {
         const ids = ((tab && tab.content_ids) || []).slice(0, 50)
         if (!ids.length) {
-          this._commitPage({ total: 0 }, reset, 1, pageSize, [])
+          this._commitPage({ total: 0 }, reset, 1, pageSize, [], cacheKey)
           return
         }
         cParams.ids = ids.join(',')
@@ -1080,24 +1167,27 @@ Component({
       }
 
       Promise.all(tasks).then((lists) => {
+        if (seq !== this._reqSeq) return
         const merged = mergeByTimestamp(lists, sortKey)
         this._localPool = merged
-        this._sliceLocal(reset, reset ? 1 : (this.data.page || 0) + 1, pageSize)
+        this._sliceLocal(reset, reset ? 1 : (this.data.page || 0) + 1, pageSize, cacheKey)
       })
     },
 
-    _fetchProductPage(reset, nextPage, pageSize) {
+    _fetchProductPage(reset, nextPage, pageSize, seq, cacheKey) {
       get('/api/v1/mp/products', {
         current: nextPage,
         size: pageSize,
         status: 'on_sale',
       }, { auth: false, showError: false })
         .then((data) => {
+          if (seq !== this._reqSeq) return
           const records = extractRecords(data)
           const mapped = records.map((item) => normalizeProductItem(item)).filter((item) => item.navigable)
-          this._commitPage(data, reset, nextPage, pageSize, mapped)
+          this._commitPage(data, reset, nextPage, pageSize, mapped, cacheKey)
         })
         .catch(() => {
+          if (seq !== this._reqSeq) return
           this.setData({
             displayData: reset ? [] : this.data.displayData,
             loading: false,
@@ -1108,11 +1198,21 @@ Component({
         })
     },
 
-    _commitPage(data, reset, nextPage, pageSize, mapped) {
+    _commitPage(data, reset, nextPage, pageSize, mapped, cacheKey, forceNoMore) {
       const cfg = this.data.config || {}
       const incoming = decorateCovers(mapped, cfg)
       const merged = reset ? incoming : decorateCovers((this.data.displayData || []).concat(incoming), cfg)
-      const hasMore = resolveHasMore(data, nextPage, pageSize, mapped.length)
+      const hasMore = forceNoMore ? false : resolveHasMore(data, nextPage, pageSize, mapped.length)
+      const footerText = hasMore ? '' : (merged.length ? '没有更多了' : '')
+      if (cacheKey) {
+        this._writeCache(cacheKey, {
+          displayData: merged,
+          page: nextPage,
+          hasMore,
+          footerText,
+          localPool: this._localPool || [],
+        })
+      }
       this.setData({
         displayData: merged,
         page: nextPage,
@@ -1120,7 +1220,7 @@ Component({
         loading: false,
         loadingMore: false,
         tabLoading: false,
-        footerText: hasMore ? '' : (merged.length ? '没有更多了' : ''),
+        footerText,
       })
     },
 
@@ -1135,7 +1235,7 @@ Component({
       })
     },
 
-    _sliceLocal(reset, nextPage, pageSize) {
+    _sliceLocal(reset, nextPage, pageSize, cacheKey) {
       const cfg = this.data.config || {}
       const pool = this._localPool || []
       const start = (nextPage - 1) * pageSize
@@ -1145,6 +1245,16 @@ Component({
         cfg,
       )
       const hasMore = start + pageSize < pool.length
+      const footerText = hasMore ? '' : (merged.length ? '没有更多了' : '')
+      if (cacheKey) {
+        this._writeCache(cacheKey, {
+          displayData: merged,
+          page: nextPage,
+          hasMore,
+          footerText,
+          localPool: pool,
+        })
+      }
       this.setData({
         displayData: merged,
         page: nextPage,
@@ -1152,7 +1262,7 @@ Component({
         loading: false,
         loadingMore: false,
         tabLoading: false,
-        footerText: hasMore ? '' : (merged.length ? '没有更多了' : ''),
+        footerText,
       })
     },
 

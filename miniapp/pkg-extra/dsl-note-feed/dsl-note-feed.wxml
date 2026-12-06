@@ -15,6 +15,8 @@
           wx:for="{{typeTabs}}"
           wx:key="label"
           class="dsl-note-feed__seg-item {{activeType === index ? 'is-active' : ''}}"
+          hover-class="is-pressed"
+          hover-stay-time="80"
           data-index="{{index}}"
           catchtap="onTapType"
         >{{item.label}}</view>
@@ -32,6 +34,8 @@
           wx:for="{{categoryTabs}}"
           wx:key="id"
           class="dsl-note-feed__cat-tile {{activeTabId === item.id ? 'is-active' : ''}}"
+          hover-class="is-pressed"
+          hover-stay-time="80"
           data-id="{{item.id}}"
           catchtap="onTapTab"
         >{{item.name}}</view>
@@ -39,7 +43,7 @@
     </view>
   </view>
 
-  <view wx:if="{{layout === 'wechat'}}" class="dsl-note-feed__wechat-row" style="{{listStyle}}">
+  <view wx:if="{{layout === 'wechat'}}" class="dsl-note-feed__wechat-row {{tabLoading ? 'is-switching' : ''}}" style="{{listStyle}}">
     <scroll-view class="dsl-note-feed__wechat-scroll" scroll-x enhanced show-scrollbar="{{false}}">
       <view
         wx:for="{{displayData}}"
@@ -71,7 +75,7 @@
   </view>
 
   <!-- 单列列表：横卡（封面左 + 标题摘要右），适合长文/动态 -->
-  <view wx:elif="{{layout === 'list'}}" class="dsl-note-feed__list" style="{{listStyle}}">
+  <view wx:elif="{{layout === 'list'}}" class="dsl-note-feed__list {{tabLoading ? 'is-switching' : ''}}" style="{{listStyle}}">
     <view
       wx:for="{{displayData}}"
       wx:key="id"
@@ -114,7 +118,7 @@
     </view>
   </view>
 
-  <view wx:else class="dsl-note-feed__masonry" style="{{listStyle}}">
+  <view wx:else class="dsl-note-feed__masonry {{tabLoading ? 'is-switching' : ''}}" style="{{listStyle}}">
     <view
       wx:for="{{displayData}}"
       wx:key="id"
