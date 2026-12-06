@@ -86,7 +86,7 @@
           <text class="field-picker-value {{formValues[item.key || item.name] ? '' : 'placeholder'}}">
             {{formValues[item.key || item.name] || item.placeholder || '请选择日期'}}
           </text>
-          <text class="field-picker-arrow">&#10095;</text>
+          <text class="field-picker-arrow">›</text>
         </view>
       </picker>
 
@@ -102,7 +102,7 @@
           <text class="field-picker-value {{formValues[item.key || item.name] ? '' : 'placeholder'}}">
             {{formValues[item.key || item.name] || item.placeholder || '请选择时间'}}
           </text>
-          <text class="field-picker-arrow">&#10095;</text>
+          <text class="field-picker-arrow">›</text>
         </view>
       </picker>
 
@@ -129,7 +129,7 @@
               data-key="{{item.key || item.name}}"
               data-index="{{imgIdx}}"
               catchtap="onDeleteImage"
-            >&#10005;</view>
+            >✕</view>
           </view>
           <!-- 添加按钮 -->
           <view
@@ -201,7 +201,7 @@
           <text class="field-picker-value {{formValues[item.key || item.name] ? '' : 'placeholder'}}">
             {{formValues[item.key || item.name] || item.placeholder || '请选择'}}
           </text>
-          <text class="field-picker-arrow">&#10095;</text>
+          <text class="field-picker-arrow">›</text>
         </view>
       </picker>
 
@@ -217,7 +217,7 @@
           <text class="field-picker-value {{formValues[item.key || item.name] ? '' : 'placeholder'}}">
             {{formValues[item.key || item.name] || item.placeholder || '请选择地区'}}
           </text>
-          <text class="field-picker-arrow">&#10095;</text>
+          <text class="field-picker-arrow">›</text>
         </view>
       </picker>
     </view>

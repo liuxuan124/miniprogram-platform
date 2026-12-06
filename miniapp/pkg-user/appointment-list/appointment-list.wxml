@@ -4,7 +4,7 @@
   <!-- 搜索栏 -->
   <view class="search-bar">
     <view class="search-input-wrap">
-      <text class="search-icon">&#128269;</text>
+      <text class="search-icon">🔍</text>
       <input
         class="search-input"
         placeholder="搜索服务"
@@ -17,14 +17,14 @@
         class="search-clear"
         wx:if="{{keyword}}"
         catchtap="onSearchClear"
-      >&#10005;</text>
+      >✕</text>
     </view>
   </view>
 
   <!-- 我的预约入口 -->
   <view class="my-entry" bindtap="onMyAppointmentsTap">
     <text class="my-entry-text">我的预约</text>
-    <text class="my-entry-arrow">&#10095;</text>
+    <text class="my-entry-arrow">›</text>
   </view>
 
   <!-- 首次加载：D1 骨架屏 -->

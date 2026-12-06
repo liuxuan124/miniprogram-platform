@@ -63,7 +63,7 @@
     <view class="sort-title">精选商品 <text>{{total || products.length}} 件</text></view>
     <view class="sort-btn" bindtap="onSortToggle">
       <text wx:for="{{sortOptions}}" wx:key="key" wx:if="{{activeSort === item.key}}">{{item.label}}</text>
-      <text class="sort-arrow {{showSortPanel ? 'up' : 'down'}}">&#9660;</text>
+      <text class="sort-arrow {{showSortPanel ? 'up' : 'down'}}">▾</text>
     </view>
   </view>
 

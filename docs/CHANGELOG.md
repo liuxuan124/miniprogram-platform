@@ -1,6 +1,7 @@
 # 产品与工程变更（给 Agent 读）
 
 维护规则：有实质合并或本地已成型功能，**插到当季最上面**，一行够用。季度结束时把当季压成 3～8 条摘要，细节仍以 git / 迁移脚本为准。
+- 2026-12-05 · **清零全库 5 个 WXML 文件中 14 处未解码的 HTML 数字实体乱码（miniapp，上传 v3.13.14；无迁移）**：将 `cart.wxml`、`product-list.wxml`、`appointment-list.wxml`、`form.wxml`、`appointment-calendar.wxml` 中的 `&#10003;` / `&#10005;` / `&#10095;` / `&#9660;` / `&#9664;` / `&#9654;` / `&#128269;` 全部替换为标准 Unicode 字符（`✓ / ✕ / › / ▾ / ◂ / ▸ / 🔍`），修复购物车选中勾显示成「100」、删除按钮显示成「&#10005;」的 Bug。
 - 2026-12-05 · **全站一致性收口：补齐「我的」页统一顶栏、星球介绍/加群页切暖黑金、清除残留 emoji 与资料库/内容列表灰条（miniapp，上传 v3.13.13；无迁移）**：① `pages/mine/mine.wxml` 挂载 `<motai-brand-bar />`，实现 5 大主 Tab 顶栏 100% 统一；② `planet-intro` / `planet-feed` / `join` / `dsl-join-group` 统一暖黑金头卡与单色星芒 `✦`（清除旧橙棕大色块与 🪐/👥）；③ `resources.wxss` 与 `content-list.wxss` 分类栏增加负边距裁剪彻底隐藏 PC 端原生横向灰条。
 - 2026-12-05 · **同步「我的星球」列表页与星球切换半屏为暖黑金尊享风格（miniapp，上传 v3.13.12；无迁移）**：`pkg-content/planet-list.{wxml,wxss}` 与 `planet-switch-sheet.wxml` 全部切为暖黑金尊享卡 + 暖金星芒 `✦` + 香槟金「去看看 ›」主按钮，并去除列表卡底部重复的成员数展示。
 - 2026-12-05 · **同步首页「我的星球」卡片为暖黑金尊享风格（miniapp，上传 v3.13.11；无迁移）**：`dsl-warm-block.wxml` 与 `styles/warm-home-blocks.wxss` 将首页 `.wh-planet` / `.wh-pcard` 同步为与星球 Tab 一致的深胡桃黑金渐变 + 细金描边 + 香槟金按钮 + 暖金星芒 `✦`（移除旧橙棕渐变与 🪐 emoji）。

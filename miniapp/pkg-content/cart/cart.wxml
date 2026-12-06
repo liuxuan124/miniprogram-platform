@@ -14,7 +14,7 @@
         data-index="{{index}}"
         bindtap="onItemSelect"
       >
-        <text wx:if="{{item.selected}}" class="check-mark">&#10003;</text>
+        <text wx:if="{{item.selected}}" class="check-mark">✓</text>
       </view>
 
       <!-- 商品图片 -->
@@ -55,7 +55,7 @@
         class="item-delete"
         data-index="{{index}}"
         bindtap="onItemDelete"
-      >&#10005;</view>
+      >✕</view>
     </view>
   </view>
 
@@ -81,7 +81,7 @@
   <view class="bottom-bar" wx:if="{{!isEmpty && !loading}}">
     <view class="select-all" bindtap="onSelectAll">
       <view class="item-check {{isAllSelected ? 'checked' : ''}}">
-        <text wx:if="{{isAllSelected}}" class="check-mark">&#10003;</text>
+        <text wx:if="{{isAllSelected}}" class="check-mark">✓</text>
       </view>
       <text class="select-all-text">全选</text>
     </view>

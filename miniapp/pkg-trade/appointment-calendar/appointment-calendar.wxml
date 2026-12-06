@@ -4,11 +4,11 @@
   <!-- 日历头部 -->
   <view class="calendar-header">
     <view class="calendar-nav" bindtap="onPrevMonth">
-      <text class="nav-arrow">&#9664;</text>
+      <text class="nav-arrow">◂</text>
     </view>
     <text class="calendar-title">{{year}}年{{month}}月</text>
     <view class="calendar-nav" bindtap="onNextMonth">
-      <text class="nav-arrow">&#9654;</text>
+      <text class="nav-arrow">▸</text>
     </view>
   </view>
 
