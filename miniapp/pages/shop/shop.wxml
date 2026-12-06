@@ -5,9 +5,15 @@
 <view wx:if="{{loading && !flowComponents.length}}" class="dsl-tab-page__state">加载中...</view>
 <view wx:elif="{{error}}" class="dsl-tab-page__state">{{error}}</view>
 <block wx:else>
-  <motai-brand-bar wx:if="{{!hasBrandHeader}}" bgColor="{{pageBackgroundColor || '#fdf6ec'}}" />
-  <view class="dsl-tab-page__body" style="background-color:{{pageBackgroundColor}};{{statusPadPx ? 'padding-top:' + statusPadPx + 'px;' : ''}}">
-    <view wx:for="{{flowComponents}}" wx:key="id" class="dsl-flow {{item._stackClass}}" style="{{item.hostStyle}}">
+  <motai-brand-bar bgColor="{{pageBackgroundColor || '#fdf6ec'}}" />
+  <view class="dsl-tab-page__body" style="background-color:{{pageBackgroundColor}};padding-top:{{topBarPadPx}}px;">
+    <view
+      wx:for="{{flowComponents}}"
+      wx:key="id"
+      wx:if="{{item.type !== 'brand_header'}}"
+      class="dsl-flow {{item._stackClass}}"
+      style="{{item.hostStyle}}"
+    >
       <dsl-renderer component="{{item}}" />
     </view>
     <view wx:if="{{!flowComponents.length && !floatComponents.length}}" class="dsl-tab-page__state">页面暂无内容</view>

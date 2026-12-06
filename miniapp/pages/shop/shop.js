@@ -16,12 +16,18 @@ Page({
     ...TAB_DSL_INITIAL,
     themePageStyle: '',
     statusBarHeight: 0,
+    topBarPadPx: 76,
     cartCount: 0,
   },
 
   onLoad() {
     try {
-      this.setData({ statusBarHeight: getNavLayout().statusBarHeight })
+      const layout = getNavLayout()
+      const barH = Math.max(layout.navBarHeight || 44, 48) + 8
+      this.setData({
+        statusBarHeight: layout.statusBarHeight || 20,
+        topBarPadPx: (layout.statusBarHeight || 20) + barH,
+      })
     } catch (e) { /* ignore */ }
     this._offCart = cartService.onCartChanged(() => this._refreshCartCount())
     loadTabBoundDslPage(this, ROUTE)
