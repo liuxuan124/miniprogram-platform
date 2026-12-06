@@ -1,6 +1,7 @@
 # 产品与工程变更（给 Agent 读）
 
 维护规则：有实质合并或本地已成型功能，**插到当季最上面**，一行够用。季度结束时把当季压成 3～8 条摘要，细节仍以 git / 迁移脚本为准。
+- 2026-12-05 · **星球页头卡重构为暖黑金尊享卡 + 根治 PC 端标签栏灰色滚动条压字（miniapp，上传 v3.13.7；无迁移）**：`dsl-planet-hero.{wxml,js}` 与 `styles/planet-blocks.wxss` 移除贴边橙棕大色块、大号系统 emoji 与厚重三格方框，改为圆角悬浮暖黑金尊享卡（单行标题不折孤字、香槟金「加入星球」胶囊、细竖线一体化统计横条、底部分隔线微信群引导条）；`.pl-segs` 增加负外边距裁剪与 `scrollbar-width:none` 彻底消除电脑端微信原生滚动条压字。
 - 2026-12-05 · **新增全站统一黑金圆章品牌顶栏「跨境墨太白 OPC」（miniapp，上传 v3.13.6；无迁移）**：新增全局组件 `components/motai-brand-bar`（黑金圆章「墨」+「跨境墨太白」+ 黑金 `OPC` 标签 + 愿景「成就 AI 时代的跨境超级个体」，自动避让微信胶囊与电脑端窗口控件），接入首页/发现/星球/商城（当页面未配 `brand_header` 时自动展示），并在 `dsl-warm-block` 欢迎区移除重复的黑金「墨」占位圆标与多余顶边距。
 - 2026-12-05 · **商城页新增悬浮购物车入口并打通未登录本地购物车闭环（miniapp，上传 v3.13.5；无迁移）**：① `pages/shop/shop.{wxml,wxss,js}` 在底部 Tab 安全区上方新增带实时数量角标的悬浮「购物车」胶囊，点击直达 `/pkg-content/cart/cart`；② `services/cart.js` 补齐本地购物车增删改查、变更广播与登录后自动合并同步服务端能力；③ `pkg-content/cart/cart.js` 支持未登录直接查看/编辑本地购物车商品，点「结算」时再触发登录并自动同步。
 - 2026-12-05 · **新增体验版上传注入脚本，仓库保持占位域名（miniapp，无迁移）**：体验版/正式版 API 域名在仓库中为占位符，直接上传会导致页面空白；新增 `miniapp/scripts/upload-with-real-domain.js`，上传时仅在临时副本中注入真实 API 域名与 AppID（来自环境变量 `MINIAPP_API_ORIGIN`/`MINIAPP_APPID` 或已 gitignore 的 `dev-config.js`），真实域名不入 git；以后上传体验版一律走该脚本。

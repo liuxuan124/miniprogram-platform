@@ -2,7 +2,7 @@ const { getNavLayout } = require('../../utils/nav-layout')
 const PlanetService = require('../../services/planet')
 const { get } = require('../../utils/request')
 const warmPlanet = require('../../data/warm-planet')
-const JOIN_ROW_DEFAULT = '👥 加入球友微信群，第一时间收到更新通知'
+const JOIN_ROW_DEFAULT = '✦ 加入球友微信群，第一时间收到更新通知'
 
 /** 有效期模板变量替换 —— 与后台 planetHeroConfig.renderExpireTemplate 同规则 */
 const EXPIRE_VARS = { expire_date: '2027-03-18', days_left: 185, renew: '续费 8 折' }
@@ -106,9 +106,9 @@ Component({
         renewText: c.renew_text || '续费 8 折',
         renewLink: c.renew_link || '',
 
-        // 社群引导条
+        // 社群引导条（清理旧系统 emoji 👥，统一改为单色星芒 ✦）
         showGroupNotice: c.show_group_notice !== false,
-        joinRowText: c.join_row_text || JOIN_ROW_DEFAULT,
+        joinRowText: String(c.join_row_text || JOIN_ROW_DEFAULT).replace(/^👥\s*/, '✦ '),
         joinRowGo: (c.join_row_go && c.join_row_go !== '去加入 ›' && c.join_row_go !== '去加入') ? c.join_row_go : '加入微信群 ›',
         groupActionType: c.group_action_type === 'qrcode' ? 'qrcode' : 'link',
         groupLink: c.group_link || '/pkg-content/join/join',

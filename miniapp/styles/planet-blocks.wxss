@@ -1,56 +1,62 @@
 @import "./warm-theme.wxss";
 
+.pl-hero-shell {
+  padding: 20rpx 24rpx 8rpx;
+  box-sizing: border-box;
+}
+
 .pl-hero {
   position: relative;
-  padding: 24rpx 36rpx 36rpx;
-  color: #fff;
+  padding: 32rpx 30rpx 28rpx;
+  border-radius: 32rpx;
+  color: #f7e7cc;
   overflow: hidden;
-  background: linear-gradient(150deg, #7c2d12 0%, #b45309 55%, #d97706 100%);
+  background: linear-gradient(145deg, #2b221b 0%, #1f1813 52%, #14100d 100%);
+  border: 1rpx solid rgba(214, 176, 114, 0.25);
+  box-shadow: 0 16rpx 44rpx rgba(32, 18, 8, 0.18);
 }
 
 .pl-hero::after {
   content: "";
   position: absolute;
-  width: 460rpx;
-  height: 460rpx;
+  width: 380rpx;
+  height: 380rpx;
   border-radius: 999rpx;
-  right: -160rpx;
-  top: -192rpx;
-  background: rgba(255, 255, 255, 0.09);
+  right: -140rpx;
+  top: -180rpx;
+  background: radial-gradient(circle, rgba(243, 212, 155, 0.12), rgba(243, 212, 155, 0) 70%);
   pointer-events: none;
 }
 
 .pl-hero::before {
   content: "";
   position: absolute;
-  width: 300rpx;
-  height: 300rpx;
+  width: 260rpx;
+  height: 260rpx;
   border-radius: 999rpx;
-  left: -120rpx;
-  bottom: -160rpx;
-  background: rgba(255, 255, 255, 0.07);
+  left: -100rpx;
+  bottom: -140rpx;
+  background: radial-gradient(circle, rgba(217, 170, 99, 0.08), rgba(217, 170, 99, 0) 70%);
   pointer-events: none;
 }
 
 .pl-hero__rw {
   display: flex;
   align-items: center;
-  gap: 26rpx;
+  gap: 20rpx;
   position: relative;
   z-index: 1;
-  margin-top: 8rpx;
 }
 
 .pl-hero__lg {
-  width: 116rpx;
-  height: 116rpx;
-  border-radius: 40rpx;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1rpx solid rgba(255, 255, 255, 0.25);
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1rpx solid rgba(243, 212, 155, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 56rpx;
   flex: none;
   overflow: hidden;
 }
@@ -59,13 +65,13 @@
 
 /* 会员态的续费按钮：与游客态「加入」同一位置，用暖金底区分语义 */
 .pl-hero__rn {
-  height: 64rpx;
-  padding: 0 28rpx;
+  height: 60rpx;
+  padding: 0 26rpx;
   border-radius: 999rpx;
-  background: #fde68a;
-  color: #7c2d12;
+  background: linear-gradient(135deg, #f3d49b, #d9aa63);
+  color: #1f160f;
   font-size: 24rpx;
-  font-weight: 780;
+  font-weight: 700;
   display: flex;
   align-items: center;
   flex: none;
@@ -75,22 +81,30 @@
 .pl-hero__mode {
   display: block;
   font-size: 20rpx;
-  font-weight: 650;
-  opacity: 0.75;
+  font-weight: 600;
+  color: #cbb696;
   margin-bottom: 4rpx;
   letter-spacing: 0.04em;
 }
 .pl-hero__title {
   display: block;
-  font-size: 40rpx;
-  font-weight: 750;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #fff5e4;
   letter-spacing: -0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pl-hero__sb {
   display: block;
-  margin-top: 10rpx;
-  font-size: 23rpx;
-  opacity: 0.82;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #cbb696;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pl-hero__acts {
   margin-left: auto;
@@ -102,86 +116,92 @@
   z-index: 2;
 }
 .pl-hero__sw {
-  height: 64rpx;
-  padding: 0 24rpx;
+  height: 58rpx;
+  padding: 0 22rpx;
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1rpx solid rgba(255, 255, 255, 0.35);
-  color: #fff;
-  font-size: 24rpx;
-  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1rpx solid rgba(243, 212, 155, 0.3);
+  color: #f7e7cc;
+  font-size: 23rpx;
+  font-weight: 600;
   display: flex;
   align-items: center;
 }
 .pl-hero__jn {
-  height: 64rpx;
-  padding: 0 32rpx;
+  height: 60rpx;
+  padding: 0 28rpx;
   border-radius: 999rpx;
-  background: #fff;
-  color: #9a3412;
-  font-size: 25rpx;
-  font-weight: 780;
+  background: linear-gradient(135deg, #f3d49b, #d9aa63);
+  color: #1f160f;
+  font-size: 24rpx;
+  font-weight: 700;
   display: flex;
   align-items: center;
   flex: none;
+  white-space: nowrap;
 }
 
 .pl-kpi {
   position: relative;
-  margin-top: 32rpx;
+  z-index: 1;
+  margin-top: 28rpx;
   display: grid;
-  gap: 14rpx;
-  min-height: 112rpx;
+  gap: 0;
+  padding: 20rpx 0;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1rpx solid rgba(240, 207, 142, 0.12);
 }
-/*
- * KPI 列数由 wxml 的行内 style 动态给出：repeat(visibleKpis.length, minmax(0,1fr))。
- * ⚠️ 此前这里按数量写了 --quad/--triple/--compact 三档类名，但 wxml 挂的是
- * --{{kpiStyle}}（只有 glass/plain），两套命名对不上 → grid-template-columns 从未生效，
- * 4 项 KPI 在真机上竖排成 4 行。类名已移除，列数改由行内 style 承担。
- * 保留 minmax(0,1fr) 的原因：1fr 的最小尺寸是 auto，长数字会撑破列宽。
- */
 .pl-kpi__item {
-  background: rgba(255, 255, 255, 0.12);
-  border: 1rpx solid rgba(255, 255, 255, 0.14);
-  border-radius: 26rpx;
-  padding: 18rpx 8rpx;
+  position: relative;
+  padding: 4rpx 8rpx;
   text-align: center;
+  border-left: 1rpx solid rgba(240, 207, 142, 0.16);
 }
-/* 无底色极简：去掉色块，只用底部细线分隔 */
+.pl-kpi__item:first-child {
+  border-left: none;
+}
 .pl-kpi--plain .pl-kpi__item {
   background: transparent;
-  border: none;
-  border-bottom: 1rpx solid rgba(255, 255, 255, 0.2);
-  border-radius: 0;
 }
-.pl-kpi__b { display: block; font-size: 30rpx; font-weight: 780; }
+.pl-kpi__b { display: block; font-size: 32rpx; font-weight: 700; color: #fff5e4; line-height: 1.25; }
 /* 单位/后缀：数值大、后缀小一号，避免「8折」和「3,241」抢视觉 */
-.pl-kpi__sfx { margin-left: 2rpx; font-size: 20rpx; font-weight: 600; opacity: 0.8; }
-.pl-kpi__s { font-size: 19rpx; opacity: 0.78; }
+.pl-kpi__sfx { margin-left: 2rpx; font-size: 20rpx; font-weight: 600; color: #f3d49b; }
+.pl-kpi__s { display: block; margin-top: 6rpx; font-size: 20rpx; color: #b9a487; }
 
 .pl-exp {
   position: relative;
-  margin-top: 22rpx;
-  font-size: 21rpx;
-  opacity: 0.72;
+  z-index: 1;
+  margin-top: 20rpx;
+  font-size: 22rpx;
+  color: #e5c690;
 }
 
 .pl-joinrow {
   position: relative;
-  margin-top: 22rpx;
+  z-index: 1;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   gap: 12rpx;
-  padding: 18rpx 24rpx;
-  border-radius: 24rpx;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1rpx solid rgba(255, 255, 255, 0.16);
-  font-size: 23rpx;
+  font-size: 22rpx;
+  color: #d6c2a5;
+}
+.pl-joinrow__tx {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pl-joinrow__go {
   margin-left: auto;
   flex: none;
-  font-weight: 760;
+  color: #f3d49b;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .pl-fc {
@@ -253,8 +273,17 @@
   width: 100%;
   box-sizing: border-box;
   white-space: nowrap;
-  padding: 32rpx 0 16rpx;
-  min-height: 96rpx;
+  /* PC 端微信可能强制绘制 12px 原生横向滚动条：用额外下内边距 + 负下外边距把滚动条推入外层 overflow:hidden 裁剪区，彻底不压字 */
+  padding: 24rpx 0 40rpx;
+  margin-bottom: -24rpx;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.pl-segs::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
 }
 .pl-segs__fade {
   position: absolute;
