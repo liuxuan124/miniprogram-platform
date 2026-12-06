@@ -288,9 +288,12 @@
         </view>
       </view>
 
-      <!-- 标签仅展示，不跳转（对齐 prototypes-warm/article.html） -->
+      <!-- 标签仅展示，不跳转（暖米宣纸出版物书签风） -->
       <view class="detail-tags" wx:if="{{detailCfg.showTags && article.tags && article.tags.length}}">
-        <text wx:for="{{article.tags}}" wx:key="index" class="tag-comp"># {{item}}</text>
+        <view wx:for="{{article.tags}}" wx:key="index" class="tag-comp">
+          <text class="tag-comp__hash">#</text>
+          <text class="tag-comp__txt">{{item}}</text>
+        </view>
       </view>
     </view>
 
