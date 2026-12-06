@@ -4,6 +4,8 @@ const { createSharePageConfig } = require('../../utils/share')
 const { showTabBarForRoute } = require('../../utils/tab-bar-route')
 const { getNavLayout } = require('../../utils/nav-layout')
 const { loadTabBoundDslPage, handleDslReachBottom, TAB_DSL_INITIAL } = require('../../utils/dsl-tab-page')
+const { AuthUtil } = require('../../utils/auth')
+const cartService = require('../../services/cart')
 
 const ROUTE = '/pages/shop/shop'
 
@@ -14,13 +16,22 @@ Page({
     ...TAB_DSL_INITIAL,
     themePageStyle: '',
     statusBarHeight: 0,
+    cartCount: 0,
   },
 
   onLoad() {
     try {
       this.setData({ statusBarHeight: getNavLayout().statusBarHeight })
     } catch (e) { /* ignore */ }
+    this._offCart = cartService.onCartChanged(() => this._refreshCartCount())
     loadTabBoundDslPage(this, ROUTE)
+  },
+
+  onUnload() {
+    if (this._offCart) {
+      this._offCart()
+      this._offCart = null
+    }
   },
 
   onShow() {
@@ -30,6 +41,30 @@ Page({
     }
     const { onTabPageShow } = require('../../utils/content-release-sync')
     onTabPageShow(this, ROUTE, () => loadTabBoundDslPage(this, ROUTE, true))
+    this._refreshCartCount()
+  },
+
+  _refreshCartCount() {
+    if (!AuthUtil.isLoggedIn()) {
+      this.setData({ cartCount: cartService.getLocalCartCount() })
+      return
+    }
+    cartService.getCartList({ showError: false })
+      .then((res) => {
+        const list = Array.isArray(res) ? res : ((res && (res.list || res.items || res.records)) || [])
+        const total = list.reduce((sum, it) => sum + (Number(it && it.quantity) || 1), 0)
+        this.setData({ cartCount: total + cartService.getLocalCartCount() })
+      })
+      .catch(() => {
+        this.setData({ cartCount: cartService.getLocalCartCount() })
+      })
+  },
+
+  onOpenCart() {
+    wx.navigateTo({
+      url: '/pkg-content/cart/cart',
+      fail: () => wx.showToast({ title: '暂时无法打开购物车', icon: 'none' }),
+    })
   },
 
   onPullDownRefresh() {

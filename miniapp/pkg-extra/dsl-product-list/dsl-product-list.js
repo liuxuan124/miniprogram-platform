@@ -597,6 +597,7 @@ Component({
       this._addingCartKey = key
       cartService.addToCart({ product_id: id, quantity: 1 })
         .then(() => {
+          cartService.notifyCartChanged()
           wx.showToast({ title: '已加入购物车', icon: 'success' })
         })
         .catch((err) => {

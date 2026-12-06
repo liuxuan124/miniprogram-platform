@@ -47,6 +47,22 @@ function deleteCartItem(id) {
 }
 
 const LOCAL_CART_KEY = 'guest_local_cart_v1'
+const _cartListeners = []
+
+function onCartChanged(fn) {
+  if (typeof fn !== 'function') return () => {}
+  _cartListeners.push(fn)
+  return () => {
+    const idx = _cartListeners.indexOf(fn)
+    if (idx >= 0) _cartListeners.splice(idx, 1)
+  }
+}
+
+function notifyCartChanged() {
+  _cartListeners.slice().forEach((fn) => {
+    try { fn() } catch (e) {}
+  })
+}
 
 function getLocalCartItems() {
   try {
@@ -57,6 +73,17 @@ function getLocalCartItems() {
   }
 }
 
+function _saveLocalCart(list) {
+  try {
+    wx.setStorageSync(LOCAL_CART_KEY, (Array.isArray(list) ? list : []).slice(0, 50))
+  } catch (e) {}
+  notifyCartChanged()
+}
+
+function getLocalCartCount() {
+  return getLocalCartItems().reduce((sum, x) => sum + (Math.max(1, Number(x && x.quantity) || 1)), 0)
+}
+
 function addLocalCartItem(item = {}) {
   const pid = Number(item.productId != null ? item.productId : item.product_id)
   if (!pid || Number.isNaN(pid)) return []
@@ -65,21 +92,55 @@ function addLocalCartItem(item = {}) {
   const idx = list.findIndex((x) => Number(x.productId) === pid)
   if (idx >= 0) {
     list[idx].quantity = (Number(list[idx].quantity) || 1) + qty
+    list[idx].selected = true
     list[idx].updatedAt = Date.now()
   } else {
     list.unshift({
+      id: `local_${pid}`,
       productId: pid,
       title: String(item.title || item.name || ''),
-      price: item.price != null ? String(item.price) : '',
+      price: item.price != null ? String(item.price) : '0.00',
       cover: String(item.cover || ''),
       quantity: qty,
+      selected: true,
       updatedAt: Date.now(),
     })
   }
-  try {
-    wx.setStorageSync(LOCAL_CART_KEY, list.slice(0, 50))
-  } catch (e) {}
+  _saveLocalCart(list)
   return list
+}
+
+function updateLocalCartItem(productId, patch = {}) {
+  const pid = Number(productId)
+  const list = getLocalCartItems().map((x) => {
+    if (Number(x.productId) !== pid) return x
+    return { ...x, ...patch, updatedAt: Date.now() }
+  })
+  _saveLocalCart(list)
+  return list
+}
+
+function deleteLocalCartItem(productId) {
+  const pid = Number(productId)
+  const list = getLocalCartItems().filter((x) => Number(x.productId) !== pid)
+  _saveLocalCart(list)
+  return list
+}
+
+function clearLocalCart() {
+  _saveLocalCart([])
+}
+
+function syncLocalCartToServer() {
+  const local = getLocalCartItems()
+  if (!local.length) return Promise.resolve()
+  return Promise.all(
+    local.map((it) =>
+      addToCart({ productId: it.productId, quantity: it.quantity || 1 }).catch(() => null),
+    ),
+  ).then(() => {
+    clearLocalCart()
+  })
 }
 
 module.exports = {
@@ -88,5 +149,12 @@ module.exports = {
   updateCartItem,
   deleteCartItem,
   getLocalCartItems,
+  getLocalCartCount,
   addLocalCartItem,
+  updateLocalCartItem,
+  deleteLocalCartItem,
+  clearLocalCart,
+  syncLocalCartToServer,
+  onCartChanged,
+  notifyCartChanged,
 }

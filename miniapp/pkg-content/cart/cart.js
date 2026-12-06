@@ -43,18 +43,41 @@ Page({
   },
 
   onLoad() {
-    if (!AuthUtil.isLoggedIn()) {
-      this.setData({ loading: false, isEmpty: true, cartList: [], needLogin: true })
-    }
+    this._loadCartEntry()
   },
 
   onShow() {
+    this._loadCartEntry()
+  },
+
+  _loadCartEntry() {
     if (!AuthUtil.isLoggedIn()) {
-      this.setData({ loading: false, isEmpty: true, cartList: [], needLogin: true })
+      const localItems = normalizeCartList(
+        cartService.getLocalCartItems().map((it) => ({
+          id: it.id || `local_${it.productId}`,
+          product_id: it.productId,
+          productId: it.productId,
+          name: it.title || it.name || '商品',
+          product_name: it.title || it.name || '商品',
+          image: it.cover || '',
+          product_image: it.cover || '',
+          price: it.price || '0.00',
+          quantity: it.quantity || 1,
+          selected: it.selected !== false,
+          _local: true,
+        })),
+      )
+      this.setData({
+        cartList: localItems,
+        loading: false,
+        isEmpty: localItems.length === 0,
+        needLogin: false,
+      })
+      this._calcStats()
       return
     }
     this.setData({ needLogin: false })
-    this._loadCart()
+    cartService.syncLocalCartToServer().finally(() => this._loadCart())
   },
 
   /** 加载购物车 */
@@ -108,6 +131,10 @@ Page({
     this.setData({ [key]: selected })
     this._calcStats()
 
+    if (item._local || !AuthUtil.isLoggedIn()) {
+      cartService.updateLocalCartItem(item.product_id, { selected })
+      return
+    }
     cartService.updateCartItem(item.id, { selected: selected ? 1 : 0 }).catch(() => {})
   },
 
@@ -121,6 +148,10 @@ Page({
     this.setData({ cartList, isAllSelected })
     this._calcStats()
 
+    if (!AuthUtil.isLoggedIn()) {
+      cartList.forEach((item) => cartService.updateLocalCartItem(item.product_id, { selected: isAllSelected }))
+      return
+    }
     cartList.forEach((item) => {
       cartService.updateCartItem(item.id, { selected: isAllSelected ? 1 : 0 }).catch(() => {})
     })
@@ -137,6 +168,10 @@ Page({
     this.setData({ [key]: newQty })
     this._calcStats()
 
+    if (item._local || !AuthUtil.isLoggedIn()) {
+      cartService.updateLocalCartItem(item.product_id, { quantity: newQty })
+      return
+    }
     cartService.updateCartItem(item.id, { quantity: newQty }).catch(() => {})
   },
 
@@ -155,6 +190,10 @@ Page({
     this.setData({ [key]: newQty })
     this._calcStats()
 
+    if (item._local || !AuthUtil.isLoggedIn()) {
+      cartService.updateLocalCartItem(item.product_id, { quantity: newQty })
+      return
+    }
     cartService.updateCartItem(item.id, { quantity: newQty }).catch(() => {})
   },
 
@@ -168,11 +207,19 @@ Page({
       content: '确定要删除该商品吗？',
       success: (res) => {
         if (res.confirm) {
+          if (item._local || !AuthUtil.isLoggedIn()) {
+            cartService.deleteLocalCartItem(item.product_id)
+            const cartList = this.data.cartList.filter((_, i) => i !== index)
+            this.setData({ cartList, isEmpty: cartList.length === 0 })
+            this._calcStats()
+            return
+          }
           cartService.deleteCartItem(item.id)
             .then(() => {
               const cartList = this.data.cartList.filter((_, i) => i !== index)
               this.setData({ cartList, isEmpty: cartList.length === 0 })
               this._calcStats()
+              cartService.notifyCartChanged()
             })
             .catch(() => {
               wx.showToast({ title: '删除失败', icon: 'none' })
@@ -206,14 +253,23 @@ Page({
       wx.showToast({ title: '请选择商品', icon: 'none' })
       return
     }
-    const items = encodeURIComponent(JSON.stringify(selectedItems))
-    wx.navigateTo({
-      url: `/pkg-content/order-create/order-create?items=${items}&from=cart`,
-    })
+    const proceed = () => {
+      const items = encodeURIComponent(JSON.stringify(selectedItems))
+      wx.navigateTo({
+        url: `/pkg-content/order-create/order-create?items=${items}&from=cart`,
+      })
+    }
+    if (!AuthUtil.isLoggedIn()) {
+      AuthUtil.requireLoginThen('去结算', () => {
+        cartService.syncLocalCartToServer().finally(proceed)
+      })
+      return
+    }
+    proceed()
   },
 
   /** 继续逛逛 */
   onGoShopping() {
-    wx.switchTab({ url: '/pages/index/index' })
+    wx.switchTab({ url: '/pages/shop/shop' })
   },
 })

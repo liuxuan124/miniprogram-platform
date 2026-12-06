@@ -18,6 +18,18 @@
     actions="{{item.actions}}"
     styleString="{{item.styleString}}"
   />
+  <!-- 商城悬浮购物车入口：点击商品「+」加购后可随时进入查看与结算 -->
+  <view
+    class="shop-cart-fab"
+    bindtap="onOpenCart"
+    hover-class="shop-cart-fab--pressed"
+    aria-role="button"
+    aria-label="购物车"
+  >
+    <text class="shop-cart-fab__ico">购</text>
+    <text class="shop-cart-fab__tx">购物车</text>
+    <view wx:if="{{cartCount > 0}}" class="shop-cart-fab__badge">{{cartCount > 99 ? '99+' : cartCount}}</view>
+  </view>
 </block>
 <login-sheet id="global-login-sheet" />
 
