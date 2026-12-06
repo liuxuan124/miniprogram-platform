@@ -53,7 +53,10 @@ function showTabBarForRoute(pageCtx, tabRoute) {
     hideNativeTabBar()
     const tabBar = pageCtx && typeof pageCtx.getTabBar === 'function' && pageCtx.getTabBar()
     if (!tabBar) return false
-    tabBar.setData({ selected, hidden: false })
+    const d = tabBar.data || {}
+    if (d.selected !== selected || d.hidden !== false) {
+      tabBar.setData({ selected, hidden: false })
+    }
     return true
   }
   hideNativeTabBar()

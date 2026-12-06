@@ -1,6 +1,7 @@
 # 产品与工程变更（给 Agent 读）
 
 维护规则：有实质合并或本地已成型功能，**插到当季最上面**，一行够用。季度结束时把当季压成 3～8 条摘要，细节仍以 git / 迁移脚本为准。
+- 2026-12-06 · **根治底部自定义 TabBar 切换卡顿、回弹闪跳与图标白闪（miniapp，上传 v3.13.20；无迁移）**：`custom-tab-bar/index.{js,wxml,wxss}` 与 `utils/tab-bar-route.js` ① 引入模块级共享配置快照，5 个 Tab 实例 `attached` 同步命中缓存 0 延迟到位，彻底移除每次首次切 Tab 强刷 `/config` 网络请求；② 移除 `switchTab` 中修改旧页实例 `selected` 导致的切回闪跳回弹，并拦截同 Tab 重复点击；③ 改为双图常驻 `opacity` 切换（零 `src` 重解码白闪）、移除 `backdrop-filter: blur(22px)` 掉帧模糊层与跨页抽搐 `transition`、新增即时按压反馈；④ 未读红点请求加 30s 模块级节流，并合并去重 `showTabBarForRoute` / `pageLifetimes.show` 同帧冗余 `setData`。
 - 2026-12-06 · **重构「我的」页为上宣纸下黑金组合卡与全单色线性图标（miniapp，上传 v3.13.17；无迁移）**：`pages/mine/mine.{wxml,wxss,js}` ① 合并用户信息与黑金 VIP 横条为一体组合卡 `.mn-profile-card`，修复「普通会员」白底白字隐形 Bug（改浅米棕底深棕字 `.mn-level-pill`）并移除空虚的 0/0/0/0 独立白卡；② `MENU_ICON_EMOJI` 全面切换为单色暖棕线性符号，彻底清除系统彩色 emoji；③ 合并「继续学习」与「我的星球」为紧凑行动卡 `.mn-hub-card`，消除下半屏大块空态框。
 - 2026-12-06 · **重构「内容」Tab 顶部筛选区为方案 1（刊头下划线一级 + 轻折行二级）（miniapp，上传 v3.13.19；无迁移）**：`dsl-note-feed.{js,wxml,wxss}` 清除 `.dsl-note-feed--xhs .dsl-note-feed__types` 遗留的浅灰白底条 `#f7f7f7` 与双黑块权重打架问题；一级改为刊头大字 + 古铜金底条（`#b8824b`），二级改为浅暖金轻选中态（`#efe0cb`/`#7a4415`）并默认收起为 1 行（前 3 项 +「更多 ▾」），展开后 3×3 规整满行消除孤项，显著提升首屏内容露出度。
 - 2026-12-06 · **优化内容详情页文末标签为宣纸书签暖棕风格（miniapp，上传 v3.13.18；无迁移）**：`pkg-content/content-detail.{wxml,wxss}` 移除 `.tag-comp` 遗留的冷蓝底 `#eef2ff`/亮蓝字 `#2f5bff` 与过大留白，改为顶部细分隔线收束 + 羊皮纸暖白 `#fffbf5` 微方圆角书签标签（古铜金 `#` + 深胡桃棕字 + 轻描边），并同步将笔记模式 `.n-tags` 由冷蓝调整为暖古铜棕 `#8b5e3c`。
