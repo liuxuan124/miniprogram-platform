@@ -1,29 +1,21 @@
 <view class="dsl-planet-feed {{hasSectionBg ? 'has-bg' : ''}}">
   <!-- 标签栏：三种外观 + 可关吸顶，类名与后台预览同口径。
      stickyTop 由 JS 实测上方顶栏高度得出，避免与星球顶栏/通知公告层叠穿透 -->
-  <view class="pl-segs-wrap {{tabStyle.sticky ? 'pl-segs-wrap--sticky' : ''}}" style="{{tabStyle.sticky && stickyTop > 0 ? 'top:' + stickyTop + 'px;' : ''}}">
-    <scroll-view
-      class="pl-segs pl-segs--{{tabStyle.variant}} {{tabStyle.sticky ? 'pl-segs--sticky' : ''}} {{stickyTop > 0 ? 'pl-segs--offset' : ''}}"
-      style="{{segsStyle}}"
-      scroll-x
-      enhanced
-      show-scrollbar="{{false}}"
-      scroll-with-animation
-      scroll-into-view="pl-seg-{{activeSeg}}"
-    >
-      <view class="pl-segs__inner">
-        <text
-          wx:for="{{segs}}"
-          wx:key="key"
-          id="pl-seg-{{item.key}}"
-          class="pl-seg {{activeSeg === item.key ? 'pl-seg--on' : ''}}"
-          style="{{item.style}}"
-          data-key="{{item.key}}"
-          bindtap="onSegTap"
-        >{{item.label}}</text>
-      </view>
-    </scroll-view>
-    <view class="pl-segs__fade" />
+  <!-- 4×2 规整轻网格分类栏：彻底无横向滚动条、无文字截断，与上方暖黑金头卡左右齐平 -->
+  <view
+    class="pl-segs-wrap {{tabStyle.sticky ? 'pl-segs-wrap--sticky' : ''}} {{stickyTop > 0 ? 'pl-segs--offset' : ''}}"
+    style="{{segsStyle}}"
+  >
+    <view class="pl-segs-grid">
+      <view
+        wx:for="{{segs}}"
+        wx:key="key"
+        id="pl-seg-{{item.key}}"
+        class="pl-seg-tile {{activeSeg === item.key ? 'pl-seg-tile--on' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onSegTap"
+      >{{item.label}}</view>
+    </view>
   </view>
 
   <view class="pl-feed-wrap" style="{{feedStyle}}">
