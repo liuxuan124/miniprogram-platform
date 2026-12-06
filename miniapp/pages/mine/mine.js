@@ -41,48 +41,47 @@ const DEFAULT_MODULES = {
  * 后台存的是 line:xxx 标识，这里做一次降级映射；未收录的走 emoji 兜底。
  */
 const MENU_ICON_EMOJI = {
-  'line:package': '📦',
-  'line:wallet': '💰',
-  'line:coupon': '🎫',
-  'line:heart': '❤️',
-  'line:star': '⭐️',
-  'line:pin': '📍',
-  'line:chat': '💬',
-  'line:check': '✅',
-  'line:share': '🤝',
-  'line:bookmark': '🔖',
-  'line:link': '🔗',
-  'line:camera': '📷',
-  'line:chart': '📊',
-  'line:phone': '📞',
-  'line:sun': '🪐',
-  'line:gear': '⚙️',
-  'line:feedback': '📮',
-  'line:crown': '👑',
-  'line:calendar': '📅',
-  'line:pencil': '✍️',
-  'line:idcard': '🪪',
-  'line:document': '🧾',
-  'line:check': '✅',
-  'line:list': '🕘',
-  'line:bag': '🛍',
-  'line:gift': '🎁',
-  'line:bell': '🔔',
-  'line:search': '🔍',
-  'line:user': '👥',
-  'line:clipboard': '🧾',
-  'line:truck': '🚚',
-  'line:home': '🏠',
-  'line:tag': '🏷',
-  'line:shield': '🛡',
-  'line:grid': '🧩',
-  'line:books': '🗂',
-  'line:book': '📘',
-  'line:mail': '📮',
-  'line:ticket': '🎟',
+  'line:package': '▣',
+  'line:wallet': '◈',
+  'line:coupon': '◈',
+  'line:heart': '♡',
+  'line:star': '☆',
+  'line:pin': '◎',
+  'line:chat': '✎',
+  'line:check': '✓',
+  'line:share': '↗',
+  'line:bookmark': '▤',
+  'line:link': '↗',
+  'line:camera': '◎',
+  'line:chart': '▤',
+  'line:phone': '☏',
+  'line:sun': '✦',
+  'line:gear': '⚙',
+  'line:feedback': '✉',
+  'line:crown': '✦',
+  'line:calendar': '◷',
+  'line:pencil': '✎',
+  'line:idcard': '▤',
+  'line:document': '▤',
+  'line:list': '◷',
+  'line:bag': '▣',
+  'line:gift': '✦',
+  'line:bell': '◎',
+  'line:search': '⌕',
+  'line:user': '◎',
+  'line:clipboard': '▤',
+  'line:truck': '▣',
+  'line:home': '⌂',
+  'line:tag': '◈',
+  'line:shield': '◈',
+  'line:grid': '⊞',
+  'line:books': '▤',
+  'line:book': '▤',
+  'line:mail': '✉',
+  'line:ticket': '◈',
 }
 
-const MENU_ICON_FALLBACK = '📄'
+const MENU_ICON_FALLBACK = '▤'
 
 /**
  * 菜单条件显示归一化：非法/缺省 → always。
@@ -284,9 +283,10 @@ Page({
       // 顶栏避让：状态栏 + 导航栏带（胶囊所在）。nav-layout 已把 pages/mine/mine
       // 登记为自定义导航路由；实测 totalHeight 而非只取 statusBarHeight。
       const layout = getNavLayout()
+      const barH = Math.max(layout.navBarHeight || 44, 48) + 14
       this.setData({
         statusBarHeight: win.statusBarHeight || layout.statusBarHeight || 20,
-        navTopPadPx: Math.max(layout.totalHeight || 0, (win.statusBarHeight || 20) + 8),
+        navTopPadPx: Math.max((layout.statusBarHeight || 20) + barH, (win.statusBarHeight || 20) + 64),
       })
     } catch (e) { /* ignore */ }
     loadTabBoundDslPage(this, '/pages/mine/mine').then(() => {})

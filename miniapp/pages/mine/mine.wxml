@@ -91,9 +91,9 @@
         </view>
       </view>
 
-      <!-- ③ 经典个人中心：紧凑头像区 + 底部独立数据条 -->
-      <view wx:else class="mn-hero">
-        <view class="mn-hero__rw">
+      <!-- ③ 经典个人中心（方案 1：上宣纸下黑金一体化个人组合卡） -->
+      <view wx:else class="mn-profile-card">
+        <view class="mn-profile-card__top">
           <view class="mn-hero__main" bindtap="onUserAreaTap">
             <view class="mn-hero__av" wx:if="{{mineToggles.showAvatar}}">
               <image
@@ -106,14 +106,14 @@
             </view>
             <view class="mn-hero__meta">
               <view class="mn-hero__name warm-serif" wx:if="{{isLoggedIn}}">
-                {{userInfo.nickName || '微信用户'}}
+                <text>{{userInfo.nickName || '微信用户'}}</text>
                 <text
-                  class="warm-tag warm-tag--soft"
+                  class="mn-level-pill"
                   wx:if="{{mineToggles.showMemberLevel && memberInfo.level_name}}"
                 >{{memberInfo.level_name}}</text>
               </view>
               <view class="mn-hero__name warm-serif" wx:else>{{mineText.loginTitle}}</view>
-              <text class="mn-hero__sb" wx:if="{{isLoggedIn}}">连续阅读 {{continuousDays}} 天 · 加入 {{joinDays}} 天</text>
+              <text class="mn-hero__sb" wx:if="{{isLoggedIn}}">加入跨境墨太白 {{joinDays}} 天 · 连续阅读 {{continuousDays}} 天</text>
               <text class="mn-hero__sb" wx:else>{{mineText.loginSubtitle}}</text>
             </view>
           </view>
@@ -128,23 +128,29 @@
             aria-label="设置"
           >{{icons.settings}}</view>
         </view>
-        <!--
-          收藏/笔记/关注/暖豆 统计。
-          🔴 2026-10-11：**未登录时不渲染**。改前虽然值是「—」，但四个空统计块
-             仍占一整条卡片，首屏像「坏了」。收起后未登录态只剩头像区 + 登录按钮。
-          🔴 simple / creator 已把数据条放进头部（结构差异），这里只给 classic 渲染。
-        -->
-        <view class="mn-st" wx:if="{{modules.stats && isLoggedIn && mineTemplate === 'classic'}}">
-          <view wx:for="{{stats}}" wx:key="label" bindtap="{{item.label === '收藏' ? 'onGoFavorites' : ''}}">
-            <text class="mn-st__b">{{item.value}}</text>
-            <text class="mn-st__s">{{item.label}}</text>
+
+        <view
+          class="mn-vip mn-vip--embedded"
+          wx:if="{{modules.memberCard && mineToggles.showMemberCard}}"
+          catchtap="onMemberCardTap"
+        >
+          <view class="mn-vip__badge">VIP</view>
+          <view class="mn-vip__tx">
+            <text class="mn-vip__h">{{vipTitle || '墨太白年度会员'}}</text>
+            <text class="mn-vip__p">{{vipDesc || '解锁全站资料、实战圈与每月免费提问'}}</text>
           </view>
+          <text class="mn-vip__b">{{vipCta}}</text>
         </view>
       </view>
     </block>
     </view>
 
-    <view class="mn-vip" wx:if="{{modules.memberCard && mineToggles.showMemberCard}}" catchtap="onMemberCardTap">
+    <!-- 非 classic 模板保留独立会员卡 -->
+    <view
+      class="mn-vip"
+      wx:if="{{mineTemplate !== 'classic' && modules.memberCard && mineToggles.showMemberCard}}"
+      catchtap="onMemberCardTap"
+    >
       <view class="mn-vip__badge">VIP</view>
       <view class="mn-vip__tx">
         <text class="mn-vip__h">{{vipTitle || '会员中心'}}</text>
@@ -165,41 +171,26 @@
       </view>
     </view>
 
-    <view class="mn-cont" wx:if="{{modules.continueLearn}}">
-      <view class="mn-cont__t">
-        <text class="mn-cont__h">继续学习</text>
-        <text class="mn-cont__a" wx:if="{{isLoggedIn && learnItem}}" bindtap="onGoLearnMore">查看 ›</text>
-      </view>
-      <view class="mn-cont__it" wx:if="{{isLoggedIn && learnItem}}" bindtap="onGoLearnMore">
-        <image class="mn-cont__im warm-ph" src="{{learnItem.cover || '/images/default-product.png'}}" mode="aspectFill" lazy-load />
-        <view class="mn-cont__main">
-          <text class="mn-cont__name">{{learnItem.title}}</text>
-          <text class="mn-cont__pt">已购买 · 点此继续</text>
+    <!-- 紧凑行动卡：合并「继续学习」与「我的星球」，彻底消除松散空状态大框 -->
+    <view class="mn-hub-card" wx:if="{{modules.continueLearn || modules.myPlanet}}">
+      <view class="mn-hub-row" wx:if="{{modules.continueLearn}}" bindtap="onGoLearnMore">
+        <view class="mn-hub-row__main">
+          <text class="mn-hub-row__h">继续学习</text>
+          <text class="mn-hub-row__p" wx:if="{{isLoggedIn && learnItem}}">{{learnItem.title}} · 点此继续</text>
+          <text class="mn-hub-row__p" wx:else>{{isLoggedIn ? '探索跨境资料与实战专栏' : '登录后同步学习进度'}}</text>
         </view>
-        <text class="mn-cont__go">继续</text>
+        <text class="mn-hub-row__go">{{isLoggedIn && learnItem ? '继续 ›' : '去看看 ›'}}</text>
       </view>
-      <view class="mn-empty" wx:else bindtap="onGoLearnMore">
-        {{isLoggedIn ? '还没有在学的课程' : '登录后同步学习进度'}}
-      </view>
-    </view>
 
-    <view class="mn-pl" wx:if="{{modules.myPlanet}}">
-      <view class="mn-pl__t">
-        <text class="mn-pl__h">我的星球</text>
-        <text class="mn-pl__a" bindtap="onGoPlanet">进入 ›</text>
-      </view>
-      <view class="mn-pl__it" wx:if="{{isLoggedIn && planetItem && planetItem.active}}" bindtap="onGoPlanet">
-        <view class="mn-pl__lg">{{icons.planet}}</view>
-        <view class="mn-pl__meta">
-          <text class="mn-pl__name">{{planetItem.title || planetTitle || '墨太白 · 跨境实战圈'}}</text>
-          <text class="mn-pl__p">本星球会员有效</text>
+      <view class="mn-hub-row" wx:if="{{modules.myPlanet}}" bindtap="onGoPlanet">
+        <view class="mn-hub-row__main">
+          <text class="mn-hub-row__h">我的星球</text>
+          <text class="mn-hub-row__p" wx:if="{{isLoggedIn && planetItem && planetItem.active}}">
+            {{planetItem.title || planetTitle || '墨太白 · 跨境实战圈'}}{{planetItem.remainDays != null ? ' · 剩余 ' + planetItem.remainDays + ' 天' : ''}}
+          </text>
+          <text class="mn-hub-row__p" wx:else>{{planetTitle || '墨太白 · 跨境实战圈'}}</text>
         </view>
-        <view class="mn-pl__rt" wx:if="{{planetItem.remainDays != null}}">
-          <text class="mn-pl__rb">剩余 {{planetItem.remainDays}} 天</text>
-        </view>
-      </view>
-      <view class="mn-empty" wx:else bindtap="onGoPlanet">
-        {{isLoggedIn ? '尚未开通本星球会员' : '登录后查看已加入的星球'}}
+        <text class="mn-hub-row__go">进入 ›</text>
       </view>
     </view>
 
