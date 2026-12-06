@@ -263,13 +263,103 @@
  * ===================================================================== */
 .dsl-note-feed__nav-wrap {
   box-sizing: border-box;
+  padding: 16rpx 0 8rpx;
+  background: transparent;
 }
 
 .dsl-note-feed__types {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16rpx;
-  margin-bottom: 16rpx;
+  margin-bottom: 18rpx;
+}
+
+.dsl-note-feed__seg-track {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: #f3e8d8;
+  border: 1rpx solid rgba(120, 72, 40, 0.10);
+}
+
+.dsl-note-feed__seg-item {
+  height: 54rpx;
+  padding: 0 28rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25rpx;
+  font-weight: 500;
+  color: #6b5443;
+  white-space: nowrap;
+}
+
+.dsl-note-feed__seg-item.is-active {
+  background: #1f1813;
+  color: #f3d49b;
+  font-weight: 700;
+  box-shadow: 0 4rpx 12rpx rgba(31, 24, 19, 0.16);
+}
+
+.dsl-note-feed__search-pill {
+  flex-shrink: 0;
+  height: 62rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: #fffaf3;
+  border: 1rpx solid rgba(120, 72, 40, 0.14);
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.dsl-note-feed__search-tx {
+  font-size: 23rpx;
+  color: #786557;
+  font-weight: 500;
+}
+
+.dsl-note-feed__tabs-bar {
+  position: relative;
+  width: 100%;
+  margin-bottom: 18rpx;
+}
+
+.dsl-note-feed__cat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.dsl-note-feed__cat-tile {
+  height: 60rpx;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: #fffaf3;
+  border: 1rpx solid rgba(120, 72, 40, 0.12);
+  color: #6b5443;
+  font-size: 23rpx;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsl-note-feed__cat-tile.is-active {
+  background: #1f1813;
+  border-color: #1f1813;
+  color: #f3d49b;
+  font-weight: 700;
+  box-shadow: 0 4rpx 10rpx rgba(31, 24, 19, 0.14);
 }
 
 .dsl-note-feed__types-scroll-wrap {

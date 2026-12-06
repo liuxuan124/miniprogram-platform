@@ -7,62 +7,36 @@
     运营在编辑器里看到的效果上线后完全变了。现在每层挂各自的样式串，
     空值时为空串 → 继续走 wxss 原样式 → 旧页面外观零变化。
   -->
-  <view wx:if="{{showTypeTabs || showCategoryTabs}}" class="dsl-note-feed__nav-wrap" style="{{navWrapStyle}}">
-  <!-- 内容类型大 Tab：支持横向滚动 + 右侧渐隐提示，与搜索图标留出安全间距防误触 -->
-  <view wx:if="{{showTypeTabs}}" class="dsl-note-feed__types" style="{{typeTabsBarStyle}}">
-    <view class="dsl-note-feed__types-scroll-wrap">
-      <scroll-view
-        class="dsl-note-feed__types-scroll"
-        scroll-x
-        enable-flex
-        enhanced
-        show-scrollbar="{{false}}"
-        scroll-with-animation
-        scroll-into-view="nf-type-{{activeType}}"
-      >
-        <view class="dsl-note-feed__types-tabs" style="{{typeTabItemStyle}}">
-          <view
-            wx:for="{{typeTabs}}"
-            wx:key="label"
-            id="nf-type-{{index}}"
-            class="dsl-note-feed__type {{activeType === index ? 'is-active' : ''}}"
-            style="{{tabFontStyle}}{{activeType === index ? activeTypeStyle : ''}}"
-            data-index="{{index}}"
-            catchtap="onTapType"
-          >
-            <text>{{item.label}}</text>
-            <view class="dsl-note-feed__type-bar" wx:if="{{activeType === index && tabActiveEffect === 'bar'}}" style="{{activeBarStyle}}" />
-          </view>
-        </view>
-      </scroll-view>
-      <view class="dsl-note-feed__scroll-fade" />
+  <view wx:if="{{showTypeTabs || showCategoryTabs}}" class="dsl-note-feed__nav-wrap">
+    <!-- 第一行：暖黑金分段器（全部 / 笔记 / 长文） + 右侧轻量搜索胶囊 -->
+    <view wx:if="{{showTypeTabs}}" class="dsl-note-feed__types">
+      <view class="dsl-note-feed__seg-track">
+        <view
+          wx:for="{{typeTabs}}"
+          wx:key="label"
+          class="dsl-note-feed__seg-item {{activeType === index ? 'is-active' : ''}}"
+          data-index="{{index}}"
+          catchtap="onTapType"
+        >{{item.label}}</view>
+      </view>
+      <view wx:if="{{showSearch}}" class="dsl-note-feed__search-pill" catchtap="onTapSearch">
+        <view class="dsl-note-feed__search-lens" />
+        <text class="dsl-note-feed__search-tx">搜索</text>
+      </view>
     </view>
-    <view wx:if="{{showSearch}}" class="dsl-note-feed__search" style="{{searchIconStyle}}" catchtap="onTapSearch">
-      <view class="dsl-note-feed__search-lens" />
-    </view>
-  </view>
 
-  <view wx:if="{{showCategoryTabs}}" class="dsl-note-feed__tabs-bar" style="{{tabsBarStyle}}">
-    <scroll-view
-      class="dsl-note-feed__tabs"
-      scroll-x
-      enhanced
-      show-scrollbar="{{false}}"
-      scroll-with-animation
-      scroll-into-view="nf-cat-{{activeTabId}}"
-    >
-      <view
-        wx:for="{{categoryTabs}}"
-        wx:key="id"
-        id="nf-cat-{{item.id}}"
-        class="dsl-note-feed__tab {{activeTabId === item.id ? 'is-active' : ''}}"
-        style="{{tabsItemStyle}}{{activeTabId === item.id ? (tabsActiveStyle || activeTabStyle) : ''}}"
-        data-id="{{item.id}}"
-        catchtap="onTapTab"
-      >{{item.name}}</view>
-    </scroll-view>
-    <view class="dsl-note-feed__scroll-fade" />
-  </view>
+    <!-- 第二行：4 列规整轻网格分类（与星球页同源，彻底无横向滚动条与截断） -->
+    <view wx:if="{{showCategoryTabs}}" class="dsl-note-feed__tabs-bar">
+      <view class="dsl-note-feed__cat-grid">
+        <view
+          wx:for="{{categoryTabs}}"
+          wx:key="id"
+          class="dsl-note-feed__cat-tile {{activeTabId === item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          catchtap="onTapTab"
+        >{{item.name}}</view>
+      </view>
+    </view>
   </view>
 
   <view wx:if="{{layout === 'wechat'}}" class="dsl-note-feed__wechat-row" style="{{listStyle}}">

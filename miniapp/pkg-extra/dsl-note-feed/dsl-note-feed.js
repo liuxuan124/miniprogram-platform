@@ -582,7 +582,7 @@ Component({
           if (Array.isArray(list)) rows = list
           else if (list && Array.isArray(list.data)) rows = list.data
           else if (list && Array.isArray(list.records)) rows = list.records
-          const tabs = [{ id: '', name: '全部' }].concat(
+          const tabs = [{ id: '', name: '全部分类' }].concat(
             rows
               .filter((c) => c && (c.status === undefined || Number(c.status) === 1))
               .filter((c) => {
@@ -599,7 +599,7 @@ Component({
           this._loadByTab(this.data.activeTabId)
         })
         .catch(() => {
-          this.setData({ categoryTabs: [{ id: '', name: '全部' }], showCategoryTabs: true })
+          this.setData({ categoryTabs: [{ id: '', name: '全部分类' }], showCategoryTabs: true })
         })
         .finally(() => {
           this._categoryTabsLoading = false
@@ -816,7 +816,7 @@ Component({
         cardBgStyle,
       }
       if (!showTypeTabs && showCategoryTabs && !this.data.categoryTabs.length) {
-        patch.categoryTabs = [{ id: '', name: '全部' }]
+        patch.categoryTabs = [{ id: '', name: '全部分类' }]
       }
       this.setData(patch)
 
