@@ -11,18 +11,29 @@
     </view>
 
     <view class="sh-body" style="padding-top: {{navTotalHeight + 16}}px;">
-      <!-- 中央分享预览卡片 -->
+      <!-- 中央分享预览卡片：刊头独立在封面之上，绝不压图 -->
       <view class="sh-card">
-        <view class="sh-card__cover" wx:if="{{cover}}">
-          <image class="sh-card__img" src="{{cover}}" mode="aspectFill" lazy-load binderror="onCoverError" />
-          <view class="sh-card__brand-pill">跨境墨太白</view>
-        </view>
-        <view class="sh-card__cover sh-card__cover--empty" wx:else>
-          <view class="sh-card__seal warm-serif">墨</view>
-          <view class="sh-card__empty-sub">跨境墨太白 · 实战与方法</view>
+        <view class="sh-card__head">
+          <view class="sh-card__brand">
+            <text class="sh-card__mini-seal">墨</text>
+            <text class="sh-card__brand-name warm-serif">跨境墨太白</text>
+            <text class="sh-card__brand-opc">OPC</text>
+          </view>
+          <view class="sh-card__code" wx:if="{{shortCode}}" bindtap="onCopyCode">
+            <text class="sh-card__code-lb">邀请码</text>
+            <text class="sh-card__code-val">{{shortCode}}</text>
+          </view>
         </view>
 
         <view class="sh-card__body">
+          <view class="sh-card__cover-frame" wx:if="{{cover}}">
+            <image class="sh-card__img" src="{{cover}}" mode="aspectFill" lazy-load binderror="onCoverError" />
+          </view>
+          <view class="sh-card__cover sh-card__cover--empty" wx:else>
+            <view class="sh-card__seal warm-serif">墨</view>
+            <view class="sh-card__empty-sub">跨境墨太白 · 实战与方法</view>
+          </view>
+
           <view class="sh-card__title warm-serif">{{title}}</view>
           <view class="sh-card__quote" wx:if="{{quote}}">{{quote}}</view>
 
@@ -31,10 +42,7 @@
               <image class="sh-card__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
               <text class="sh-card__from-txt">{{shareFrom}}</text>
             </view>
-            <view class="sh-card__code" wx:if="{{shortCode}}" bindtap="onCopyCode">
-              <text class="sh-card__code-lb">邀请码</text>
-              <text class="sh-card__code-val">{{shortCode}}</text>
-            </view>
+            <text class="sh-card__copy-hint" wx:if="{{shortCode}}" bindtap="onCopyCode">点击邀请码复制</text>
           </view>
         </view>
 
@@ -49,22 +57,16 @@
         </view>
       </view>
 
-      <!-- 核心双主操作：微信好友 + 生成海报（朋友圈） -->
+      <!-- 核心双主操作：等宽等高暖黑金双主按钮（彻底消除旧扁歪橙条） -->
       <view class="sh-primary">
-        <button class="sh-primary__btn sh-primary__btn--wx share-button-reset" open-type="share">
-          <view class="sh-primary__ic">↗</view>
-          <view class="sh-primary__tx">
-            <view class="sh-primary__h">转发给微信好友</view>
-            <view class="sh-primary__s">{{shortCode ? '附专属邀请码直达' : '一键转发原文链接'}}</view>
-          </view>
+        <button class="sh-primary__btn sh-primary__btn--wx" open-type="share">
+          <view class="sh-primary__h">↗ 转发给好友</view>
+          <view class="sh-primary__s">{{shortCode ? '附专属邀请码直达' : '一键转发原文链接'}}</view>
         </button>
 
         <view class="sh-primary__btn sh-primary__btn--poster" bindtap="onMakePoster">
-          <view class="sh-primary__ic sh-primary__ic--ink">▣</view>
-          <view class="sh-primary__tx">
-            <view class="sh-primary__h sh-primary__h--ink">生成分享海报</view>
-            <view class="sh-primary__s sh-primary__s--ink">保存发朋友圈 · 3 款模版</view>
-          </view>
+          <view class="sh-primary__h sh-primary__h--ink">▣ 生成分享海报</view>
+          <view class="sh-primary__s sh-primary__s--ink">保存朋友圈 · 3 款模版</view>
         </view>
       </view>
 

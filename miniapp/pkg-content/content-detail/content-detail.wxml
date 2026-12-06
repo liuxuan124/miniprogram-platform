@@ -201,55 +201,49 @@
     <view class="footer-spacer footer-spacer--bar"></view>
   </view>
 
-  <!-- ========== 长文 / 视频 / 数据：普通文章 ========== -->
-    <view class="article-mode theme-{{layoutTheme || 'warm'}}" wx:elif="{{!loadFailed && article.title}}">
-    <view class="a-cover" wx:if="{{articleCover || article.cover_url}}">
-      <image class="a-cover__img" src="{{articleCover || article.cover_url}}" mode="aspectFill" />
-      <view class="a-cover__sc"></view>
-      <view
-        class="a-cover__bk"
-        style="top: {{statusBarHeight + 12}}px;"
-        bindtap="onBack"
-        hover-class="a-cover__bk--pressed"
-      >‹</view>
-      <view class="a-cover__bd">
-        <text class="warm-tag warm-tag--soft" wx:if="{{articleTag || formatLabel}}">{{articleTag || formatLabel}}</text>
-        <view class="a-cover__title warm-serif">{{article.title}}</view>
-      </view>
-    </view>
-    <view class="a-topbar" style="padding-top: {{statusBarHeight}}px;" wx:else>
+  <!-- ========== 长文 / 视频 / 数据：方案 1 杂志通栏宣纸风（图文彻底分离，全页暖米同底） ========== -->
+  <view class="article-mode article-mode--mag theme-{{layoutTheme || 'warm'}}" wx:elif="{{!loadFailed && article.title}}">
+    <!-- 独立吸顶安全顶栏：彻底避开微信胶囊与电脑端窗口控件，零遮挡 -->
+    <view class="a-topbar a-topbar--mag" style="padding-top: {{statusBarHeight + 6}}px; padding-right: {{capsuleRight}}px;">
       <view class="a-topbar__bk" bindtap="onBack">‹</view>
-      <text class="a-topbar__t">{{formatLabel || '文章'}}</text>
+      <text class="a-topbar__t">{{articleTag || formatLabel || '深度解读'}}</text>
     </view>
 
-    <view class="progress-wrap" wx:if="{{detailCfg.showReadProgress && !articleCover && !article.cover_url}}">
+    <view class="progress-wrap" wx:if="{{detailCfg.showReadProgress}}">
       <view class="progress" style="width: {{readProgress}}%;"></view>
     </view>
 
-    <view class="a-wrap a-wrap--flat">
-      <block wx:if="{{detailCfg.showAuthorCard}}">
-        <author-card
-          class="a-author-card"
-          author-id="{{authorId}}"
-          name="{{authorName}}"
-          avatar="{{authorAvatar}}"
-          role="{{authorRole}}"
-          title="{{authorTitle}}"
-          intro="{{authorIntro}}"
-          show-follow="{{true}}"
-          followed="{{followed}}"
-          bind:tap="onAuthorCardTap"
-          bind:follow="onFollowTap"
-        />
-      </block>
-      <view class="a-author__sub" wx:if="{{articleMetaLine}}">{{articleMetaLine}}</view>
-
-      <view class="n-chips" wx:if="{{!articleCover && !article.cover_url}}">
-        <text class="fmt {{formatKey}}">{{formatLabel}}</text>
-        <text class="topic" wx:if="{{topicName}}">{{topicName}}</text>
+    <view class="a-wrap a-wrap--mag">
+      <!-- 1. 分类胶囊 + 宋体大标题（绝不压图） -->
+      <view class="a-mag-head">
+        <text class="a-mag-tag" wx:if="{{articleTag || formatLabel}}">{{articleTag || formatLabel}}</text>
+        <view class="a-mag-title warm-serif">{{article.title}}</view>
       </view>
-      <view class="a-title" wx:if="{{!articleCover && !article.cover_url}}">{{article.title}}</view>
-      <view wx:if="{{articleLede}}" class="a-lede">{{articleLede}}</view>
+
+      <!-- 2. 紧凑单行作者栏（去冗余简介与历史署名） -->
+      <view class="a-mag-author" wx:if="{{detailCfg.showAuthorCard}}">
+        <view class="a-mag-author__left" bindtap="onAuthorCardTap">
+          <image wx:if="{{authorAvatar}}" class="a-mag-author__av" src="{{authorAvatar}}" mode="aspectFill" />
+          <view wx:else class="a-mag-author__av a-mag-author__av--txt">{{authorInitial || '墨'}}</view>
+          <view class="a-mag-author__info">
+            <view class="a-mag-author__row">
+              <text class="a-mag-author__name">{{authorName || '墨太白'}}</text>
+              <text class="a-mag-author__role" wx:if="{{authorRole}}">{{authorRole}}</text>
+            </view>
+            <text class="a-mag-author__meta" wx:if="{{articleMetaLine}}">{{articleMetaLine}}</text>
+          </view>
+        </view>
+        <view
+          class="a-mag-follow {{followed ? 'on' : ''}}"
+          catchtap="onFollowTap"
+        >{{followed ? '已关注' : '+ 关注'}}</view>
+      </view>
+      <view class="a-author__sub" wx:elif="{{articleMetaLine}}">{{articleMetaLine}}</view>
+
+      <!-- 3. 独立圆角封面图（完整呈现海报，不被顶栏遮挡、不压标题） -->
+      <view class="a-mag-cover" wx:if="{{!videoUrl && (articleCover || article.cover_url)}}">
+        <image class="a-mag-cover__img" src="{{articleCover || article.cover_url}}" mode="widthFix" lazy-load />
+      </view>
 
       <view wx:if="{{videoUrl}}" class="a-video-wrap">
         <video
