@@ -67,7 +67,7 @@
     <text class="wh-hd__t serif">{{config.title || '平台作者'}}</text>
     <text class="wh-hd__a" bindtap="onMore">{{config.more_text || '全部作者 ›'}}</text>
   </view>
-  <scroll-view wx:if="{{authors.length || recruitSlot}}" class="wh-authors" scroll-x enhanced show-scrollbar="{{false}}">
+  <view wx:if="{{authors.length || recruitSlot}}" class="wh-authors-grid">
     <view
       wx:for="{{authors}}"
       wx:key="key"
@@ -92,7 +92,7 @@
       <view class="wh-author__av wh-author__av--apply">{{recruitSlot.iconText}}</view>
       <text class="wh-author__n">{{recruitSlot.label}}</text>
     </view>
-  </scroll-view>
+  </view>
   <view wx:else class="wh-feed-empty">{{authorsEmptyText}}</view>
 </block>
 

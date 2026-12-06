@@ -1,6 +1,7 @@
 # 产品与工程变更（给 Agent 读）
 
 维护规则：有实质合并或本地已成型功能，**插到当季最上面**，一行够用。季度结束时把当季压成 3～8 条摘要，细节仍以 git / 迁移脚本为准。
+- 2026-12-05 · **首页「平台作者」改为 5 列网格彻底消除 PC 端横向滚动条压字（miniapp，上传 v3.13.10；无迁移）**：`dsl-warm-block.wxml` 与 `styles/warm-home-blocks.wxss` 将 `warm_authors` 从 `<scroll-view scroll-x>` 改为 5 列等宽网格 `.wh-authors-grid`，彻底消除电脑端微信灰色滚动条遮挡作者身份文案的问题。
 - 2026-12-05 · **星球分类栏重构为 4×2 规整轻网格（彻底移除横滑与滚动条）（miniapp，上传 v3.13.9；无迁移）**：`dsl-planet-feed.wxml` 与 `styles/planet-blocks.wxss` 移除 `<scroll-view>` 横向滚动容器，改为 4 列等宽规整网格 `.pl-segs-grid`（选中态暖黑金 `#1f1813` 底 + 香槟金 `#f3d49b` 字，左右与暖黑金头卡严格对齐），所有分类一眼看全、零截断零滚动条。
 - 2026-12-05 · **统一商城页顶栏为全站黑金圆章「跨境墨太白 OPC」（miniapp，上传 v3.13.8；无迁移）**：`pages/shop/shop.{wxml,js}` 始终展示 `<motai-brand-bar />` 并过滤商城 DSL 中的旧 `brand_header`，同步计算顶部安全区 `topBarPadPx`，与首页/内容/星球顶栏保持完全一致。
 - 2026-12-05 · **星球页头卡重构为暖黑金尊享卡 + 根治 PC 端标签栏灰色滚动条压字（miniapp，上传 v3.13.7；无迁移）**：`dsl-planet-hero.{wxml,js}` 与 `styles/planet-blocks.wxss` 移除贴边橙棕大色块、大号系统 emoji 与厚重三格方框，改为圆角悬浮暖黑金尊享卡（单行标题不折孤字、香槟金「加入星球」胶囊、细竖线一体化统计横条、底部分隔线微信群引导条）；`.pl-segs` 增加负外边距裁剪与 `scrollbar-width:none` 彻底消除电脑端微信原生滚动条压字。
