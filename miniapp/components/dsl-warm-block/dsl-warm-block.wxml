@@ -197,8 +197,8 @@
         bindtap="onPlanetTap"
       >
         <view class="wh-pcard__rw">
-          <text class="wh-pcard__ic">{{item.emoji}}</text>
-          <text class="wh-pcard__h">{{item.title}}</text>
+          <text class="wh-pcard__ic">✦</text>
+          <text class="wh-pcard__h serif">{{item.title}}</text>
           <text wx:if="{{item.primary}}" class="wh-pcard__main">主</text>
           <text wx:if="{{item.joined}}" class="wh-pcard__joined">已加入</text>
         </view>
@@ -226,8 +226,8 @@
     bindtap="onPlanetTap"
   >
     <view class="wh-planet__rw">
-      <text class="wh-planet__ic">{{mainPlanet.emoji || '🪐'}}</text>
-      <text class="wh-planet__h">{{mainPlanet.title}}</text>
+      <text class="wh-planet__ic">✦</text>
+      <text class="wh-planet__h serif">{{mainPlanet.title}}</text>
       <text wx:if="{{mainPlanet.joined}}" class="wh-pcard__joined">已加入</text>
       <text class="wh-planet__num">{{mainPlanet.members}}</text>
     </view>
