@@ -485,35 +485,55 @@ Page({
           }
 
           if (style === 'cover') {
+            // 1. 封面刊物款：暖米宣纸底 + 独立黑金刊头 + 无遮挡圆角封面 + 宋体标题 + 二维码底栏
+            ctx.fillStyle = '#fffaf3'
+            ctx.fillRect(0, 0, W, H)
+
+            // 顶部刊头栏
+            ctx.fillStyle = '#faf0e1'
+            ctx.fillRect(0, 0, W, 44)
+            ctx.fillStyle = '#1f1813'
+            ctx.beginPath()
+            ctx.arc(28, 22, 11, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#f0cf8e'
+            ctx.font = 'bold 11px serif'
+            ctx.fillText('墨', 22, 26)
+            ctx.fillStyle = '#292524'
+            ctx.font = 'bold 13px serif'
+            ctx.fillText('跨境墨太白', 46, 27)
+            ctx.fillStyle = '#1f1914'
+            ctx.fillRect(118, 14, 30, 16)
+            ctx.fillStyle = '#f0cf8e'
+            ctx.font = 'bold 9px sans-serif'
+            ctx.fillText('OPC', 123, 25)
+            ctx.fillStyle = '#8c7a6b'
+            ctx.font = '10px sans-serif'
+            ctx.fillText('实战精选', W - 62, 26)
+
+            // 独立完整封面图（零文字遮挡）
             try {
               const img = await loadImage(canvas, this.data.cover)
-              ctx.drawImage(img, 0, 0, W, 220)
+              ctx.drawImage(img, 18, 56, W - 36, 178)
             } catch (e) {
-              ctx.fillStyle = '#5c3418'
-              ctx.fillRect(0, 0, W, 220)
+              ctx.fillStyle = '#2b221b'
+              ctx.fillRect(18, 56, W - 36, 178)
             }
-            const grd = ctx.createLinearGradient(0, 80, 0, 220)
-            grd.addColorStop(0, 'rgba(50,22,6,0.15)')
-            grd.addColorStop(1, 'rgba(50,22,6,0.75)')
-            ctx.fillStyle = grd
-            ctx.fillRect(0, 0, W, 220)
 
-            ctx.fillStyle = 'rgba(255,255,255,0.85)'
-            ctx.font = '11px sans-serif'
-            ctx.fillText('跨境墨太白', 18, 168)
-            ctx.fillStyle = '#fff'
-            ctx.font = 'bold 18px sans-serif'
-            wrapText(ctx, title, 18, 192, W - 36, 24, 2)
+            // 宋体标题与金句
+            ctx.fillStyle = '#292524'
+            ctx.font = 'bold 17px serif'
+            wrapText(ctx, title, 18, 260, W - 36, 24, 2)
 
-            ctx.fillStyle = '#4a3526'
-            ctx.font = '14px serif'
-            wrapText(ctx, '「' + quote + '」', 18, 250, W - 36, 22, 4)
+            ctx.fillStyle = '#6b5443'
+            ctx.font = '12px sans-serif'
+            wrapText(ctx, quote, 18, 314, W - 36, 20, 3)
 
-            ctx.strokeStyle = '#e8d5bd'
+            ctx.strokeStyle = 'rgba(120,72,40,0.16)'
             ctx.setLineDash([4, 4])
             ctx.beginPath()
-            ctx.moveTo(18, H - 110)
-            ctx.lineTo(W - 18, H - 110)
+            ctx.moveTo(18, H - 108)
+            ctx.lineTo(W - 18, H - 108)
             ctx.stroke()
             ctx.setLineDash([])
 
@@ -530,52 +550,101 @@ Page({
               } catch (e) { /* ignore avatar */ }
             }
 
-            ctx.fillStyle = '#3a2a1c'
+            ctx.fillStyle = '#292524'
             ctx.font = 'bold 13px sans-serif'
-            ctx.fillText(authorLine, 58, H - 70)
-            ctx.fillStyle = '#a79383'
-            ctx.font = '11px sans-serif'
-            ctx.fillText(this.data.shareFrom, 58, H - 50)
+            ctx.fillText(authorLine, 58, H - 68)
+            ctx.fillStyle = '#8c7a6b'
+            ctx.font = '10px sans-serif'
+            ctx.fillText('成就 AI 时代的跨境超级个体', 58, H - 50)
 
             await drawQrBox(W - 86, H - 96, 68)
-
-            ctx.fillStyle = '#a79383'
-            ctx.font = '9px sans-serif'
-            ctx.fillText('长按识别小程序码 · 阅读全文', W - 170, H - 18)
           } else if (style === 'quote') {
-            ctx.fillStyle = '#b45309'
-            ctx.font = 'bold 12px sans-serif'
-            ctx.fillText('墨太白 · 金句', 24, 48)
-            ctx.fillStyle = '#3a2a1c'
-            ctx.font = 'bold 20px serif'
-            wrapText(ctx, '「' + quote + '」', 24, 100, W - 48, 30, 5)
-            ctx.fillStyle = '#a79383'
+            // 2. 黑金金句款：深胡桃黑金渐变 + 细金框 + 香槟金大字
+            const bgGrd = ctx.createLinearGradient(0, 0, W, H)
+            bgGrd.addColorStop(0, '#2b221b')
+            bgGrd.addColorStop(0.55, '#1f1813')
+            bgGrd.addColorStop(1, '#14100d')
+            ctx.fillStyle = bgGrd
+            ctx.fillRect(0, 0, W, H)
+
+            ctx.strokeStyle = 'rgba(214, 176, 114, 0.35)'
+            ctx.lineWidth = 1
+            ctx.strokeRect(14, 14, W - 28, H - 28)
+
+            ctx.fillStyle = '#f3d49b'
+            ctx.font = 'bold 11px sans-serif'
+            ctx.fillText('✦ 跨境墨太白 · OPC', 26, 42)
+            ctx.fillStyle = '#cbb696'
+            ctx.font = '10px sans-serif'
+            ctx.fillText('金句摘录', W - 68, 42)
+
+            ctx.fillStyle = 'rgba(243, 212, 155, 0.35)'
+            ctx.font = 'bold 46px serif'
+            ctx.fillText('“', 22, 102)
+
+            ctx.fillStyle = '#fff5e4'
+            ctx.font = 'bold 19px serif'
+            wrapText(ctx, quote || title, 26, 130, W - 52, 30, 5)
+
+            ctx.fillStyle = '#cbb696'
             ctx.font = '12px sans-serif'
-            wrapText(ctx, '—— ' + title, 24, H - 140, W - 48, 18, 2)
-            ctx.fillStyle = '#3a2a1c'
+            wrapText(ctx, '—— 《' + title + '》', 26, H - 146, W - 52, 18, 2)
+
+            ctx.strokeStyle = 'rgba(243, 212, 155, 0.18)'
+            ctx.beginPath()
+            ctx.moveTo(26, H - 110)
+            ctx.lineTo(W - 26, H - 110)
+            ctx.stroke()
+
+            ctx.fillStyle = '#fff5e4'
             ctx.font = 'bold 13px sans-serif'
-            ctx.fillText(authorLine, 24, H - 60)
-            ctx.fillStyle = '#a79383'
-            ctx.font = '11px sans-serif'
-            ctx.fillText(this.data.shareFrom, 24, H - 40)
-            await drawQrBox(W - 86, H - 96, 68)
+            ctx.fillText(authorLine, 26, H - 64)
+            ctx.fillStyle = '#cbb696'
+            ctx.font = '10px sans-serif'
+            ctx.fillText('成就 AI 时代的跨境超级个体', 26, H - 46)
+            await drawQrBox(W - 92, H - 98, 66)
           } else {
-            ctx.fillStyle = '#b45309'
-            ctx.font = 'bold 12px sans-serif'
-            ctx.fillText('墨太白 · 深度阅读', 24, 48)
-            ctx.fillStyle = '#3a2a1c'
+            // 3. 宣纸书签款：暖米宣纸 + 细金内框 + 出版物排版
+            ctx.fillStyle = '#fdf6ec'
+            ctx.fillRect(0, 0, W, H)
+            ctx.strokeStyle = 'rgba(180, 128, 72, 0.32)'
+            ctx.lineWidth = 1
+            ctx.strokeRect(14, 14, W - 28, H - 28)
+
+            ctx.fillStyle = '#1f1813'
+            ctx.beginPath()
+            ctx.arc(36, 40, 11, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#f0cf8e'
+            ctx.font = 'bold 11px serif'
+            ctx.fillText('墨', 30, 44)
+            ctx.fillStyle = '#292524'
+            ctx.font = 'bold 13px serif'
+            ctx.fillText('跨境墨太白 · OPC', 54, 45)
+
+            ctx.fillStyle = '#292524'
             ctx.font = 'bold 20px serif'
-            wrapText(ctx, title, 24, 90, W - 48, 28, 3)
-            ctx.fillStyle = '#4a3526'
-            ctx.font = '14px serif'
-            wrapText(ctx, quote, 24, 200, W - 48, 22, 4)
-            ctx.fillStyle = '#3a2a1c'
+            wrapText(ctx, title, 26, 98, W - 52, 29, 3)
+
+            ctx.fillStyle = '#c2410c'
+            ctx.fillRect(26, 198, 3, 72)
+            ctx.fillStyle = '#5c4a3b'
+            ctx.font = '13px serif'
+            wrapText(ctx, quote, 38, 212, W - 64, 22, 4)
+
+            ctx.strokeStyle = 'rgba(120,72,40,0.16)'
+            ctx.beginPath()
+            ctx.moveTo(26, H - 110)
+            ctx.lineTo(W - 26, H - 110)
+            ctx.stroke()
+
+            ctx.fillStyle = '#292524'
             ctx.font = 'bold 13px sans-serif'
-            ctx.fillText(authorLine, 24, H - 60)
-            ctx.fillStyle = '#a79383'
-            ctx.font = '11px sans-serif'
-            ctx.fillText('邀请码 ' + code, 24, H - 40)
-            await drawQrBox(W - 86, H - 96, 68)
+            ctx.fillText(authorLine, 26, H - 64)
+            ctx.fillStyle = '#8c7a6b'
+            ctx.font = '10px sans-serif'
+            ctx.fillText(code ? ('邀请码 ' + code + ' · 长按识别阅读') : '成就 AI 时代的跨境超级个体', 26, H - 46)
+            await drawQrBox(W - 92, H - 98, 66)
           }
 
           wx.canvasToTempFilePath({

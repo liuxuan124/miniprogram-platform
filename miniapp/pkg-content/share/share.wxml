@@ -113,45 +113,28 @@
       </view>
 
       <view class="sh-poster-stage" style="padding-top: {{navTotalHeight + 12}}px;">
-        <!-- cover template -->
-        <view class="sh-poster" wx:if="{{posterStyle === 'cover'}}">
-          <view class="sh-poster__pc">
-            <image src="{{cover}}" mode="aspectFill" binderror="onCoverError" />
-            <view class="sh-poster__sc"></view>
-            <view class="sh-poster__fade"></view>
-            <view class="sh-poster__kk">
-              <text>跨境墨太白</text>
-              <view class="sh-poster__title warm-serif">{{title}}</view>
+        <!-- 1. 封面刊物款：顶部黑金刊头 + 独立完整封面（零压字） + 宋体标题 + 二维码底栏 -->
+        <view class="sh-poster sh-poster--v2" wx:if="{{posterStyle === 'cover'}}">
+          <view class="sh-p2__head">
+            <view class="sh-p2__brand">
+              <text class="sh-p2__seal">墨</text>
+              <text class="sh-p2__bname warm-serif">跨境墨太白</text>
+              <text class="sh-p2__opc">OPC</text>
             </view>
+            <text class="sh-p2__issue">实战精选</text>
           </view>
-          <view class="sh-poster__pb">
-            <view class="sh-poster__quote" wx:if="{{quote}}">「{{quote}}」</view>
+          <view class="sh-p2__cover" wx:if="{{cover}}">
+            <image class="sh-p2__cover-img" src="{{cover}}" mode="aspectFill" binderror="onCoverError" />
+          </view>
+          <view class="sh-p2__body">
+            <view class="sh-p2__title warm-serif">{{title}}</view>
+            <view class="sh-p2__quote" wx:if="{{quote}}">{{quote}}</view>
+            <view class="sh-p2__divider"></view>
             <view class="sh-poster__ft">
               <image class="sh-poster__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
               <view class="sh-poster__meta">
                 <view class="sh-poster__nm">{{author || '跨境墨太白'}}</view>
-                <view class="sh-poster__sb">{{shareFrom}}</view>
-              </view>
-              <view class="sh-poster__qr">
-                <image wx:if="{{qrImageUrl}}" src="{{qrImageUrl}}" mode="aspectFill" />
-                <text wx:else>…</text>
-              </view>
-            </view>
-            <view class="sh-poster__tip">长按识别小程序码 · 阅读全文</view>
-          </view>
-        </view>
-
-        <!-- quote template -->
-        <view class="sh-poster sh-poster--quote" wx:elif="{{posterStyle === 'quote'}}">
-          <view class="sh-poster__pb sh-poster__pb--quote">
-            <view class="sh-poster__brand">墨太白 · 金句</view>
-            <view class="sh-poster__bigq warm-serif">「{{quote || title}}」</view>
-            <view class="sh-poster__from">—— {{title}}</view>
-            <view class="sh-poster__ft">
-              <image class="sh-poster__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
-              <view class="sh-poster__meta">
-                <view class="sh-poster__nm">{{author || '跨境墨太白'}}</view>
-                <view class="sh-poster__sb">{{shareFrom}}</view>
+                <view class="sh-poster__sb">成就 AI 时代的跨境超级个体</view>
               </view>
               <view class="sh-poster__qr">
                 <image wx:if="{{qrImageUrl}}" src="{{qrImageUrl}}" mode="aspectFill" />
@@ -161,17 +144,48 @@
           </view>
         </view>
 
-        <!-- text template -->
-        <view class="sh-poster sh-poster--text" wx:else>
-          <view class="sh-poster__pb sh-poster__pb--text">
-            <view class="sh-poster__brand">墨太白 · 深度阅读</view>
-            <view class="sh-poster__title warm-serif sh-poster__title--ink">{{title}}</view>
-            <view class="sh-poster__quote sh-poster__quote--gap" wx:if="{{quote}}">{{quote}}</view>
+        <!-- 2. 黑金金句款：深胡桃黑金底 + 细金框 + 香槟金宋体大字 -->
+        <view class="sh-poster sh-poster--luxe" wx:elif="{{posterStyle === 'quote'}}">
+          <view class="sh-luxe__frame">
+            <view class="sh-luxe__top">
+              <text class="sh-luxe__brand">✦ 跨境墨太白 · OPC</text>
+              <text class="sh-luxe__tag">金句摘录</text>
+            </view>
+            <view class="sh-luxe__mark warm-serif">“</view>
+            <view class="sh-luxe__bigq warm-serif">{{quote || title}}</view>
+            <view class="sh-luxe__from">—— 《{{title}}》</view>
+            <view class="sh-luxe__ft">
+              <view class="sh-luxe__meta">
+                <view class="sh-luxe__nm">{{author || '跨境墨太白'}}</view>
+                <view class="sh-luxe__sb">成就 AI 时代的跨境超级个体</view>
+              </view>
+              <view class="sh-poster__qr sh-poster__qr--luxe">
+                <image wx:if="{{qrImageUrl}}" src="{{qrImageUrl}}" mode="aspectFill" />
+                <text wx:else>…</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 3. 宣纸刊物款：暖米宣纸 + 细金内框 + 出版物排版 -->
+        <view class="sh-poster sh-poster--paper" wx:else>
+          <view class="sh-paper__frame">
+            <view class="sh-p2__head sh-p2__head--paper">
+              <view class="sh-p2__brand">
+                <text class="sh-p2__seal">墨</text>
+                <text class="sh-p2__bname warm-serif">跨境墨太白</text>
+                <text class="sh-p2__opc">OPC</text>
+              </view>
+              <text class="sh-p2__issue">深度阅读</text>
+            </view>
+            <view class="sh-paper__title warm-serif">{{title}}</view>
+            <view class="sh-paper__quote" wx:if="{{quote}}">{{quote}}</view>
+            <view class="sh-p2__divider"></view>
             <view class="sh-poster__ft">
               <image class="sh-poster__av" src="{{avatar}}" mode="aspectFill" wx:if="{{avatar}}" binderror="onAvatarError" />
               <view class="sh-poster__meta">
                 <view class="sh-poster__nm">{{author || '跨境墨太白'}}</view>
-                <view class="sh-poster__sb">{{shortCode ? ('邀请码 ' + shortCode) : shareFrom}}</view>
+                <view class="sh-poster__sb">{{shortCode ? ('邀请码 ' + shortCode + ' · 长按识别阅读') : '成就 AI 时代的跨境超级个体'}}</view>
               </view>
               <view class="sh-poster__qr">
                 <image wx:if="{{qrImageUrl}}" src="{{qrImageUrl}}" mode="aspectFill" />
@@ -182,9 +196,9 @@
         </view>
 
         <view class="sh-styles">
-          <view class="sh-styles__item {{posterStyle === 'cover' ? 'on' : ''}}" data-style="cover" bindtap="onSwitchStyle">封面款</view>
-          <view class="sh-styles__item {{posterStyle === 'quote' ? 'on' : ''}}" data-style="quote" bindtap="onSwitchStyle">金句款</view>
-          <view class="sh-styles__item {{posterStyle === 'text' ? 'on' : ''}}" data-style="text" bindtap="onSwitchStyle">纯文字</view>
+          <view class="sh-styles__item {{posterStyle === 'cover' ? 'on' : ''}}" data-style="cover" bindtap="onSwitchStyle">封面刊物</view>
+          <view class="sh-styles__item {{posterStyle === 'quote' ? 'on' : ''}}" data-style="quote" bindtap="onSwitchStyle">黑金金句</view>
+          <view class="sh-styles__item {{posterStyle === 'text' ? 'on' : ''}}" data-style="text" bindtap="onSwitchStyle">宣纸书签</view>
         </view>
 
         <view class="sh-poster-spacer"></view>

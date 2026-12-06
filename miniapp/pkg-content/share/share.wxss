@@ -760,3 +760,196 @@
   height: 560px;
   pointer-events: none;
 }
+
+/* ========== V2 高颜值 3 款分享海报（封面刊物 / 黑金金句 / 宣纸书签） ========== */
+.sh-poster--v2 {
+  background: #fffaf3;
+  border-radius: 28rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(120, 72, 40, 0.14);
+}
+.sh-p2__head {
+  padding: 20rpx 26rpx;
+  background: #faf0e1;
+  border-bottom: 1rpx solid rgba(120, 72, 40, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sh-p2__head--paper {
+  padding: 0 0 20rpx;
+  background: transparent;
+}
+.sh-p2__brand {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.sh-p2__seal {
+  width: 38rpx;
+  height: 38rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #352a20, #15110e);
+  color: #f0cf8e;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 20rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sh-p2__bname {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #292524;
+}
+.sh-p2__opc {
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  background: #1f1914;
+  color: #f0cf8e;
+  font-size: 16rpx;
+  font-weight: 600;
+}
+.sh-p2__issue {
+  font-size: 20rpx;
+  color: #8c7a6b;
+}
+.sh-p2__cover {
+  margin: 22rpx 26rpx 0;
+  height: 300rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(120, 72, 40, 0.1);
+  background: #f5ebe0;
+}
+.sh-p2__cover-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sh-p2__body {
+  padding: 24rpx 26rpx 28rpx;
+}
+.sh-p2__title {
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #292524;
+}
+.sh-p2__quote {
+  margin-top: 14rpx;
+  font-size: 23rpx;
+  line-height: 1.6;
+  color: #6b5443;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.sh-p2__divider {
+  margin: 24rpx 0 20rpx;
+  border-top: 1rpx dashed rgba(120, 72, 40, 0.18);
+}
+
+/* 黑金金句款 */
+.sh-poster--luxe {
+  background: linear-gradient(145deg, #2b221b 0%, #1f1813 55%, #14100d 100%);
+  border-radius: 28rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+.sh-luxe__frame {
+  border: 1rpx solid rgba(214, 176, 114, 0.34);
+  border-radius: 20rpx;
+  padding: 28rpx 26rpx 26rpx;
+  color: #f7e7cc;
+}
+.sh-luxe__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 21rpx;
+}
+.sh-luxe__brand {
+  color: #f3d49b;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.sh-luxe__tag {
+  color: #cbb696;
+}
+.sh-luxe__mark {
+  margin-top: 20rpx;
+  font-size: 72rpx;
+  line-height: 0.8;
+  color: rgba(243, 212, 155, 0.35);
+}
+.sh-luxe__bigq {
+  margin-top: 8rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #fff5e4;
+}
+.sh-luxe__from {
+  margin-top: 24rpx;
+  font-size: 22rpx;
+  color: #cbb696;
+}
+.sh-luxe__ft {
+  margin-top: 32rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid rgba(243, 212, 155, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.sh-luxe__meta {
+  flex: 1;
+  min-width: 0;
+}
+.sh-luxe__nm {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #fff5e4;
+}
+.sh-luxe__sb {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: #cbb696;
+}
+.sh-poster__qr--luxe {
+  background: #fff;
+  padding: 6rpx;
+  border-radius: 12rpx;
+}
+
+/* 宣纸书签款 */
+.sh-poster--paper {
+  background: #fdf6ec;
+  border-radius: 28rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+.sh-paper__frame {
+  border: 1rpx solid rgba(180, 128, 72, 0.32);
+  border-radius: 20rpx;
+  padding: 26rpx;
+}
+.sh-paper__title {
+  margin-top: 26rpx;
+  font-size: 38rpx;
+  font-weight: 700;
+  line-height: 1.42;
+  color: #292524;
+}
+.sh-paper__quote {
+  margin-top: 24rpx;
+  padding-left: 20rpx;
+  border-left: 5rpx solid #c2410c;
+  font-size: 25rpx;
+  line-height: 1.65;
+  color: #5c4a3b;
+}
