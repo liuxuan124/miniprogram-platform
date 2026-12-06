@@ -111,7 +111,8 @@ async function loadDslPageState(path, forceRefresh, options) {
    * ⚠️ 页内有 `brand_header` 组件时仍为 0 —— 那种情况下由该组件自己占据这一条，
    *    它会用 `capsuleRight` / `navBarHeight` 左右避让胶囊（见 dsl-brand-header.js）。
    */
-  const statusPadPx = useCustomNav && !hasBrandHeader ? layout.totalHeight : 0
+  const barH = Math.max(layout.navBarHeight || 44, 48) + 8
+  const statusPadPx = useCustomNav && !hasBrandHeader ? (layout.statusBarHeight + barH) : 0
   const pageTitle = (parsed.page && parsed.page.name) || ''
   const pageBackgroundColor = resolvePageBackgroundColor(dsl && dsl.page, getAppThemeConfig())
 

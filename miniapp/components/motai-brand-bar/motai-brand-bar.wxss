@@ -1,0 +1,82 @@
+.mbb-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 110;
+  box-sizing: border-box;
+  padding-left: 28rpx;
+  border-bottom: 1rpx solid rgba(120, 72, 40, 0.1);
+}
+
+.mbb-inner {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 10rpx 0 12rpx;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.mbb-seal {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 32% 28%, #352a20, #15110e);
+  color: #f0cf8e;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 4rpx 12rpx rgba(24, 16, 10, 0.22);
+}
+
+.mbb-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.mbb-row1 {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  line-height: 1.2;
+}
+
+.mbb-name {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 28rpx;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #292524;
+  white-space: nowrap;
+}
+
+.mbb-opc {
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: #1f1914;
+  color: #f0cf8e;
+  font-size: 19rpx;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.mbb-vision {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: #8c7a6b;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

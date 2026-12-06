@@ -1,17 +1,17 @@
 <block wx:if="{{type === 'warm_greet'}}">
   <view
     class="wh-top {{useDefaultTopBg ? 'wh-top--default-bg' : ''}} {{usePlainSearch ? 'wh-top--plain-chrome' : ''}}"
-    style="padding-top: {{warm.statusBarHeight || 20}}px;{{topBgInline}}"
+    style="padding-top: 12px;{{topBgInline}}"
   >
     <view class="wh-greet">
       <view class="wh-greet__person" bindtap="onGreetTap">
+        <!-- 顶栏已有统一黑金圆章「墨」，此处仅在已登录且有用户头像时展示用户头像，避免双标重复 -->
         <image
           wx:if="{{showAvatarImage}}"
           class="wh-av"
           src="{{warm.userAvatar}}"
           mode="aspectFill"
           binderror="onAvatarError" lazy-load />
-        <view wx:else class="wh-av wh-av--initial">{{brandInitial}}</view>
         <view class="wh-greet__tx">
           <text class="wh-greet__h serif" style="{{greetTitleStyle}}">{{warm.greetTitle}}</text>
           <text class="wh-greet__p" style="{{greetSubStyle}}" wx:if="{{warm.isLoggedIn}}">已连续阅读 <text class="wh-b">{{warm.streakDays}}</text> 天 · 今日更新 {{warm.todayCount}} 篇</text>

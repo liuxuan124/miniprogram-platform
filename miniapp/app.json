@@ -25,7 +25,8 @@
   "lazyCodeLoading": "requiredComponents",
   "__usePrivacyCheck__": true,
   "usingComponents": {
-    "login-sheet": "/components/login-sheet/login-sheet"
+    "login-sheet": "/components/login-sheet/login-sheet",
+    "motai-brand-bar": "/components/motai-brand-bar/motai-brand-bar"
   },
   "tabBar": {
     "custom": true,

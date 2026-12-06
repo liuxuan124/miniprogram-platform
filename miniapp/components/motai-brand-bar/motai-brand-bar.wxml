@@ -1,0 +1,16 @@
+<!-- components/motai-brand-bar/motai-brand-bar.wxml — 全站统一黑金圆章品牌顶栏 -->
+<view
+  class="mbb-bar"
+  style="padding-top:{{statusBarHeight}}px;padding-right:{{capsuleRight}}px;background:{{bgColor}};"
+>
+  <view class="mbb-inner" style="min-height:{{barHeight}}px;">
+    <view class="mbb-seal">墨</view>
+    <view class="mbb-tx">
+      <view class="mbb-row1">
+        <text class="mbb-name">跨境墨太白</text>
+        <text class="mbb-opc">OPC</text>
+      </view>
+      <text class="mbb-vision">成就 AI 时代的跨境超级个体</text>
+    </view>
+  </view>
+</view>

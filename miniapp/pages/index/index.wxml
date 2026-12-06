@@ -3,6 +3,7 @@
 <global-resource />
 <env-badge />
 <block wx:if="{{dslMode && !dslPending}}">
+  <motai-brand-bar wx:if="{{!hasBrandHeader}}" bgColor="{{pageBackgroundColor || '#fdf6ec'}}" />
   <view wx:if="{{loading && !flowComponents.length}}" class="dsl-tab-page__state">加载中...</view>
   <view wx:elif="{{error}}" class="dsl-tab-page__state">{{error}}</view>
   <block wx:else>
