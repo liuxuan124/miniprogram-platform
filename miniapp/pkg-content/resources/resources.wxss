@@ -13,6 +13,7 @@
   background: #fdf6ec;
   border-bottom: 1rpx solid rgba(194, 65, 12, 0.08);
   padding-top: 8rpx;
+  overflow: hidden;
 }
 
 .rs-tt {
@@ -41,7 +42,16 @@
 
 .rs-cats {
   white-space: nowrap;
-  padding: 24rpx 32rpx 20rpx;
+  padding: 20rpx 32rpx 36rpx;
+  margin-bottom: -18rpx;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.rs-cats::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
 }
 
 .rs-cat {

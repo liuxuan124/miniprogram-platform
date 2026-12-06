@@ -3,7 +3,7 @@
   <view class="dsl-jg__card" style="{{config._cardStyle || cardStyle}}">
     <view class="dsl-jg__avatar">
       <image wx:if="{{avatarUrl}}" src="{{avatarUrl}}" mode="aspectFill" lazy-load />
-      <text wx:else class="dsl-jg__avatar-fallback">👥</text>
+      <text wx:else class="dsl-jg__avatar-fallback">✦</text>
     </view>
     <view class="dsl-jg__main">
       <text class="dsl-jg__title">{{titleText}}</text>
@@ -33,7 +33,7 @@
       >
         <view class="dsl-jg-group__icon">
           <image wx:if="{{item.icon}}" src="{{item.icon}}" mode="aspectFill" lazy-load />
-          <text wx:else>👥</text>
+          <text wx:else>✦</text>
         </view>
         <text class="dsl-jg-group__name">{{item.name}}</text>
         <text class="dsl-jg-group__arrow">{{item.join_type === 'wecom' ? '入群' : '›'}}</text>

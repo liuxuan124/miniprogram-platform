@@ -8,7 +8,7 @@
       <image wx:if="{{community.cover}}" class="pi-hero__cover" src="{{community.cover}}" mode="aspectFill" />
       <view class="pi-hero__mask"></view>
       <view class="pi-hero__inner">
-        <text class="pi-hero__emoji">{{community.emoji || '🪐'}}</text>
+        <text class="pi-hero__emoji">✦</text>
         <text class="pi-hero__title">{{community.title}}</text>
         <text class="pi-hero__sub" wx:if="{{community.subtitle}}">{{community.subtitle}}</text>
         <view class="pi-hero__meta" wx:if="{{community.membersLabel || community.todayLabel}}">

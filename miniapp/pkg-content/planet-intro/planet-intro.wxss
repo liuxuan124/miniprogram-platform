@@ -14,12 +14,12 @@
 
 .pi-hero {
   position: relative;
-  min-height: 420rpx;
-  padding: 72rpx 40rpx 56rpx;
+  min-height: 380rpx;
+  padding: 64rpx 36rpx 48rpx;
   box-sizing: border-box;
   overflow: hidden;
-  background: linear-gradient(145deg, #7c2d12 0%, #b45309 55%, #d97706 100%);
-  color: #fff;
+  background: linear-gradient(145deg, #2b221b 0%, #1f1813 52%, #14100d 100%);
+  color: #f7e7cc;
 }
 
 .pi-hero__cover {
@@ -28,13 +28,13 @@
   top: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.35;
+  opacity: 0.25;
 }
 
 .pi-hero__mask {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(60, 20, 8, 0.15), rgba(60, 20, 8, 0.55));
+  background: linear-gradient(180deg, rgba(20, 16, 13, 0.25), rgba(20, 16, 13, 0.72));
 }
 
 .pi-hero__inner {
@@ -43,16 +43,19 @@
 }
 
 .pi-hero__emoji {
-  display: block;
-  font-size: 64rpx;
-  line-height: 1.2;
-  margin-bottom: 16rpx;
+  display: inline-block;
+  font-size: 36rpx;
+  color: #f3d49b;
+  line-height: 1;
+  margin-bottom: 14rpx;
 }
 
 .pi-hero__title {
   display: block;
-  font-size: 44rpx;
-  font-weight: 800;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 42rpx;
+  font-weight: 700;
+  color: #fff5e4;
   line-height: 1.35;
   letter-spacing: -0.02em;
 }

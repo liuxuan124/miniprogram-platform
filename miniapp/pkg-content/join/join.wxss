@@ -8,13 +8,14 @@
 }
 
 .jn-intro {
-  border-radius: 44rpx;
-  padding: 40rpx 36rpx 36rpx;
-  color: #fff;
+  border-radius: 32rpx;
+  padding: 36rpx 32rpx 32rpx;
+  color: #f7e7cc;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(140deg, #7c2d12, #b45309 60%, #d97706);
-  box-shadow: 0 32rpx 68rpx rgba(124, 45, 18, 0.26);
+  background: linear-gradient(145deg, #2b221b 0%, #1f1813 52%, #14100d 100%);
+  border: 1rpx solid rgba(214, 176, 114, 0.25);
+  box-shadow: 0 18rpx 44rpx rgba(32, 18, 8, 0.18);
 }
 
 .jn-intro__title {

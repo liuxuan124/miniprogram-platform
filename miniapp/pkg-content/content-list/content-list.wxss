@@ -17,8 +17,9 @@
   position: sticky;
   top: 0;
   z-index: 12;
-  background: linear-gradient(180deg, #fbeeda, #fdf6ec 92%);
+  background: #fdf6ec;
   padding-top: env(safe-area-inset-top);
+  overflow: hidden;
 }
 
 .cl-tt {
@@ -48,6 +49,17 @@
 
 .cl-cats {
   white-space: nowrap;
+  padding-bottom: 24rpx;
+  margin-bottom: -18rpx;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cl-cats::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
   padding: 24rpx 32rpx 12rpx;
 }
 

@@ -112,7 +112,7 @@ Page({
         id: String((g && g.id) || i),
         name: (g && (g.name || g.title)) || `交流群 ${i + 1}`,
         desc,
-        icon: (g && g.icon) || '👥',
+        icon: (g && g.icon) || '✦',
         qrcode: (g && (g.qrcode || g.qrCode)) || '',
         wecomUrl: (g && (g.wecom_url || g.wecomUrl)) || '',
         tip: (g && g.tip) || '入群后请修改备注为「城市 + 方向」',
