@@ -53,6 +53,18 @@ Page({
 
   onLoad(options) {
     const path = decodeURIComponent(options.path || options.p || '')
+    const normPath = String(path || '').replace(/^\/+/, '')
+    // 简版资料库自定义页统一收口到完整版原生资料库，杜绝两套页面往返死循环
+    if (
+      normPath === 'pages/custom/motai-library'
+      || normPath === 'pages/custom/motai-resources'
+      || normPath === 'pages/custom/motai-materials'
+      || normPath === 'pages/custom/resources'
+      || normPath === 'pages/custom/materials'
+    ) {
+      wx.redirectTo({ url: '/pkg-content/resources/resources' })
+      return
+    }
     // 深链兼容：装修 path 若已绑 Tab，一次落到 Tab 壳（正常点击已在 render/tab-route 改写，不进本页）
     const tabRoute = resolveTabRouteForBoundCustomPath(path)
     if (tabRoute) {

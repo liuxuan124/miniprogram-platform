@@ -5,6 +5,11 @@ page {
   background: var(--warm-bg, #fdf6ec);
 }
 
+/* 为底部 TabBar + 悬浮购物车胶囊预留安全区，防止滚动到底部时遮挡「选购指南」正文 */
+.dsl-tab-page__body {
+  padding-bottom: calc(268rpx + env(safe-area-inset-bottom));
+}
+
 .shop-cart-fab {
   position: fixed;
   right: 28rpx;

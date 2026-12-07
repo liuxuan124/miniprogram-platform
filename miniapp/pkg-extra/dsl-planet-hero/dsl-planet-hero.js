@@ -49,7 +49,7 @@ Component({
     renewLink: '',
     showGroupNotice: true,
     joinRowText: JOIN_ROW_DEFAULT,
-    joinRowGo: '去加入 ›',
+    joinRowGo: '加入微信群 ›',
     groupActionType: 'link',
     groupLink: '/pkg-content/join/join',
     groupQrImage: '',

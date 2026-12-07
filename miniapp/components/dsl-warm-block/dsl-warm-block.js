@@ -32,9 +32,25 @@ function isImageIcon(icon) {
 
 function resolveNavs(warm) {
   const navs = (warm && warm.navs) || []
+  const todayCount = Number(warm && warm.todayCount) || 0
   return navs.map((n) => {
     const item = Object.assign({}, n)
     item.isImg = isImageIcon(n && n.icon)
+    const key = String(item.key || '').trim()
+    const label = String(item.label || '').trim()
+    // C3/C8：快捷入口「今日快讯」与下方快讯列表口径对齐，直达快讯列表（而非无关的内容 Tab）
+    if (key === 'news' || label === '今日快讯') {
+      if (todayCount <= 0 && label.indexOf('今日') >= 0) {
+        item.label = label.replace(/今日/g, '最新')
+      }
+      const nextTitle = encodeURIComponent(item.label || '最新快讯')
+      item.url = `/pkg-content/content-list/content-list?from=hot_news&title=${nextTitle}`
+      item.tab = false
+    }
+    // C12：避免首页快捷入口与底部 Tab「星球」完全同名重复
+    if (key === 'planet' && label === '星球') {
+      item.label = '实战圈'
+    }
     return item
   })
 }

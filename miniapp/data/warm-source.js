@@ -29,14 +29,14 @@ const WARM_THEME_CONFIG = {
   pageBgColor: WARM_PAGE_BG,
 }
 
-/** 搜索热词兜底（后台未配置时） */
+/** 搜索热词兜底（后台未配置时，均对应真实有结果的跨境主题） */
 const SEARCH_HOT = [
-  '内容生意',
-  '日更是伪命题',
-  '社群运营 SOP',
-  '选题库',
-  '私域搭建',
-  '年度会员',
+  '财税合规',
+  '出口退税',
+  '9710申报',
+  '亚马逊',
+  'TikTok',
+  'FBA',
 ]
 
 module.exports = {

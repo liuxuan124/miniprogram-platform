@@ -2,15 +2,25 @@
 <page-meta page-style="{{themePageStyle}}" />
 <view class="search-page {{searchCfg.template === 'simple' ? 'is-simple' : ''}} {{searchCfg.template === 'rich' ? 'is-rich' : ''}}">
   <view class="search-bar">
-    <input
-      class="input"
-      focus="{{true}}"
-      confirm-type="search"
-      placeholder="{{searchCfg.placeholder}}"
-      value="{{keyword}}"
-      bindinput="onInput"
-      bindconfirm="onSearch"
-    />
+    <view class="input-wrap">
+      <input
+        class="input"
+        focus="{{true}}"
+        confirm-type="search"
+        placeholder="{{searchCfg.placeholder}}"
+        value="{{keyword}}"
+        bindinput="onInput"
+        bindconfirm="onSearch"
+      />
+      <view
+        wx:if="{{keyword}}"
+        class="clear-btn"
+        catchtap="onClearKeyword"
+        hover-class="clear-btn--pressed"
+        aria-role="button"
+        aria-label="清空搜索词"
+      >✕</view>
+    </view>
     <view class="action" bindtap="onSearch">搜索</view>
   </view>
 
@@ -35,6 +45,7 @@
           wx:for="{{hotKeywords}}"
           wx:key="*this"
           class="hot-item"
+          hover-class="hot-item--pressed"
           data-kw="{{item}}"
           bindtap="tapKeyword"
         >{{item}}</view>
@@ -81,13 +92,13 @@
     </view>
 
     <!-- 结果区 -->
-    <view wx:if="{{searched}}" class="result">
-      <view wx:if="{{!loading && !loadError}}" class="result-h">找到 {{results.length}} 条与「{{keyword}}」相关</view>
+    <view wx:if="{{searched && searchedKeyword}}" class="result">
+      <view wx:if="{{!loading && !loadError && searchedKeyword}}" class="result-h">找到 {{results.length}} 条与「{{searchedKeyword}}」相关</view>
       <view wx:if="{{loading}}" class="empty">搜索中...</view>
-      <view wx:elif="{{loadError}}" class="empty" bindtap="onSearch">
+      <view wx:elif="{{loadError}}" class="empty">
         <view class="e">⚠️</view>
-        <text class="t">搜索失败，请重试</text>
-        <text class="h">轻触重新搜索</text>
+        <text class="t">{{loadErrorMsg || errorMsg || '搜索失败，请检查网络后重试'}}</text>
+        <view class="retry-btn" bindtap="onSearch" hover-class="retry-btn--pressed">重新搜索</view>
       </view>
       <view wx:elif="{{!results.length}}" class="empty">
         <view class="e">🔍</view>
@@ -106,6 +117,8 @@
         class="result-item"
         data-type="{{item.type}}"
         data-id="{{item.id}}"
+        data-file-id="{{item.fileId}}"
+        data-product-id="{{item.productId}}"
         data-path="{{item.path}}"
         bindtap="openResult"
       >

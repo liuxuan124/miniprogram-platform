@@ -106,7 +106,7 @@
         </view>
 
         <view class="dsl-product-list__item-info">
-          <text wx:if="{{showTitleInCard}}" class="dsl-product-list__item-name text-ellipsis-2" style="{{titleStyle}}">{{item.name || item.title}}</text>
+          <text wx:if="{{showTitleInCard}}" class="dsl-product-list__item-name" style="{{titleStyle}}">{{item.name || item.title}}</text>
           <view
             class="dsl-product-list__item-tag"
             wx:if="{{config.show_tag && (item.tag || config.tag_text)}}"

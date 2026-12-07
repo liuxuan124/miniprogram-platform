@@ -828,7 +828,27 @@ function isTabPage(path) {
 function rewriteUnregisteredPage(path) {
   const url = normalizeRoutePath(path)
   const base = stripQuery(url)
-  if (!base || base === '/pages/custom/custom') return url
+  if (!base) return url
+  // 兼容已拼成 /pages/custom/custom?path=... 的历史会员/资料库入口，统一收口到原生页
+  if (base === '/pages/custom/custom') {
+    const q = parseQuery(url)
+    let decodedPath = String(q.path || '')
+    try { decodedPath = decodeURIComponent(decodedPath) } catch (_) {}
+    const logicalPath = decodedPath.replace(/^\/+/, '')
+    if (logicalPath === 'pages/custom/motai-member') {
+      return '/pkg-user/member-center/member-center'
+    }
+    if (
+      logicalPath === 'pages/custom/motai-library'
+      || logicalPath === 'pages/custom/motai-resources'
+      || logicalPath === 'pages/custom/motai-materials'
+      || logicalPath === 'pages/custom/resources'
+      || logicalPath === 'pages/custom/materials'
+    ) {
+      return '/pkg-content/resources/resources'
+    }
+    return url
+  }
   const query = url.includes('?') ? url.slice(url.indexOf('?')) : ''
 
   // 常见错误主包路径 → 分包真实路径（避免点击无反应 / navigateTo fail）
@@ -896,6 +916,7 @@ function rewriteUnregisteredPage(path) {
     '/pages/member/index': '/pkg-user/member-center/member-center',
     '/pages/custom/motai-member': '/pkg-user/member-center/member-center',
     // 统一将简版资料库自定义页收口到完整版原生资料库，消除两套资料库往返死循环
+    '/pages/custom/motai-library': '/pkg-content/resources/resources',
     '/pages/custom/motai-resources': '/pkg-content/resources/resources',
     '/pages/custom/motai-materials': '/pkg-content/resources/resources',
     '/pages/custom/resources': '/pkg-content/resources/resources',
@@ -906,22 +927,6 @@ function rewriteUnregisteredPage(path) {
     return PAGE_ALIASES[base] + query
   }
 
-  // 兼容已拼成 /pages/custom/custom?path=... 的历史会员/资料库入口，统一收口到原生页
-  if (base === '/pages/custom/custom' && query) {
-    const q = parseQuery(url)
-    const logicalPath = String(q.path || '').replace(/^\/+/, '')
-    if (logicalPath === 'pages/custom/motai-member') {
-      return '/pkg-user/member-center/member-center'
-    }
-    if (
-      logicalPath === 'pages/custom/motai-resources'
-      || logicalPath === 'pages/custom/motai-materials'
-      || logicalPath === 'pages/custom/resources'
-      || logicalPath === 'pages/custom/materials'
-    ) {
-      return '/pkg-content/resources/resources'
-    }
-  }
 
   if (base.startsWith('/pages/custom/') || base.startsWith('/pages/activity/')) {
     const logical = base.replace(/^\//, '')

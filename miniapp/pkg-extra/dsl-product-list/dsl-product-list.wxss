@@ -252,14 +252,14 @@
 }
 
 .dsl-product-list__item-name {
-  font-size: 28rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: var(--ink);
-  line-height: 1.35;
+  line-height: 1.4;
   height: auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
   text-overflow: ellipsis;
   word-break: break-word;

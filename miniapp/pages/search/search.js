@@ -7,13 +7,67 @@ const { DEMO_LIST, DEMO_ARTICLE, DEMO_NOTE } = require('../../data/warm-demo')
 const HOT = SEARCH_HOT
 const HISTORY_KEY = 'search_history_v1'
 
+/**
+ * 热搜词校准与去噪：
+ * - 移除线上配置中非内容检索词（如「墨太白会员」，易误导用户）
+ * - 将已知无连续字面命中的复合词校准为有真实结果的核心词
+ * - 保留「财税合规」「出口退税」「9710申报」等有效热词
+ */
+const HOT_WORD_CALIBRATION = {
+  '多平台回款对账': '回款对账',
+  '选品罗盘': '选品',
+  '墨太白会员': '',
+}
+
+/** 复合关键词二段拆词回退（仅当整词 0 命中时向后端查询真实内容，绝不伪造结果） */
+const FALLBACK_SUB_KEYWORDS = {
+  '9710申报': ['9710'],
+  '多平台回款对账': ['回款', '对账'],
+  '回款对账': ['回款', '对账'],
+  '选品罗盘': ['选品'],
+}
+
+function calibrateHotKeywords(rawList) {
+  const src = Array.isArray(rawList) && rawList.length ? rawList : HOT
+  const out = []
+  src.forEach((raw) => {
+    const w = String(raw || '').trim()
+    if (!w) return
+    const mapped = Object.prototype.hasOwnProperty.call(HOT_WORD_CALIBRATION, w)
+      ? HOT_WORD_CALIBRATION[w]
+      : w
+    if (mapped && out.indexOf(mapped) < 0) {
+      out.push(mapped)
+    }
+  })
+  HOT.forEach((fallback) => {
+    if (out.length < 6 && out.indexOf(fallback) < 0) {
+      out.push(fallback)
+    }
+  })
+  return out.slice(0, 8)
+}
+
+function buildFallbackTerms(keyword) {
+  const kw = String(keyword || '').trim()
+  if (!kw) return []
+  if (FALLBACK_SUB_KEYWORDS[kw]) {
+    return FALLBACK_SUB_KEYWORDS[kw]
+  }
+  const spaced = kw
+    .replace(/([A-Za-z0-9]+)([\u4e00-\u9fa5]+)/g, '$1 $2')
+    .replace(/([\u4e00-\u9fa5]+)([A-Za-z0-9]+)/g, '$1 $2')
+  const parts = spaced.split(/\s+/).map((s) => s.trim()).filter((s) => s.length >= 2 && s !== kw)
+  return Array.from(new Set(parts)).slice(0, 3)
+}
+
 const LOCAL_SEARCH_POOL = [
   ...DEMO_LIST.ranks.map((r) => ({
     id: r.id,
     type: 'content',
     typeLabel: '内容',
     title: r.title,
-    summary: '暖阁本地源 · 热榜',
+    summary: '跨境墨太白本地源 · 热榜',
     cover: '',
   })),
   {
@@ -55,10 +109,12 @@ Page({
   ...createSharePageConfig(),
   data: {
     keyword: '',
+    searchedKeyword: '',
     searched: false,
     loading: false,
     loadError: false,
-    hotKeywords: [],
+    errorMsg: '',
+    hotKeywords: calibrateHotKeywords(HOT),
     history: [],
     suggestions: [
       { icon: '📚', title: '跨境资讯与长文', desc: '干货解读 / 平台动态', type: 'page', path: '/pkg-content/content-list/content-list' },
@@ -69,8 +125,6 @@ Page({
      * 🔴 2026-10-07 需求六：搜索页模板配置。
      * 这里的默认值必须与 `services/system.js` 的 `normalizeSearchPageConfig(null)`
      * **逐字一致** —— 页面先渲染一次，再异步拉配置覆盖。
-     * 两边默认值不一致 → 首屏闪一下旧文案再跳成新文案。
-     * （这就是为什么归一化只在 service 层做一遍，页面不自己再算一遍。）
      */
     searchCfg: {
       template: 'classic',
@@ -88,6 +142,8 @@ Page({
   },
 
   onLoad(query) {
+    this._searchSeq = 0
+    this._hideTabBarSafely()
     let history = []
     try {
       history = wx.getStorageSync(HISTORY_KEY) || []
@@ -96,16 +152,12 @@ Page({
     if (!USE_LOCAL_SOURCE) {
       const SystemService = require('../../services/system')
       SystemService.fetchSystemConfig(true).then((config) => {
-        // 🔴 搜索页模板：配置已在 service 层归一化，这里**只做透传**。
-        //    页面不自己 normalize —— 那会让归一化规则出现第二份实现。
         const sp = config && config.searchPageConfig
         if (sp && typeof sp === 'object') {
           this.setData({ searchCfg: sp })
         }
         const hot = config && (config.search_hot || config.searchHot)
-        if (Array.isArray(hot) && hot.length) {
-          this.setData({ hotKeywords: hot })
-        }
+        this.setData({ hotKeywords: calibrateHotKeywords(hot) })
       }).catch(() => {})
     }
     if (query && query.q) {
@@ -114,20 +166,57 @@ Page({
     }
   },
 
+  onShow() {
+    this._hideTabBarSafely()
+  },
+
+  _hideTabBarSafely() {
+    if (typeof wx.hideTabBar === 'function') {
+      wx.hideTabBar({ animation: false, fail() {} })
+    }
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ hidden: true })
+    }
+  },
+
   goBack() {
     wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) })
   },
 
   onInput(e) {
-    this.setData({ keyword: e.detail.value || '' })
+    const val = (e && e.detail && e.detail.value) || ''
+    if (!val.trim()) {
+      this._searchSeq = (this._searchSeq || 0) + 1
+      this.setData({
+        keyword: val,
+        searchedKeyword: '',
+        searched: false,
+        loading: false,
+        loadError: false,
+        errorMsg: '',
+        results: [],
+      })
+      return
+    }
+    this.setData({ keyword: val })
   },
 
   onClearKeyword() {
-    this.setData({ keyword: '', searched: false, loadError: false, results: [] })
+    this._searchSeq = (this._searchSeq || 0) + 1
+    this.setData({
+      keyword: '',
+      searchedKeyword: '',
+      searched: false,
+      loading: false,
+      loadError: false,
+      errorMsg: '',
+      results: [],
+    })
   },
 
   tapKeyword(e) {
     const kw = e.currentTarget.dataset.kw || ''
+    if (!kw) return
     this.setData({ keyword: kw })
     this.onSearch()
   },
@@ -176,14 +265,52 @@ Page({
     try { wx.setStorageSync(HISTORY_KEY, next) } catch (e) { /* ignore */ }
   },
 
+  async _searchContentsWithFallback(keyword) {
+    const primaryRes = await get('/api/v1/mp/contents', { keyword, current: 1, size: 20 }, { auth: false, showError: false })
+    let list = this._records(primaryRes)
+    if (list.length) return list
+
+    const fallbackTerms = buildFallbackTerms(keyword)
+    if (!fallbackTerms.length) return list
+
+    const seen = {}
+    const collected = []
+    for (let i = 0; i < fallbackTerms.length; i += 1) {
+      const term = fallbackTerms[i]
+      try {
+        const subRes = await get('/api/v1/mp/contents', { keyword: term, current: 1, size: 12 }, { auth: false, showError: false })
+        this._records(subRes).forEach((item) => {
+          const key = String(item && item.id || '')
+          if (key && !seen[key]) {
+            seen[key] = true
+            collected.push(item)
+          }
+        })
+      } catch (_) {
+        // 单个拆词降级失败忽略，不掩盖主流程
+      }
+    }
+    return collected.slice(0, 20)
+  },
+
   async onSearch() {
     const keyword = (this.data.keyword || '').trim()
     if (!keyword) {
+      this.onClearKeyword()
       wx.showToast({ title: '请输入关键词', icon: 'none' })
       return
     }
+    const seq = (this._searchSeq || 0) + 1
+    this._searchSeq = seq
     this.pushHistory(keyword)
-    this.setData({ searched: true, loading: true, loadError: false, results: [] })
+    this.setData({
+      searchedKeyword: keyword,
+      searched: true,
+      loading: true,
+      loadError: false,
+      errorMsg: '',
+      results: [],
+    })
     try {
       if (USE_LOCAL_SOURCE) {
         const kw = keyword.toLowerCase()
@@ -191,22 +318,56 @@ Page({
           const hay = `${item.title} ${item.summary}`.toLowerCase()
           return hay.indexOf(kw) >= 0
         })
-        this.setData({ results: contents, loading: false })
+        if (this._searchSeq !== seq) return
+        this.setData({ results: contents, loading: false, loadError: false })
         try {
           const { trackSearch } = require('../../utils/track')
           trackSearch(keyword, contents.length)
         } catch (e) {}
         return
       }
-      const contentsRes = await get('/api/v1/mp/contents', { keyword, current: 1, size: 20 }, { auth: false, showError: false })
-      const contents = this._records(contentsRes).map((item) => ({
-        id: item.id,
+
+      const [contentItems, filesRes, productsRes] = await Promise.all([
+        this._searchContentsWithFallback(keyword),
+        get('/api/v1/mp/files', { keyword, current: 1, size: 10 }, { auth: false, showError: false }).catch(() => null),
+        get('/api/v1/mp/products', { keyword, current: 1, size: 10 }, { auth: false, showError: false }).catch(() => null),
+      ])
+
+      if (this._searchSeq !== seq) return
+
+      const resolveArticleCover = require('../../utils/article-cover').resolveArticleCover
+      const contents = contentItems.map((item) => ({
+        id: `c-${item.id}`,
+        rawId: item.id,
         type: 'content',
         typeLabel: '内容',
         title: item.title,
         summary: this._plainText(item.summary || item.content || ''),
-        cover: require('../../utils/article-cover').resolveArticleCover(item),
+        cover: resolveArticleCover(item),
       }))
+
+      const files = this._records(filesRes).map((item) => ({
+        id: `f-${item.id}`,
+        rawId: item.id,
+        type: 'file',
+        typeLabel: '资料',
+        title: item.name || item.title || '资料文件',
+        summary: this._plainText(item.summary || item.description || (item.canPreview ? '支持在线试读' : '会员专享资料')),
+        cover: item.coverUrl || item.iconUrl || '',
+      }))
+
+      const products = this._records(productsRes)
+        .filter((item) => item && item.name && String(item.name).indexOf('暖阁体验包') < 0)
+        .map((item) => ({
+          id: `p-${item.id}`,
+          rawId: item.id,
+          type: 'product',
+          typeLabel: '商品',
+          title: item.name || item.title || '',
+          summary: this._plainText(item.subtitle || item.summary || item.description || (item.price != null ? `¥${item.price}` : '')),
+          cover: item.coverImage || item.mainImage || item.cover || '',
+        }))
+
       // 功能服务直达：搜「客服 / 售后 / 咨询」等时置顶客服中心入口，避免误点进文章详情
       const serviceHits = []
       const kwLower = keyword.toLowerCase()
@@ -230,15 +391,21 @@ Page({
           path: '/pkg-content/resources/resources',
         })
       }
-      const merged = serviceHits.concat(contents)
-      this.setData({ results: merged, loading: false, loadError: false })
+
+      const merged = serviceHits.concat(contents, files, products)
+      this.setData({ results: merged, loading: false, loadError: false, errorMsg: '' })
       try {
         const { trackSearch } = require('../../utils/track')
         trackSearch(keyword, merged.length)
       } catch (e) {}
     } catch (e) {
+      if (this._searchSeq !== seq) return
       console.error('[Search] failed:', e)
-      this.setData({ loading: false, loadError: true, results: [] })
+      const rawErr = String((e && (e.errMsg || e.message)) || '')
+      const errorMsg = /timeout/i.test(rawErr)
+        ? '搜索请求超时，请检查网络后重试'
+        : '搜索服务暂时不可用，请重试'
+      this.setData({ loading: false, loadError: true, errorMsg, results: [] })
       try {
         const { trackSearch } = require('../../utils/track')
         trackSearch(keyword, 0)
@@ -262,7 +429,6 @@ Page({
   _records(res) {
     if (!res) return []
     if (Array.isArray(res)) return res
-    // request 已解包 data；兼容再包一层
     const data = res.records ? res : (res.data || res)
     if (Array.isArray(data)) return data
     return data.records || data.list || data.items || []
@@ -270,17 +436,26 @@ Page({
 
   openResult(e) {
     const { type, id, path } = e.currentTarget.dataset
+    const item = (this.data.results || []).find((r) => String(r.id) === String(id))
+    const realId = (item && item.rawId != null) ? item.rawId : id
     if (type === 'page' && path) {
       wx.navigateTo({ url: path, fail: () => wx.showToast({ title: '暂时无法打开该页面', icon: 'none' }) })
       return
     }
-    if (!id) return
+    if (!realId) return
     if (type === 'content') {
       if (USE_LOCAL_SOURCE) {
         wx.navigateTo({ url: '/pkg-content/content-detail/content-detail?demo=1' })
         return
       }
-      openContentDetail(id)
+      openContentDetail(realId)
+      return
+    }
+    if (type === 'file') {
+      wx.navigateTo({
+        url: `/pkg-content/file-preview/file-preview?id=${realId}`,
+        fail: () => wx.showToast({ title: '暂时无法打开该资料', icon: 'none' }),
+      })
       return
     }
     if (type === 'product') {
@@ -291,7 +466,7 @@ Page({
         wx.navigateTo({ url })
         return
       }
-      const url = `/pkg-content/product-detail/product-detail?id=${id}`
+      const url = `/pkg-content/product-detail/product-detail?id=${realId}`
       if (blockTradeNavigation(url)) return
       wx.navigateTo({ url })
     }

@@ -30,10 +30,28 @@ function formatArticleMeta(item) {
   return formatPublishDateTime(date)
 }
 
+const GENERIC_SOURCE_WORDS = {
+  '笔记': true,
+  '长文': true,
+  '文章': true,
+  '内容': true,
+  'note': true,
+  'article': true,
+}
+
+function sanitizeArticleSource(raw, fallbackCategory) {
+  const s = String(raw || '').trim()
+  if (s && !GENERIC_SOURCE_WORDS[s.toLowerCase()]) return s
+  const cat = String(fallbackCategory || '').trim()
+  if (cat && !GENERIC_SOURCE_WORDS[cat.toLowerCase()]) return cat
+  return ''
+}
+
 function normalizeArticleItem(item, index) {
   const cover = resolveArticleCover(item)
   const rawId = item.id != null ? item.id : (item.contentId != null ? item.contentId : item.content_id)
   const id = isValidContentId(rawId) ? String(rawId) : ''
+  const catName = item.categoryName || item.category_name || ''
   return {
     id,
     navigable: !!id,
@@ -44,14 +62,14 @@ function normalizeArticleItem(item, index) {
     link_url: item.link_url || '',
     created_at: formatArticleMeta(item),
     publish_time: formatArticleMeta(item),
-    source: item.source || item.categoryName || item.category_name || '',
+    source: sanitizeArticleSource(item.source, catName),
     sourceTag: item.sourceTag || item.source_tag || '',
     summary: String(item.summary || item.excerpt || item.subtitle || '').trim(),
     // 阅读热度（show_views）：与后台 ArticleListRenderer.viewsOf 同规则
     view_count: Number(item.viewCount != null ? item.viewCount : item.view_count) || 0,
     viewsText: '',
     categoryId: item.categoryId != null ? String(item.categoryId) : (item.category_id != null ? String(item.category_id) : ''),
-    categoryName: item.categoryName || item.category_name || '',
+    categoryName: catName,
   }
 }
 

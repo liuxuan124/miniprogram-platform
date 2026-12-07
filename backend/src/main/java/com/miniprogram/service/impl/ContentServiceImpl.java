@@ -980,15 +980,53 @@ public class ContentServiceImpl extends BaseServiceImpl<ContentMapper, Content>
         wrapper.orderByDesc(Content::getId);
     }
 
+    /**
+     * 将混合关键词拆分为有意义的检索词段（按空白及「字母数字 ↔ 中文」边界拆分），
+     * 例："9710申报" -> ["9710", "申报"]，"TikTok 选品" -> ["TikTok", "选品"]。
+     * 仅保留长度 >= 2 的词段，最多取前 4 个，避免过长拼接查询或单字噪音。
+     */
+    private List<String> splitSearchTokens(String kw) {
+        if (!StringUtils.hasText(kw)) {
+            return List.of();
+        }
+        String spaced = kw.trim()
+                .replaceAll("([A-Za-z0-9]+)([\\u4e00-\\u9fa5]+)", "$1 $2")
+                .replaceAll("([\\u4e00-\\u9fa5]+)([A-Za-z0-9]+)", "$1 $2");
+        List<String> out = new ArrayList<>();
+        for (String part : spaced.split("\\s+")) {
+            String p = part.trim();
+            if (p.length() >= 2 && !out.contains(p)) {
+                out.add(p);
+                if (out.size() >= 4) {
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
     private LambdaQueryWrapper<Content> buildQueryWrapper(ContentQueryDTO queryDTO) {
         LambdaQueryWrapper<Content> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(queryDTO.getKeyword())) {
             String kw = queryDTO.getKeyword().trim();
-            // 同时匹配标题、摘要、标签与正文，避免正文包含关键词（如 FBA）却搜不到
-            wrapper.and(w -> w.like(Content::getTitle, kw)
-                    .or().like(Content::getSummary, kw)
-                    .or().like(Content::getTags, kw)
-                    .or().like(Content::getContent, kw));
+            // 拆分空白及「字母数字 ↔ 中文」边界（如 "9710申报" -> ["9710", "申报"]），
+            // 同时匹配标题、摘要、标签与正文，避免混合词或正文包含关键词（如 FBA）搜不到
+            List<String> tokens = splitSearchTokens(kw);
+            if (tokens.size() > 1) {
+                wrapper.and(w -> {
+                    for (String token : tokens) {
+                        w.and(sub -> sub.like(Content::getTitle, token)
+                                .or().like(Content::getSummary, token)
+                                .or().like(Content::getTags, token)
+                                .or().like(Content::getContent, token));
+                    }
+                });
+            } else {
+                wrapper.and(w -> w.like(Content::getTitle, kw)
+                        .or().like(Content::getSummary, kw)
+                        .or().like(Content::getTags, kw)
+                        .or().like(Content::getContent, kw));
+            }
         }
         wrapper.eq(queryDTO.getCategoryId() != null, Content::getCategoryId, queryDTO.getCategoryId());
         // 多分类筛选（DSL 页签「多类别」）：逗号分隔，只接受纯数字，非法值忽略
