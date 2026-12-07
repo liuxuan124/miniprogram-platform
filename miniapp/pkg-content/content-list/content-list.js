@@ -140,6 +140,7 @@ Page({
     totalCount: 0,
     footerText: '',
     loading: !LOCAL_DEMO,
+    switching: false,
     loadFailed: false,
   },
 
@@ -227,47 +228,146 @@ Page({
   onCatTap(e) {
     const id = e.currentTarget.dataset.id != null ? String(e.currentTarget.dataset.id) : 'all'
     if (id === this.data.activeCat) return
-    this.setData({ activeCat: id })
-    if (!LOCAL_DEMO) this._loadArticles()
+    if (LOCAL_DEMO) {
+      this.setData({ activeCat: id })
+      return
+    }
+    this._switchFilter({ activeCat: id })
   },
 
   onSortTap(e) {
     const key = e.currentTarget.dataset.key || 'new'
     if (key === this.data.sortKey) return
-    this.setData({ sortKey: key })
-    if (!LOCAL_DEMO) this._loadArticles()
+    if (LOCAL_DEMO) {
+      this.setData({ sortKey: key })
+      return
+    }
+    this._switchFilter({ sortKey: key })
   },
 
-  _loadArticles() {
+  _cacheKey(catId, sortKey) {
+    const scoped = this._scopedFilter || {}
+    return [catId || 'all', sortKey || 'new', scoped.tag || '', scoped.contentType || ''].join('|')
+  },
+
+  _switchFilter(nextState) {
+    const nextCat = nextState.activeCat !== undefined ? nextState.activeCat : this.data.activeCat
+    const nextSort = nextState.sortKey !== undefined ? nextState.sortKey : this.data.sortKey
+    const cacheKey = this._cacheKey(nextCat, nextSort)
+    const cacheMap = this._filterCache || (this._filterCache = {})
+    const cached = cacheMap[cacheKey]
+    if (cached && Date.now() - cached.ts < 60 * 1000) {
+      this._reqSeq = (this._reqSeq || 0) + 1
+      this.setData({
+        ...nextState,
+        loading: false,
+        switching: false,
+        loadFailed: false,
+        layoutItems: cached.layoutItems,
+        totalCount: cached.totalCount,
+        footerText: cached.footerText,
+      })
+      return
+    }
+    const hasExisting = (this.data.layoutItems || []).length > 0 || (this.data.ranks || []).length > 0
+    this.setData({
+      ...nextState,
+      loading: !hasExisting,
+      switching: hasExisting,
+      loadFailed: false,
+    })
+    this._loadArticles({ isSwitch: true })
+  },
+
+  _loadArticles(opts = {}) {
     if (LOCAL_DEMO) {
       applyLocalList(this)
       return Promise.resolve()
     }
+    const isSwitch = !!opts.isSwitch
+    const forceMeta = !!opts.forceMeta || !this._metaLoaded
+    const seq = (this._reqSeq || 0) + 1
+    this._reqSeq = seq
     this._loadingLock = true
-    this.setData({ loading: true, loadFailed: false, footerText: '加载中' })
+    if (!isSwitch) {
+      const hasExisting = (this.data.layoutItems || []).length > 0
+      this.setData({
+        loading: !hasExisting,
+        switching: hasExisting,
+        loadFailed: false,
+        footerText: hasExisting ? this.data.footerText : '加载中',
+      })
+    }
     clearTimeout(this._skTimer)
     this._skTimer = setTimeout(() => {
-      if (this.data.loading) {
+      if (seq === this._reqSeq && (this.data.loading || this.data.switching)) {
         this._loadingLock = false
-        this.setData({ loading: false, loadFailed: true, footerText: '加载失败' })
+        this.setData({ loading: false, switching: false, loadFailed: !(this.data.layoutItems || []).length, footerText: '加载失败' })
       }
     }, 8000)
 
     const sortKey = this.data.sortKey || 'new'
-    const catId = this.data.activeCat && this.data.activeCat !== 'all' ? this.data.activeCat : ''
+    const catKey = this.data.activeCat || 'all'
+    const catId = catKey !== 'all' ? catKey : ''
     const scoped = this._scopedFilter || {}
     const listQuery = { current: 1, size: 30, sortBy: sortKey }
     if (catId) listQuery.categoryId = catId
     if (scoped.tag) listQuery.tag = scoped.tag
     if (scoped.contentType) listQuery.contentType = scoped.contentType
 
+    const listReq = request.get('/api/v1/mp/contents', listQuery, { auth: false, showError: false })
+
+    // 切换分类/排序时只拉列表接口，不重发分类/配置/热读榜/精选大图 4 个无关请求
+    if (!forceMeta) {
+      return listReq
+        .then((listData) => {
+          if (seq !== this._reqSeq) return
+          clearTimeout(this._skTimer)
+          this._loadingLock = false
+          const records = unwrapRecords(listData)
+          const layoutItems = records.map(mapApiRow)
+          const featuredId = this.data.bigCard && this.data.bigCard.id != null ? String(this.data.bigCard.id) : ''
+          const filteredLayout = featuredId
+            ? layoutItems.filter((row) => String(row.id) !== featuredId)
+            : layoutItems
+          const total = Number((listData && listData.total) || records.length) || 0
+          const footerText = total ? `共 ${total} 篇` : '暂无内容'
+          const cacheMap = this._filterCache || (this._filterCache = {})
+          cacheMap[this._cacheKey(catKey, sortKey)] = {
+            ts: Date.now(),
+            layoutItems: filteredLayout,
+            totalCount: total,
+            footerText,
+          }
+          this.setData({
+            loading: false,
+            switching: false,
+            loadFailed: false,
+            layoutItems: filteredLayout,
+            totalCount: total,
+            footerText,
+          })
+        })
+        .catch(() => {
+          if (seq !== this._reqSeq) return
+          clearTimeout(this._skTimer)
+          this._loadingLock = false
+          this.setData({
+            loading: false,
+            switching: false,
+            loadFailed: !(this.data.layoutItems || []).length,
+            footerText: '加载失败',
+          })
+        })
+    }
+
     const catReq = request.get('/api/v1/mp/content-categories', {}, { auth: false, showError: false })
       .catch(() => [])
     const cfgReq = SystemService.fetchSystemConfig().catch(() => ({}))
-    const listReq = request.get('/api/v1/mp/contents', listQuery, { auth: false, showError: false })
 
     return Promise.all([catReq, cfgReq, listReq])
       .then(([catData, config, listData]) => {
+        if (seq !== this._reqSeq) return
         const listCfg = (config && config.contentListConfig) || {}
         const extras = []
         if (listCfg.showRank !== false) {
@@ -286,8 +386,10 @@ Page({
           extras.push(Promise.resolve(false))
         }
         return Promise.all(extras).then(([rankData, featData]) => {
+          if (seq !== this._reqSeq) return
           clearTimeout(this._skTimer)
           this._loadingLock = false
+          this._metaLoaded = true
           const records = unwrapRecords(listData)
           const layoutItems = records.map(mapApiRow)
           const rankRows = unwrapRecords(rankData).map(mapApiRow)
@@ -309,8 +411,17 @@ Page({
             ? layoutItems.filter((row) => String(row.id) !== featuredId)
             : layoutItems
           const total = Number((listData && listData.total) || records.length) || 0
+          const footerText = total ? `共 ${total} 篇` : '暂无内容'
+          const cacheMap = this._filterCache || (this._filterCache = {})
+          cacheMap[this._cacheKey(catKey, sortKey)] = {
+            ts: Date.now(),
+            layoutItems: filteredLayout,
+            totalCount: total,
+            footerText,
+          }
           this.setData({
             loading: false,
+            switching: false,
             loadFailed: false,
             apiRows: [],
             ranks,
@@ -318,15 +429,17 @@ Page({
             layoutItems: filteredLayout,
             cats: mapCats(Array.isArray(catData) ? catData : unwrapRecords(catData)),
             totalCount: total,
-            footerText: total ? `共 ${total} 篇` : '暂无内容',
+            footerText,
           })
         })
       })
       .catch(() => {
+        if (seq !== this._reqSeq) return
         clearTimeout(this._skTimer)
         this._loadingLock = false
         this.setData({
           loading: false,
+          switching: false,
           loadFailed: true,
           apiRows: [],
           ranks: [],

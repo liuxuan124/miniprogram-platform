@@ -143,3 +143,12 @@
 /* 边距收紧（与内容页一致：32rpx → 20rpx） */
 .xhs-bg .pfd-hero { padding-left: 8rpx; padding-right: 8rpx; }
 .xhs-bg .pfd-page { padding-left: 8rpx; padding-right: 8rpx; }
+
+.pfd-list {
+  transition: opacity 0.16s ease;
+}
+
+.pfd-list--switching {
+  opacity: 0.55;
+  pointer-events: none;
+}

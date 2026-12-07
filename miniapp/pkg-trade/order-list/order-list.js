@@ -36,6 +36,7 @@ Page({
     pageSize: 10,
     hasMore: true,
     loading: false,
+    switching: false,
     isEmpty: false,
   },
 
@@ -65,47 +66,79 @@ Page({
   onShow() {
     // 从支付成功/详情返回时始终刷新，避免首次空列表后不再加载
     if (AuthUtil.isLoggedIn()) {
-      this._loadOrders(true)
+      this._tabCache = {}
+      this._loadOrders(true, { force: true })
     }
   },
 
   onPullDownRefresh() {
-    this._loadOrders(true).then(() => {
+    this._tabCache = {}
+    this._loadOrders(true, { force: true }).then(() => {
       wx.stopPullDownRefresh()
     })
   },
 
   onReachBottom() {
-    if (this.data.hasMore && !this.data.loading) {
+    if (this.data.hasMore && !this.data.loading && !this.data.switching) {
       this._loadOrders(false)
     }
   },
 
   /** 加载订单列表 */
-  _loadOrders(reset = false) {
+  _loadOrders(reset = false, opts = {}) {
     if (!AuthUtil.isLoggedIn()) {
-      this.setData({ orders: [], loading: false, isEmpty: true, hasMore: false })
+      this.setData({ orders: [], loading: false, switching: false, isEmpty: true, hasMore: false })
       return Promise.resolve()
     }
-    if (this.data.loading) return Promise.resolve()
+    const isSwitch = !!opts.isSwitch
+    const force = !!opts.force
+    if (!reset && (this.data.loading || this.data.switching)) return Promise.resolve()
+    const tabKey = String(this.data.activeTab || '')
+    const cacheMap = this._tabCache || (this._tabCache = {})
+    if (reset && !force) {
+      const cached = cacheMap[tabKey]
+      if (cached && Date.now() - cached.ts < 60 * 1000) {
+        this._reqSeq = (this._reqSeq || 0) + 1
+        this.setData({
+          orders: cached.orders,
+          page: cached.page,
+          hasMore: cached.hasMore,
+          loading: false,
+          switching: false,
+          isEmpty: cached.orders.length === 0,
+        })
+        return Promise.resolve()
+      }
+    }
 
+    const seq = (this._reqSeq || 0) + 1
+    this._reqSeq = seq
     const page = reset ? 1 : this.data.page + 1
-    this.setData({ loading: true })
+    const hasExisting = (this.data.orders || []).length > 0
+    if (isSwitch) {
+      this.setData({
+        loading: !hasExisting,
+        switching: hasExisting,
+      })
+    } else {
+      this.setData({ loading: true, switching: false })
+    }
 
     const params = {
       current: page,
       size: this.data.pageSize,
     }
-    if (this.data.activeTab) {
-      if (this.data.activeTab === 'refund') {
+    if (tabKey) {
+      if (tabKey === 'refund') {
         params.status = 'refunding,refunded'
       } else {
-        params.status = this.data.activeTab
+        params.status = tabKey
       }
     }
 
     return orderService.getOrderList(params)
       .then((res) => {
+        if (seq !== this._reqSeq) return
         const list = (res && (res.records || res.list || res.items)) || []
         const total = (res && (res.total != null ? res.total : list.length)) || 0
         const hasMore = page * this.data.pageSize < total
@@ -123,26 +156,53 @@ Page({
           })),
         }))
         const orders = reset ? normalized : this.data.orders.concat(normalized)
+        if (reset) {
+          cacheMap[tabKey] = { ts: Date.now(), orders, page, hasMore }
+        }
         this.setData({
           orders,
           page,
           hasMore,
           loading: false,
+          switching: false,
           isEmpty: orders.length === 0,
         })
       })
       .catch(() => {
+        if (seq !== this._reqSeq) return
         const empty = !this.data.orders || this.data.orders.length === 0
-        this.setData({ loading: false, isEmpty: empty, hasMore: false })
+        this.setData({ loading: false, switching: false, isEmpty: empty, hasMore: false })
         wx.showToast({ title: '加载失败', icon: 'none' })
       })
   },
 
-  /** 切换 Tab */
+  /** 切换 Tab（优先 0ms 缓存，未命中时保留旧列表柔和过渡，不白屏塌陷） */
   onTabTap(e) {
-    const key = e.currentTarget.dataset.key
-    this.setData({ activeTab: key, orders: [], page: 1 })
-    this._loadOrders(true)
+    const key = e.currentTarget.dataset.key != null ? String(e.currentTarget.dataset.key) : ''
+    if (key === String(this.data.activeTab || '')) return
+    const cacheMap = this._tabCache || (this._tabCache = {})
+    const cached = cacheMap[key]
+    if (cached && Date.now() - cached.ts < 60 * 1000) {
+      this._reqSeq = (this._reqSeq || 0) + 1
+      this.setData({
+        activeTab: key,
+        orders: cached.orders,
+        page: cached.page,
+        hasMore: cached.hasMore,
+        loading: false,
+        switching: false,
+        isEmpty: cached.orders.length === 0,
+      })
+      return
+    }
+    const hasExisting = (this.data.orders || []).length > 0
+    this.setData({
+      activeTab: key,
+      page: 1,
+      loading: !hasExisting,
+      switching: hasExisting,
+    })
+    this._loadOrders(true, { isSwitch: true })
   },
 
   /** 跳转订单详情 */
@@ -170,7 +230,8 @@ Page({
           orderService.cancelOrder(id)
             .then(() => {
               wx.showToast({ title: '已取消', icon: 'success' })
-              this._loadOrders(true)
+              this._tabCache = {}
+              this._loadOrders(true, { force: true })
             })
             .catch(() => {
               wx.showToast({ title: '取消失败', icon: 'none' })
@@ -192,7 +253,8 @@ Page({
           orderService.confirmOrder(id)
             .then(() => {
               wx.showToast({ title: '已确认完成', icon: 'success' })
-              this._loadOrders(true)
+              this._tabCache = {}
+              this._loadOrders(true, { force: true })
             })
             .catch(() => {
               wx.showToast({ title: '操作失败', icon: 'none' })

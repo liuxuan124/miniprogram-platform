@@ -149,7 +149,9 @@ Page({
   },
 
   onCatTap(e) {
-    this.setData({ activeCat: e.currentTarget.dataset.cat })
+    const cat = e.currentTarget.dataset.cat
+    if (cat === this.data.activeCat) return
+    this.setData({ activeCat: cat })
   },
 
   onGoMember() {

@@ -45,7 +45,7 @@
     </view>
   </view>
 
-  <scroll-view class="cl-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+  <scroll-view class="cl-scroll {{switching ? 'cl-scroll--switching' : ''}}" scroll-y enhanced show-scrollbar="{{false}}">
     <!-- 加载中：对齐 states.html 骨架（大图 + 左文右图） -->
     <block wx:if="{{loading}}">
       <skeleton type="feed" rows="{{3}}" />

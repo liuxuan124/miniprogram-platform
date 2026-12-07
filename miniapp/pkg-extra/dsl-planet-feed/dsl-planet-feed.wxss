@@ -4,3 +4,7 @@
   padding-bottom: 40rpx;
   min-height: 960rpx;
 }
+.pl-seg-tile--hover {
+  opacity: 0.78;
+  transform: scale(0.96);
+}

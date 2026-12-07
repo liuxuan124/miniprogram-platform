@@ -519,24 +519,24 @@ Component({
         this._applySeg(records.map(mapFeedItem), false)
       }).catch(() => {})
     },
-    _applySeg(allList, usingDemo) {
-      const key = this.data.activeSeg
-      let list = allList || []
-      if (key === 'official') list = allList.filter((i) => i.type === 'official' || /官方|星主/.test(i.tag || ''))
-      else if (key === 'essence') list = allList.filter((i) => i.type === 'essence' || i.tagGold === '精华')
-      else if (key === 'ask') list = allList.filter((i) => i.type === 'ask' || /提问/.test(i.tag || ''))
-      else if (key === 'checkin') list = allList.filter((i) => i.type === 'checkin' || /打卡/.test(i.tag || ''))
-      // 「只看星主」：按 isHost 判定，未打标的内容不误入
-      else if (key === 'host') list = allList.filter((i) => i.isHost)
-      // 「作业」：按 isHomework 判定（作业/打卡类）
-      else if (key === 'homework') list = allList.filter((i) => i.isHomework)
-      // 白名单外的 key（如运营手填的 seg / 自造 key）：不报错但也不筛选，
-      // 只会静默返回全量 —— 打一条 warn，避免排查时误判成「控件坏了」。
-      else if (!['all', 'resources'].includes(key)) {
+    _filterBySeg(allList, key) {
+      const src = allList || []
+      if (key === 'official') return src.filter((i) => i.type === 'official' || /官方|星主/.test(i.tag || ''))
+      if (key === 'essence') return src.filter((i) => i.type === 'essence' || i.tagGold === '精华')
+      if (key === 'ask') return src.filter((i) => i.type === 'ask' || /提问/.test(i.tag || ''))
+      if (key === 'checkin') return src.filter((i) => i.type === 'checkin' || /打卡/.test(i.tag || ''))
+      if (key === 'host') return src.filter((i) => i.isHost)
+      if (key === 'homework') return src.filter((i) => i.isHomework)
+      if (!['all', 'resources'].includes(key)) {
         console.warn('[dsl-planet-feed] 未定义的分区 key，该分段点了不会筛选：', key)
       }
+      return src
+    },
+    _applySeg(allList, usingDemo) {
+      const key = this.data.activeSeg
+      const list = this._filterBySeg(allList, key)
+      this._allList = allList || []
       this.setData({
-        allList,
         list,
         usingDemo: !!usingDemo,
         footerText: list.length
@@ -552,15 +552,18 @@ Component({
         wx.navigateTo({ url, fail() { wx.switchTab({ url }) } })
         return
       }
-      // 切段后要重算每段的行内样式，否则自定义配色下高亮色不会跟着换。
-      // ⚠️ 必须用 segsBase（_load 已归一 + 回落过的结果）重算，
-    // 不能拿 config.segs 再 normalize 一次 —— config.segs 为空时
-    // 线上是回落到 warmPlanet.SEGS 的，这里会 normalize 成空数组把标签栏清空。
+      // 合并单次 setData，且不把全量 allList 跨线程传给视图层，实现 0ms 秒切
+      const allList = this._allList || this.data.allList || []
+      const usingDemo = !!this.data.usingDemo
+      const list = this._filterBySeg(allList, key)
       this.setData({
         activeSeg: key,
         segs: decorateSegs(this.data.segsBase || [], this.data.tabStyle, key),
+        list,
+        footerText: list.length
+          ? (usingDemo ? '—— 演示数据 ——' : `—— 已加载 ${list.length} 条 ——`)
+          : '暂无动态',
       })
-      this._applySeg(this.data.allList, this.data.usingDemo)
     },
     _momentNavUrl(id, demo) {
       const mid = String(id || '').trim()
@@ -607,10 +610,11 @@ Component({
       }
       writeMomentIds(MOMENT_LIKES_KEY, ids)
       list[i] = Object.assign({}, item, { liked, likes })
-      const allList = (this.data.allList || []).map((row) =>
+      const allList = (this._allList || this.data.allList || []).map((row) =>
         String(row.id || row.uid) === mid ? Object.assign({}, row, { liked, likes }) : row
       )
-      this.setData({ list, allList })
+      this._allList = allList
+      this.setData({ list })
       wx.showToast({ title: liked ? '已点赞' : '已取消点赞', icon: 'none' })
     },
     onCommentTap(e) {
@@ -636,10 +640,11 @@ Component({
       }
       writeMomentIds(MOMENT_FAVS_KEY, ids)
       list[i] = Object.assign({}, item, { favorited })
-      const allList = (this.data.allList || []).map((row) =>
+      const allList = (this._allList || this.data.allList || []).map((row) =>
         String(row.id || row.uid) === mid ? Object.assign({}, row, { favorited }) : row
       )
-      this.setData({ list, allList })
+      this._allList = allList
+      this.setData({ list })
       wx.showToast({ title: favorited ? '已收藏' : '已取消收藏', icon: 'none' })
     },
     onShareTap(e) {

@@ -18,7 +18,7 @@
   <skeleton wx:if="{{loading && orders.length === 0}}" type="list" rows="{{4}}" />
 
   <!-- 订单列表 -->
-  <view class="order-list" wx:elif="{{!isEmpty}}">
+  <view class="order-list {{switching ? 'order-list--switching' : ''}}" wx:elif="{{!isEmpty}}">
     <view
       wx:for="{{orders}}"
       wx:key="id"

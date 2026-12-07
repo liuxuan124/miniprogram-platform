@@ -413,3 +413,12 @@
 .xhs-bg .cl-grid3 { margin-left: 8rpx; margin-right: 8rpx; }
 .xhs-bg .cl-audio { margin-left: 8rpx; margin-right: 8rpx; }
 .xhs-bg .cl-end { padding-left: 8rpx; padding-right: 8rpx; }
+
+.cl-scroll {
+  transition: opacity 0.16s ease;
+}
+
+.cl-scroll--switching {
+  opacity: 0.55;
+  pointer-events: none;
+}

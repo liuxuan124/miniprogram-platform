@@ -19,22 +19,24 @@
   <view wx:elif="{{loadError && !list.length}}" class="pfd-state" bindtap="onRetry">加载失败，点此重试</view>
   <view wx:elif="{{!list.length}}" class="pfd-state">暂无动态</view>
 
-  <view
-    wx:for="{{list}}"
-    wx:key="id"
-    class="pfd-item"
-    data-id="{{item.id}}"
-    bindtap="onOpen"
-  >
-    <view class="pfd-item__top">
-      <text class="pfd-item__author">{{item.author}}</text>
-      <text class="pfd-item__tag" wx:if="{{item.tag}}">{{item.tag}}</text>
-      <text class="pfd-item__time">{{item.time}}</text>
-    </view>
-    <text class="pfd-item__ct">{{item.content}}</text>
-    <view class="pfd-item__ft">
-      <text>♡ {{item.likes || 0}}</text>
-      <text>✎ {{item.comments || 0}}</text>
+  <view class="pfd-list {{switching ? 'pfd-list--switching' : ''}}" wx:if="{{list.length}}">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="pfd-item"
+      data-id="{{item.id}}"
+      bindtap="onOpen"
+    >
+      <view class="pfd-item__top">
+        <text class="pfd-item__author">{{item.author}}</text>
+        <text class="pfd-item__tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+        <text class="pfd-item__time">{{item.time}}</text>
+      </view>
+      <text class="pfd-item__ct">{{item.content}}</text>
+      <view class="pfd-item__ft">
+        <text>♡ {{item.likes || 0}}</text>
+        <text>✎ {{item.comments || 0}}</text>
+      </view>
     </view>
   </view>
 

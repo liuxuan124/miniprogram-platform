@@ -33,6 +33,9 @@ function mapFeedItem(item) {
   }
 }
 
+const FEED_CACHE_TTL_MS = 60 * 1000
+const _planetFeedCache = {}
+
 Page({
   data: {
     planetId: 'warm-main',
@@ -42,40 +45,76 @@ Page({
     community: {},
     list: [],
     loading: true,
+    switching: false,
     loadError: false,
     page: 1,
     hasMore: false,
   },
 
   onLoad(query) {
+    this._reqSeq = 0
     const planetId = (query && query.planetId) ? String(query.planetId) : 'warm-main'
+    const cached = _planetFeedCache[planetId]
+    if (cached && Date.now() - cached.ts < FEED_CACHE_TTL_MS) {
+      this.setData(Object.assign({ planetId }, cached.payload, { loading: false, switching: false, loadError: false }))
+      if (cached.payload.community && cached.payload.community.title) {
+        wx.setNavigationBarTitle({
+          title: cached.payload.isWandering
+            ? `流浪 · ${cached.payload.community.title}`
+            : cached.payload.community.title,
+        })
+      }
+      return
+    }
     this.setData({ planetId })
     this._load(true)
   },
 
   onPullDownRefresh() {
-    this._load(true).finally(() => wx.stopPullDownRefresh())
+    this._load(true, true).finally(() => wx.stopPullDownRefresh())
   },
 
   onReachBottom() {
-    if (!this.data.hasMore || this.data.loading) return
+    if (!this.data.hasMore || this.data.loading || this.data.switching) return
     this._load(false)
   },
 
   onRetry() {
-    this._load(true)
+    this._load(true, true)
   },
 
-  _load(reset) {
-    const page = reset ? 1 : (this.data.page + 1)
-    this.setData({ loading: true, loadError: false })
+  _load(reset, forceRefresh = false) {
     const planetId = this.data.planetId
+    const page = reset ? 1 : (this.data.page + 1)
+    if (reset && !forceRefresh) {
+      const cached = _planetFeedCache[planetId]
+      if (cached && Date.now() - cached.ts < FEED_CACHE_TTL_MS) {
+        this.setData(Object.assign({}, cached.payload, { loading: false, switching: false, loadError: false }))
+        if (cached.payload.community && cached.payload.community.title) {
+          wx.setNavigationBarTitle({
+            title: cached.payload.isWandering
+              ? `流浪 · ${cached.payload.community.title}`
+              : cached.payload.community.title,
+          })
+        }
+        return Promise.resolve()
+      }
+    }
+    const seq = (this._reqSeq || 0) + 1
+    this._reqSeq = seq
+    const hasExisting = (this.data.list || []).length > 0
+    this.setData({
+      loading: !hasExisting || !reset,
+      switching: reset && hasExisting,
+      loadError: false,
+    })
     const tasks = [
       PlanetService.getPlanetCommunity(planetId).catch(() => null),
       PlanetService.getPlanetFeed({ current: page, size: 20, planetId }).catch(() => null),
       PlanetService.getMainPlanet().catch(() => null),
     ]
     return Promise.all(tasks).then(([community, feed, main]) => {
+      if (seq !== this._reqSeq) return
       const records = (feed && (feed.records || feed.list || feed.rows)) || []
       const mapped = records.map(mapFeedItem).filter((i) => i.id)
       const total = feed && (feed.total != null ? Number(feed.total) : mapped.length)
@@ -86,6 +125,7 @@ Page({
       const isWandering = !!(mainPlanetId && String(mainPlanetId) !== String(planetId))
       const patch = {
         loading: false,
+        switching: false,
         loadError: !feed,
         list,
         page,
@@ -102,9 +142,24 @@ Page({
           })
         }
       }
+      if (reset && feed) {
+        _planetFeedCache[planetId] = {
+          ts: Date.now(),
+          payload: {
+            list: patch.list,
+            page: patch.page,
+            hasMore: patch.hasMore,
+            mainPlanetId: patch.mainPlanetId,
+            isWandering: patch.isWandering,
+            modeLabel: patch.modeLabel,
+            community: patch.community || this.data.community,
+          },
+        }
+      }
       this.setData(patch)
     }).catch(() => {
-      this.setData({ loading: false, loadError: true })
+      if (seq !== this._reqSeq) return
+      this.setData({ loading: false, switching: false, loadError: true })
     })
   },
 
@@ -128,11 +183,11 @@ Page({
     wx.navigateTo({ url: '/pkg-content/planet-list/planet-list', fail: () => {} })
   },
 
-  /** 半屏切到别的星球后，本页跟着换成那颗的动态流 */
+  /** 半屏切到别的星球后，本页跟着换成那颗的动态流（不清空旧列表防白屏塌陷） */
   onSwitchChange(e) {
     const id = (e && e.detail && e.detail.planetId) || ''
-    if (!id) return
-    this.setData({ planetId: id, page: 1, hasMore: false, list: [] })
+    if (!id || String(id) === String(this.data.planetId)) return
+    this.data.planetId = id
     this._load(true)
   },
 

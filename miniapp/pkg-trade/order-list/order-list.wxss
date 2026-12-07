@@ -200,3 +200,12 @@
   font-size: 28rpx;
   color: #999;
 }
+
+.order-list {
+  transition: opacity 0.16s ease;
+}
+
+.order-list--switching {
+  opacity: 0.55;
+  pointer-events: none;
+}

@@ -12,6 +12,9 @@
         wx:key="key"
         id="pl-seg-{{item.key}}"
         class="pl-seg-tile {{activeSeg === item.key ? 'pl-seg-tile--on' : ''}}"
+        hover-class="pl-seg-tile--hover"
+        hover-start-time="0"
+        hover-stay-time="60"
         data-key="{{item.key}}"
         bindtap="onSegTap"
       >{{item.label}}</view>
