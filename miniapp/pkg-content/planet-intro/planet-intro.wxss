@@ -2,7 +2,7 @@
   min-height: 100vh;
   box-sizing: border-box;
   background: #fdf6ec;
-  padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(300rpx + env(safe-area-inset-bottom));
 }
 
 .pi-state {
@@ -171,7 +171,9 @@
   right: 0;
   bottom: 0;
   padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(253, 246, 236, 0), #fdf6ec 28%);
+  background: #fdf6ec;
+  border-top: 1rpx solid rgba(120, 72, 40, 0.1);
+  box-shadow: 0 -8rpx 24rpx rgba(140, 80, 30, 0.06);
   z-index: 20;
 }
 
