@@ -619,9 +619,8 @@ Component({
         return Number.isFinite(n) ? Math.max(lo, Math.min(n, hi)) : fb
       }
 
-      // 列表底色：运营可在后台配置（默认 #f7f7f7 小红书浅米）
-      const bgColor = hex(config.background_color)
-      const bgStyle = bgColor ? `background:${bgColor};` : ''
+      // 列表底色统一透出宿主页暖宣纸底色，避免与顶部品牌栏产生色差断层
+      const bgStyle = ''
 
       // 页面左右边距（0~40px）：加在组件自身的 padding 上
       const gutterRaw = Number(config.page_gutter)

@@ -276,7 +276,7 @@
  * ===================================================================== */
 .dsl-note-feed__nav-wrap {
   box-sizing: border-box;
-  padding: 10rpx 0 6rpx;
+  padding: 18rpx 0 6rpx;
   background: transparent;
 }
 
@@ -620,7 +620,7 @@
 
 /* ---------- 容器 ---------- */
 .dsl-note-feed.dsl-note-feed--xhs {
-  background: #f7f7f7;
+  background: transparent;
   /* 边距交由宿主页面统一控制（.xhs-bg 下的 cl-page/pfd-page/af-page）。
      这里必须为 0 —— 组件自身再叠一层会让两列卡片显著变窄（实测 168px vs 小红书 178px）。 */
   padding: 0;
